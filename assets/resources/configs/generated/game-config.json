@@ -1,0 +1,199 @@
+{
+  "ingredients": [
+    {
+      "id": "base_black_tea",
+      "nameKey": "ing.base_black_tea",
+      "category": "base",
+      "station": "brew",
+      "requiresCooking": true,
+      "cookSeconds": 3,
+      "prepStep": "none",
+      "prepSeconds": 0,
+      "preparedResultId": null
+    },
+    {
+      "id": "base_green_tea",
+      "nameKey": "ing.base_green_tea",
+      "category": "base",
+      "station": "brew",
+      "requiresCooking": true,
+      "cookSeconds": 2.5,
+      "prepStep": "none",
+      "prepSeconds": 0,
+      "preparedResultId": null
+    },
+    {
+      "id": "milk",
+      "nameKey": "ing.milk",
+      "category": "dairy",
+      "station": "none",
+      "requiresCooking": false,
+      "cookSeconds": 0,
+      "prepStep": "none",
+      "prepSeconds": 0,
+      "preparedResultId": null
+    },
+    {
+      "id": "pearl_raw",
+      "nameKey": "ing.pearl_raw",
+      "category": "topping",
+      "station": "boil",
+      "requiresCooking": true,
+      "cookSeconds": 4,
+      "prepStep": "none",
+      "prepSeconds": 0,
+      "preparedResultId": null
+    },
+    {
+      "id": "fruit_mango",
+      "nameKey": "ing.fruit_mango",
+      "category": "fruit",
+      "station": "none",
+      "requiresCooking": false,
+      "cookSeconds": 0,
+      "prepStep": "chop",
+      "prepSeconds": 1,
+      "preparedResultId": "fruit_mango_cut"
+    },
+    {
+      "id": "fruit_mango_cut",
+      "nameKey": "ing.fruit_mango_cut",
+      "category": "fruit",
+      "station": "none",
+      "requiresCooking": false,
+      "cookSeconds": 0,
+      "prepStep": "none",
+      "prepSeconds": 0,
+      "preparedResultId": null
+    },
+    {
+      "id": "ice",
+      "nameKey": "ing.ice",
+      "category": "ice",
+      "station": "none",
+      "requiresCooking": false,
+      "cookSeconds": 0,
+      "prepStep": "none",
+      "prepSeconds": 0,
+      "preparedResultId": null
+    }
+  ],
+  "drinks": [
+    {
+      "id": "drink_black_tea_plain",
+      "nameKey": "drink.black_tea_plain",
+      "sequence": [
+        "base_black_tea",
+        "ice"
+      ],
+      "minPrice": 18,
+      "maxPrice": 36,
+      "patienceSeconds": 45,
+      "graceSeconds": 6
+    },
+    {
+      "id": "drink_green_tea_mango",
+      "nameKey": "drink.green_tea_mango",
+      "sequence": [
+        "base_green_tea",
+        "fruit_mango_cut",
+        "ice"
+      ],
+      "minPrice": 28,
+      "maxPrice": 55,
+      "patienceSeconds": 55,
+      "graceSeconds": 8
+    },
+    {
+      "id": "drink_milk_tea",
+      "nameKey": "drink.milk_tea",
+      "sequence": [
+        "base_black_tea",
+        "milk",
+        "pearl_raw"
+      ],
+      "minPrice": 30,
+      "maxPrice": 60,
+      "patienceSeconds": 60,
+      "graceSeconds": 8
+    }
+  ],
+  "levels": [
+    {
+      "number": 1,
+      "nameKey": "level.1.name",
+      "targetMoney": 200,
+      "brewCount": 1,
+      "boilCount": 0,
+      "cupCount": 3,
+      "firstOrderDelaySeconds": 0.5,
+      "initialOrderDelaySeconds": 3,
+      "orderSpawnGapSeconds": 6,
+      "menu": [
+        "drink_black_tea_plain",
+        "drink_black_tea_plain",
+        "drink_green_tea_mango"
+      ]
+    },
+    {
+      "number": 2,
+      "nameKey": "level.2.name",
+      "targetMoney": 400,
+      "brewCount": 1,
+      "boilCount": 1,
+      "cupCount": 3,
+      "firstOrderDelaySeconds": 0.5,
+      "initialOrderDelaySeconds": 3,
+      "orderSpawnGapSeconds": 5,
+      "menu": [
+        "drink_milk_tea",
+        "drink_black_tea_plain",
+        "drink_green_tea_mango"
+      ]
+    },
+    {
+      "number": 3,
+      "nameKey": "level.3.name",
+      "targetMoney": 700,
+      "brewCount": 1,
+      "boilCount": 1,
+      "cupCount": 4,
+      "firstOrderDelaySeconds": 0.5,
+      "initialOrderDelaySeconds": 2,
+      "orderSpawnGapSeconds": 4,
+      "menu": [
+        "drink_milk_tea",
+        "drink_green_tea_mango",
+        "drink_black_tea_plain",
+        "drink_milk_tea"
+      ]
+    }
+  ],
+  "artMap": {
+    "base_black_tea": "art/sprites/ingredients/base_black_tea.png",
+    "base_green_tea": "art/sprites/ingredients/base_green_tea.png",
+    "milk": "art/sprites/ingredients/milk.png",
+    "pearl_raw": "art/sprites/ingredients/pearl_raw.png",
+    "fruit_mango": "art/sprites/ingredients/fruit_mango.png",
+    "fruit_mango_cut": "art/sprites/ingredients/fruit_mango_cut.png",
+    "ice": "art/sprites/ingredients/ice.png",
+    "drink_black_tea_plain": "art/sprites/drinks/drink_black_tea_plain.png",
+    "drink_green_tea_mango": "art/sprites/drinks/drink_green_tea_mango.png",
+    "drink_milk_tea": "art/sprites/drinks/drink_milk_tea.png"
+  },
+  "i18n": {
+    "ing.base_black_tea": "红茶底",
+    "ing.base_green_tea": "绿茶底",
+    "ing.milk": "牛奶",
+    "ing.pearl_raw": "生珍珠",
+    "ing.fruit_mango": "芒果",
+    "ing.fruit_mango_cut": "芒果块",
+    "ing.ice": "冰块",
+    "drink.black_tea_plain": "原味红茶",
+    "drink.green_tea_mango": "芒果绿茶",
+    "drink.milk_tea": "珍珠奶茶",
+    "level.1.name": "第一天",
+    "level.2.name": "周末营业",
+    "level.3.name": "节假日高峰"
+  }
+}

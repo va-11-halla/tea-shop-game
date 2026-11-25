@@ -1,0 +1,8 @@
+id,name_key,category,station,requires_cooking,cook_seconds,prep_step,prep_seconds,prepared_result
+base_black_tea,ing.base_black_tea,base,brew,true,3.0,none,0,
+base_green_tea,ing.base_green_tea,base,brew,true,2.5,none,0,
+milk,ing.milk,dairy,none,false,0,none,0,
+pearl_raw,ing.pearl_raw,topping,boil,true,4.0,none,0,
+fruit_mango,ing.fruit_mango,fruit,none,false,0,chop,1.0,fruit_mango_cut
+fruit_mango_cut,ing.fruit_mango_cut,fruit,none,false,0,none,0,
+ice,ing.ice,ice,none,false,0,none,0,

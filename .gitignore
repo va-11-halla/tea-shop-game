@@ -1,0 +1,27 @@
+# Cocos Creator 编辑器生成的缓存与构建产物（不要提交）
+/temp/
+/library/
+/local/
+/build/
+/profiles/
+/logs/
+
+# Node 依赖
+node_modules/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+!.vscode/extensions.json
+
+# 密钥与本地配置
+.env
+.env.*
+*.local.json
+
+# 注意：以下内容必须提交
+#   assets/**/*.meta           Cocos 资源 UUID，丢失会导致引用断裂
+#   assets/resources/configs/generated/  运行时读取的 JSON（由 export:data 生成）

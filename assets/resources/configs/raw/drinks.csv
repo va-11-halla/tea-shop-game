@@ -1,0 +1,4 @@
+id,name_key,sequence,min_price,max_price,patience_seconds,grace_seconds
+drink_black_tea_plain,drink.black_tea_plain,base_black_tea|ice,18,36,45,6
+drink_green_tea_mango,drink.green_tea_mango,base_green_tea|fruit_mango_cut|ice,28,55,55,8
+drink_milk_tea,drink.milk_tea,base_black_tea|milk|pearl_raw,30,60,60,8

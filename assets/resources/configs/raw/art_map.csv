@@ -1,0 +1,11 @@
+key,path
+base_black_tea,art/sprites/ingredients/base_black_tea.png
+base_green_tea,art/sprites/ingredients/base_green_tea.png
+milk,art/sprites/ingredients/milk.png
+pearl_raw,art/sprites/ingredients/pearl_raw.png
+fruit_mango,art/sprites/ingredients/fruit_mango.png
+fruit_mango_cut,art/sprites/ingredients/fruit_mango_cut.png
+ice,art/sprites/ingredients/ice.png
+drink_black_tea_plain,art/sprites/drinks/drink_black_tea_plain.png
+drink_green_tea_mango,art/sprites/drinks/drink_green_tea_mango.png
+drink_milk_tea,art/sprites/drinks/drink_milk_tea.png
