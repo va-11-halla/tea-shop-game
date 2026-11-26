@@ -1,6 +1,8 @@
 import { _decorator, Component, director } from 'cc';
 import { Bootstrap, type GameServices } from '../bootstrap/Bootstrap';
 import { LevelRunner } from '../../domain/level/levelRunner';
+import type { LevelStatus } from '../../domain/level/levelRules';
+import type { DrinkDef } from '../../domain/config/types';
 import { Hud } from '../../presentation/hud/Hud';
 
 const { ccclass, property } = _decorator;
@@ -30,22 +32,54 @@ export class MainScene extends Component {
 
     private startWith(services: GameServices): void {
         this.services = services;
+        this.createRunner();
+    }
+
+    private createRunner(enterPlaying = true): void {
+        const services = this.services;
+        if (!services) return;
+
         const level = services.config.levels[0];
-        this.runner = new LevelRunner(level, Object.fromEntries(services.config.drinks.map((d) => [d.id, d])), DEFAULT_MAX_LIVES);
+        const drinks: Record<string, DrinkDef> = {};
+        for (const drink of services.config.drinks) drinks[drink.id] = drink;
+        this.runner = new LevelRunner(level, drinks, DEFAULT_MAX_LIVES);
         this.hud?.setTarget(level.targetMoney);
-        this.services.state.transitionTo('playing');
+        if (enterPlaying) services.state.transitionTo('playing');
         this.syncHud();
     }
 
     update(dt: number): void {
-        if (!this.runner || this.runner.status !== 'playing') return;
-        this.runner.tick(Math.min(dt, 0.05));
+        if (!this.runner) return;
+
+        if (this.runner.status === 'playing') {
+            this.runner.tick(Math.min(dt, 0.05));
+        }
+        // 每帧同步：生命耗尽的那一帧也要把数值刷到界面上。
         this.syncHud();
+
+        // 状态机要求先进入 result 再重开，这里负责那一步转移。
+        const state = this.services?.state;
+        if (this.runner.status !== 'playing' && state && state.value === 'playing') {
+            state.transitionTo('result');
+        }
     }
 
     /** 当前未完成的订单，供表现层画订单卡。 */
     get openOrders() {
         return this.runner ? this.runner.openOrders : [];
+    }
+
+    /** 关卡状态。表现层轮询它决定是否弹结算面板。 */
+    get status(): LevelStatus {
+        return this.runner ? this.runner.status : 'playing';
+    }
+
+    get earned(): number {
+        return this.runner ? this.runner.wallet.amount : 0;
+    }
+
+    get targetMoney(): number {
+        return this.runner ? this.runner.targetMoney : 0;
     }
 
     /** 外部（例如点击传送带上的杯子）调用：交付一杯饮品，返回结算金额；无匹配订单时为 null。 */
@@ -54,6 +88,13 @@ export class MainScene extends Component {
         const reward = this.runner.serve(drinkId);
         this.syncHud();
         return reward;
+    }
+
+    /** 重开本关。LevelRunner 是一次性的，直接换一个实例。 */
+    restart(): void {
+        const state = this.services?.state;
+        if (state && state.value !== 'playing') state.transitionTo('playing');
+        this.createRunner(false);
     }
 
     private syncHud(): void {
