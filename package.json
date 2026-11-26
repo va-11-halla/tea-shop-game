@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "description": "奶茶店经营/时间管理休闲游戏（Cocos Creator 3.8 + TypeScript）",
+  "creator": {
+    "version": "3.8.8"
+  },
+  "uuid": "7c3d51a2-8e4b-4f16-9a2d-5b0c7e61f8a3",
   "engines": {
     "node": ">=22"
   },
