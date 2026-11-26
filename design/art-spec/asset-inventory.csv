@@ -1,0 +1,126 @@
+id,类别,对象,变体或状态,交付类型,目标路径,建议规格,优先级,状态,依赖/验收备注
+CON-001,概念原画,美术风格板,三方向选一,原画,design/art-spec/source/concept_style,3张风格探索稿,P0,待制作,定稿后锁色板与材质
+CON-002,概念原画,色彩材质规范,主辅色与状态色,规范页,design/art-spec/source/concept_palette,1页,P0,待制作,含色值与对比度
+CON-003,概念原画,镜头透视规范,角色设备饮品,规范页,design/art-spec/source/concept_camera,1页,P0,待制作,全项目视角一致
+CON-004,概念原画,局内场景鸟瞰,竖屏区和安全区,原画,design/art-spec/source/gameplay_overview,1080x1920,P0,待制作,标轨道工位与交互区
+CON-005,概念原画,柜台模块图,直边与转角,原画,design/art-spec/source/counter_kit,模块图,P1,待制作,用于组合布局
+CON-006,概念原画,门店大厅概念,街景门头,原画,design/art-spec/source/lobby_overview,1080x1920,P1,待制作,原创招牌
+CON-007,角色原画,店员设定,正侧背与表情,角色设定,design/art-spec/source/character_barista,设定页,P0,待制作,确认比例轮廓
+CON-008,角色原画,顾客设定组,首批6人,角色设定,design/art-spec/source/customers,头像与色彩稿,P1,待制作,多样原创造型
+ING-base_black_tea,食材,红茶茶底,icon与世界物件,Sprite,art/sprites/ingredients/base_black_tea.png,256px透明PNG,P0,待制作,对应ingredients.csv id
+ING-base_green_tea,食材,绿茶茶底,icon与世界物件,Sprite,art/sprites/ingredients/base_green_tea.png,256px透明PNG,P0,待制作,对应ingredients.csv id
+ING-milk,食材,牛奶,icon与奶壶世界物件,Sprite,art/sprites/ingredients/milk.png,256px透明PNG,P0,待制作,对应ingredients.csv id
+ING-pearl_raw,食材,生珍珠,icon与料碗,Sprite,art/sprites/ingredients/pearl_raw.png,256px透明PNG,P0,待制作,对应ingredients.csv id
+ING-fruit_mango,食材,芒果原果,篮位与手持图,Sprite,art/sprites/ingredients/fruit_mango.png,256px透明PNG,P0,待制作,对应ingredients.csv id
+ING-fruit_mango_cut,食材,芒果块,切配完成图,Sprite,art/sprites/ingredients/fruit_mango_cut.png,256px透明PNG,P0,待制作,不得与原果复用同一图
+ING-ice,食材,冰块,icon与冰桶物件,Sprite,art/sprites/ingredients/ice.png,256px透明PNG,P0,待制作,浅色底须有轮廓
+DRK-drink_black_tea_plain,成品饮品,原味红茶,订单缩略图/世界成品杯/主图,Sprite,art/sprites/drinks/drink_black_tea_plain.png,384px透明PNG,P0,待制作,分层在小图可辨
+DRK-drink_green_tea_mango,成品饮品,芒果绿茶,订单缩略图/世界成品杯/主图,Sprite,art/sprites/drinks/drink_green_tea_mango.png,384px透明PNG,P0,待制作,显示绿茶与芒果层
+DRK-drink_milk_tea,成品饮品,珍珠奶茶,订单缩略图/世界成品杯/主图,Sprite,art/sprites/drinks/drink_milk_tea.png,384px透明PNG,P0,待制作,珍珠在小图可辨
+ENV-floor_tile,场景模块,地面砖,平铺块,Sprite,art/sprites/environment/floor_tile.png,512px可平铺,P0,待制作,低对比
+ENV-wall_strip,场景模块,墙面踢脚线,横向延展,Sprite,art/sprites/environment/wall_strip.png,1080宽,P0,待制作,安全区背景
+ENV-counter_straight,场景模块,直线柜台,前景台面,Sprite,art/sprites/environment/counter_straight.png,模块拼接,P0,待制作,拆分遮挡层
+ENV-counter_inner_corner,场景模块,柜台内角,模块,Sprite,art/sprites/environment/counter_inner_corner.png,模块图,P1,待制作,对齐直边
+ENV-counter_outer_corner,场景模块,柜台外角,模块,Sprite,art/sprites/environment/counter_outer_corner.png,模块图,P1,待制作,对齐直边
+ENV-shop_window,场景模块,窗景,白天,Sprite,art/sprites/environment/shop_window.png,分层背景,P1,待制作,不含可读小字
+ENV-shop_door,场景模块,店门取餐口,常态与开门,Sprite/Animation,art/sprites/environment/shop_door,透明分层,P1,待制作,转场需要拆层
+ENV-wall_shelf,场景装饰,墙架杯墙,静态,Sprite,art/sprites/environment/wall_shelf.png,透明PNG,P2,待制作,非交互层
+ENV-menu_board,场景装饰,菜单牌底板,空白底板,Sprite,art/sprites/environment/menu_board.png,九宫格,P2,待制作,文字用动态Label
+ENV-plant_set,场景装饰,绿植组,2至3款,Sprite,art/sprites/environment/plants,透明PNG,P2,待制作,装饰
+ENV-floor_mat,场景装饰,门口地垫,静态,Sprite,art/sprites/environment/floor_mat.png,透明PNG,P2,待制作,装饰
+WLD-conveyor_track,场景机关,闭环传送带轨道,主轨道边缘,Sprite,art/sprites/world/conveyor_track,分段或九宫格,P0,待制作,匹配程序路径点
+WLD-conveyor_slot,场景机关,传送带槽位,空占用选中预留,Sprite,art/sprites/world/conveyor_slot,128px透明PNG,P0,待制作,多状态可辨
+WLD-cup_holder,场景机关,杯架,空架与杯栈,Sprite,art/sprites/world/cup_holder,512px透明PNG,P0,待制作,数量动态显示
+WLD-prep_board,场景机关,切配台,空台与备料态,Sprite,art/sprites/world/prep_board,512px透明PNG,P0,待制作,切果动作单独分层
+WLD-brew_machine,场景机关,冲茶机,idle brewing ready,Sprite/Animation,art/sprites/world/brew_machine,三态,P0,待制作,不烘焙文字
+WLD-pearl_boiler,场景机关,珍珠锅,idle boiling ready,Sprite/Animation,art/sprites/world/pearl_boiler,三态,P0,待制作,蒸汽独立VFX
+WLD-ingredient_basket,场景机关,食材篮,常态高亮禁用,Sprite,art/sprites/world/ingredient_basket,256px透明PNG,P0,待制作,容器与内容分离
+WLD-trash_bin,场景机关,回收桶,常态高亮禁用,Sprite,art/sprites/world/trash_bin,三态,P1,待制作,确定玩法后验收
+WLD-pickup_window,场景机关,取餐窗口,常态服务反馈,Sprite,art/sprites/world/pickup_window,512px透明PNG,P1,待制作,仅作服务出口
+WLD-cup_plain,道具,透明饮料杯,空杯与装杯基底,Sprite,art/sprites/items/cup_plain.png,256px透明PNG,P0,待制作,pivot统一
+WLD-cup_lid,道具,杯盖,静态,Sprite,art/sprites/items/cup_lid.png,128px透明PNG,P2,待制作,封盖玩法启用再做
+WLD-straw,道具,吸管,静态,Sprite,art/sprites/items/straw.png,128px透明PNG,P2,待制作,加料玩法启用再做
+WLD-ice_bucket,道具,冰桶,满少空,Sprite,art/sprites/items/ice_bucket,三态,P1,待制作,库存可见时需要
+UI-topbar,UI,顶部状态栏,底板,Sprite,art/sprites/ui/topbar.png,1080宽九宫格,P0,待制作,SafeArea内排版
+UI-level_badge,UI,关卡徽章,底板,Sprite,art/sprites/ui/level_badge.png,256x128,P0,待制作,文字动态显示
+UI-goal_bar,UI,营业额目标条,底与填充,Sprite,art/sprites/ui/goal_bar,双层,P0,待制作,金额动态显示
+UI-order_card,UI,订单卡,等待焦急服务完成离开,Sprite,art/sprites/ui/order_card,状态组件,P0,待制作,头像饮品单独绑定
+UI-order_price_tag,UI,订单奖励标签,底板与货币图标,Sprite,art/sprites/ui/order_price_tag,256x128,P0,待制作,数值动态显示
+UI-patience_bar,UI,耐心条,底填充状态色,Sprite,art/sprites/ui/patience_bar,三层,P0,待制作,同时配图标
+UI-customer_frame,UI,顾客头像框,常态焦急态,Sprite,art/sprites/ui/customer_frame,256x256,P1,待制作,头像区域统一
+UI-bottom_tab,UI,底部页签,选中可用锁定解锁,Sprite,art/sprites/ui/bottom_tab,四态,P0,待制作,标签动态渲染
+UI-basket_counter,UI,食材数量角标,常态缺货态,Sprite,art/sprites/ui/basket_counter,128x128,P0,待制作,数字动态渲染
+UI-button_primary,UI,主按钮,常态按下禁用加载,Sprite,art/sprites/ui/button_primary,九宫格,P0,待制作,文案动态
+UI-button_secondary,UI,次级按钮,常态按下禁用,Sprite,art/sprites/ui/button_secondary,九宫格,P1,待制作,复用
+UI-popup_panel,UI,通用弹窗,底板标题关闭,Sprite,art/sprites/ui/popup_panel,九宫格,P0,待制作,适配多尺寸
+UI-overlay,UI,全屏遮罩,半透明暗幕,Sprite,art/sprites/ui/overlay.png,全屏纯色图层,P0,待制作,教程弹窗共用
+UI-tutorial_hand,UI,教程手指,点击拖拽,Sprite/Animation,art/sprites/ui/tutorial_hand,两态或序列帧,P1,待制作,不挡操作目标
+UI-icon_settings,UI,设置图标,常态按下,Sprite,art/sprites/ui/icons/settings,128px透明PNG,P0,待制作,高对比
+UI-icon_coin,UI,金币图标,静态与飞行,Sprite,art/sprites/ui/icons/coin,128px透明PNG,P0,待制作,原创货币图形
+UI-icon_clock,UI,计时图标,常态,Sprite,art/sprites/ui/icons/clock,128px透明PNG,P0,待制作,匹配订单状态
+UI-icon_cup,UI,杯数图标,常态缺杯,Sprite,art/sprites/ui/icons/cup,128px透明PNG,P0,待制作,缺杯态区别明显
+UI-icon_guest,UI,顾客计数图标,常态,Sprite,art/sprites/ui/icons/guest,128px透明PNG,P0,待制作,与HUD语义确认
+UI-icon_warning,UI,警告图标,常态提示,Sprite,art/sprites/ui/icons/warning,128px透明PNG,P1,待制作,不只靠颜色
+UI-icon_lock,UI,锁图标,常态,Sprite,art/sprites/ui/icons/lock,128px透明PNG,P1,待制作,类别锁定
+UI-icon_sound,UI,音效图标,开关态,Sprite,art/sprites/ui/icons/sound,两态,P1,待制作,设置面板
+UI-icon_music,UI,音乐图标,开关态,Sprite,art/sprites/ui/icons/music,两态,P1,待制作,设置面板
+UI-icon_back,UI,返回图标,常态按下,Sprite,art/sprites/ui/icons/back,128px透明PNG,P1,待制作,通用
+POP-tutorial_unlock,弹窗,新品解锁弹窗,遮罩饮品图说明按钮,Prefab/UI,assets/prefabs/ui/UnlockPopup.prefab,Cocos组件组合,P1,待制作,文本动态
+POP-level_win,弹窗,胜利结算,奖励继续按钮,Prefab/UI,assets/prefabs/ui/WinPopup.prefab,Cocos组件组合,P1,待制作,经济规则稳定后
+POP-level_fail,弹窗,失败结算,原因重试退出,Prefab/UI,assets/prefabs/ui/FailPopup.prefab,Cocos组件组合,P1,待制作,重试逻辑接入后
+POP-settings,弹窗,设置面板,音量音乐震动返回,Prefab/UI,assets/prefabs/ui/SettingsPopup.prefab,Cocos组件组合,P1,待制作,绑定真实设置
+FONT-title,字体,标题字体,中文覆盖授权,Font,assets/art/fonts/title,TTF或OTF,P0,待制作,核实授权与字符集
+FONT-body,字体,正文/数字字体,易读对齐,Font,assets/art/fonts/body,TTF或OTF,P0,待制作,含简体中文与数字
+CHAR-barista-idle,角色,店员,Idle循环,Animation/SpriteSheet,assets/art/sprites/characters/barista,帧序列/骨骼动画,P0,待制作,主角核心资产
+CHAR-barista-walk,角色,店员,四向或八向统一方案,Animation/SpriteSheet,assets/art/sprites/characters/barista,按方向拆Clip,P0,待制作,先确定移动方向
+CHAR-barista-pickup,角色,店员,取料拿杯,Animation/SpriteSheet,assets/art/sprites/characters/barista,动作Clip,P0,待制作,手持物分层
+CHAR-barista-brew,角色,店员,操作冲茶机,Animation/SpriteSheet,assets/art/sprites/characters/barista,动作Clip,P0,待制作,对齐机器操作点
+CHAR-barista-chop,角色,店员,切配水果,Animation/SpriteSheet,assets/art/sprites/characters/barista,动作Clip,P1,待制作,受prep_step驱动
+CHAR-barista-boil,角色,店员,操作珍珠锅,Animation/SpriteSheet,assets/art/sprites/characters/barista,动作Clip,P0,待制作,对齐锅操作点
+CHAR-barista-assemble,角色,店员,装杯放料,Animation/SpriteSheet,assets/art/sprites/characters/barista,动作Clip,P0,待制作,杯内分层可见
+CHAR-barista-serve,角色,店员,服务递杯,Animation/SpriteSheet,assets/art/sprites/characters/barista,动作Clip,P0,待制作,对应订单完成
+CHAR-barista-emote,角色,店员,开心焦急失误,Animation/SpriteSheet,assets/art/sprites/characters/barista,至少3态,P1,待制作,不遮挡游戏信息
+CUST-01,顾客头像,顾客01,等待满意焦急生气,头像Sprite组,assets/art/sprites/customers/customer_01,4态256px,P1,待制作,身份一致
+CUST-02,顾客头像,顾客02,等待满意焦急生气,头像Sprite组,assets/art/sprites/customers/customer_02,4态256px,P1,待制作,身份一致
+CUST-03,顾客头像,顾客03,等待满意焦急生气,头像Sprite组,assets/art/sprites/customers/customer_03,4态256px,P1,待制作,身份一致
+CUST-04,顾客头像,顾客04,等待满意焦急生气,头像Sprite组,assets/art/sprites/customers/customer_04,4态256px,P1,待制作,身份一致
+CUST-05,顾客头像,顾客05,等待满意焦急生气,头像Sprite组,assets/art/sprites/customers/customer_05,4态256px,P1,待制作,身份一致
+CUST-06,顾客头像,顾客06,等待满意焦急生气,头像Sprite组,assets/art/sprites/customers/customer_06,4态256px,P1,待制作,身份一致
+ANIM-order-enter,动效,订单卡,入场,UI Tween,assets/prefabs/ui/OrderCard.prefab,0.2至0.35秒,P0,待制作,OrderAdded触发
+ANIM-order-patience,动效,订单卡,耐心条变化,UI Tween,assets/prefabs/ui/OrderCard.prefab,绑定领域比例,P0,待制作,颜色加图标
+ANIM-order-urgent,动效,订单卡,焦急提示轻抖,UI Tween,assets/prefabs/ui/OrderCard.prefab,短脉冲,P1,待制作,避免常亮闪烁
+ANIM-order-complete,动效,订单卡,完成退场,UI Tween,assets/prefabs/ui/OrderCard.prefab,0.25至0.5秒,P0,待制作,只播一次
+ANIM-ingredient-launch,动效,食材,篮到轨道/工位,Node Tween,assets/prefabs/world/Ingredient.prefab,0.2至0.5秒,P0,待制作,取消需回滚状态
+ANIM-drink-build,动效,饮品,按配方逐层装配,分层动画,assets/prefabs/world/DrinkCup.prefab,由RecipeBuild事件驱动,P0,待制作,液体与配料分层
+ANIM-machine-brew,动效,冲茶机,启动运行完成,Animation/Tween,assets/prefabs/world/BrewMachine.prefab,循环与完成分离,P0,待制作,暂停时停止
+ANIM-machine-boil,动效,珍珠锅,沸腾与完成,Animation/Tween,assets/prefabs/world/PearlBoiler.prefab,循环与完成分离,P0,待制作,不遮挡状态
+ANIM-coin-fly,动效,金币,飞向营业额条,UI Tween,assets/prefabs/ui/TopBar.prefab,0.3至0.6秒,P1,待制作,账务先提交
+ANIM-tab-unlock,动效,页签,新品类解锁,UI Tween,assets/prefabs/ui/BottomBar.prefab,0.4至0.8秒,P2,待制作,解锁流程接入后
+ANIM-scene-transition,动效,场景,店门/蒸汽转场择一,Animation/Tween,assets/scenes,0.3至0.6秒,P2,待制作,V1可先淡入淡出
+VFX-brew-steam,特效,冲茶机,蒸汽循环,ParticleSystem,assets/art/vfx/brew_steam,低粒子数循环,P0,待制作,可关闭
+VFX-boil-bubble,特效,珍珠锅,气泡循环,ParticleSystem,assets/art/vfx/boil_bubble,小气泡上升,P0,待制作,不遮状态
+VFX-tea-pour,特效,茶液,装杯液流,ParticleSystem/序列帧,assets/art/vfx/tea_pour,0.2至0.4秒,P1,待制作,颜色随茶底
+VFX-fruit-cut,特效,芒果,切配落料与汁点,ParticleSystem,assets/art/vfx/fruit_cut,少量粒子,P1,待制作,卡通风格
+VFX-ice-sparkle,特效,冰块,加入/成品高光,ParticleSystem,assets/art/vfx/ice_sparkle,少量低频,P1,待制作,不干扰读图
+VFX-drink-ready,特效,饮品,成品完成,UI/世界粒子,assets/art/vfx/drink_ready,单次短效果,P0,待制作,Drink完成事件
+VFX-order-complete,特效,订单,结算金币/星点,UI粒子,assets/art/vfx/order_complete,控制最大粒子数,P1,待制作,OrderCompleted触发
+VFX-order-urgent,特效,订单,临近超时,描边/小警告,assets/art/vfx/order_urgent,非纯色变化,P1,待制作,轻量不闪屏
+VFX-level-win,特效,关卡,胜利氛围,UI粒子,assets/art/vfx/level_win,短时可跳过,P2,待制作,结算样式定稿后
+VFX-unlock-glow,特效,解锁,新品高光,UI粒子,assets/art/vfx/unlock_glow,柔和可关闭,P2,待制作,配合弹窗
+SFX-bgm-lobby,音频,BGM大厅,循环,音频,assets/audio/bgm/lobby,44.1/48kHz WAV源,P1,待制作,无爆音循环
+SFX-bgm-gameplay,音频,BGM局内,循环,音频,assets/audio/bgm/gameplay,44.1/48kHz WAV源,P0,待制作,暂停duck
+SFX-ui-click,音频,按钮,点击,音频,assets/audio/sfx/ui_click.wav,短促,P0,待制作,不刺耳
+SFX-order-new,音频,订单,新单进入,音频,assets/audio/sfx/order_new.wav,短促,P1,待制作,防重复播放
+SFX-order-complete,音频,订单,服务成功,音频,assets/audio/sfx/order_complete.wav,短促,P0,待制作,成功触发
+SFX-order-expire,音频,订单,超时离场,音频,assets/audio/sfx/order_expire.wav,短促,P1,待制作,适度负反馈
+SFX-ingredient-pick,音频,食材,取放料,音频,assets/audio/sfx/ingredient_pick.wav,短促,P0,待制作,音量低于UI
+SFX-fruit-chop,音频,切配,切果,音频,assets/audio/sfx/fruit_chop.wav,短促,P1,待制作,轻卡通
+SFX-machine-brew,音频,冲茶机,启动完成,音频,assets/audio/sfx/machine_brew.wav,短音效,P0,待制作,循环声另列
+SFX-machine-boil-loop,音频,珍珠锅,沸腾循环,音频,assets/audio/sfx/machine_boil_loop.wav,循环,P1,待制作,暂停和销毁停止
+SFX-cup-ice,音频,杯子,冰块碰杯,音频,assets/audio/sfx/cup_ice.wav,短促,P1,待制作,避免高频叠播
+SFX-currency,音频,经济反馈,金币到账,音频,assets/audio/sfx/currency.wav,短促,P1,待制作,到账事件触发
+SFX-level-win,音频,关卡,胜利结算,音频,assets/audio/sfx/level_win.wav,短音效,P1,待制作,原创旋律
+CONCEPT-gameplay-scene,AI概念图,局内奶茶店场景,竖屏柜台/传送带/设备,概念参考,design/art-spec/generated-concepts/concept_01_gameplay_scene.png,图稿,P0,待验收,仅定氛围与布局参考；需原画重绘并核对玩法
+CONCEPT-character-lineup,AI概念图,店员与顾客阵容,店员三视图/顾客表情,概念参考,design/art-spec/generated-concepts/concept_02_character_lineup.png,设定板,P0,待验收,角色外形须原创化并由美术定稿
+CONCEPT-ingredient-drink-sheet,AI概念图,食材与饮品图鉴,7原料/3饮品排布,概念参考,design/art-spec/generated-concepts/concept_03_ingredients_drinks_sheet.png,资产板,P0,待验收,逐个资产需重绘/裁切和art_map验收
+CONCEPT-gameplay-ui-mockup,AI概念图,局内UI方向稿,顶栏/订单卡/下方食材篮,概念参考,design/art-spec/generated-concepts/concept_04_gameplay_ui_mockup.png,界面概念板,P1,待验收,生成文字仅为示意不可直接上线

@@ -23,6 +23,7 @@ assets/
   prefabs/       预制体
   scenes/        场景
 design/          策划文档（玩法、关卡、美术规范、音频规范）
+  art-spec/        `奶茶主题视觉设计与美术资源总清单.md` + `asset-inventory.csv`
 docs/            架构说明与数据契约
 tools/           数据校验与导出工具
 test/            单元测试与集成测试
@@ -55,9 +56,20 @@ npm run check          # 以上全部
 
 表结构见 `docs/data-contract/tables.md`。
 
+## 奶茶主题美术资源计划
+
+- 视觉方案与完整资源说明：`design/art-spec/奶茶主题视觉设计与美术资源总清单.md`
+- 逐项跟踪表：`design/art-spec/asset-inventory.csv`（当前 125 项，含概念原画、场景、食材/饮品、角色、UI、动效、VFX、音频及 4 张 AI 概念稿；状态可逐项更新）
+- 参考风格总览（两套，风格取向不同，生成前需指定用哪一套）：
+  - `design/art-spec/style-reference/`：欧美 3D 卡通插画参考（13 张，已去黑边）
+  - `design/art-spec/style-reference-jp-kr/`：日韩可爱系扁平插画参考（17 张，已去黑边与「裁剪区」装饰条）
+  - 两套原始参考图可能含第三方作品图像，去边副本已在 `.gitignore` 中排除，仅说明文件入库。
+- AI 生成方向稿：`design/art-spec/generated-concepts/`（场景、角色、食材饮品、UI 四张）；仅作概念参考，不是可直接上线的成品资源。
+- 本版按原创 2.5D 卡通奶茶店、竖屏 1080×1920 规划。当前 Web 构建仍显示 1280×720；正式出 UI 原画前先统一 Cocos 设计分辨率。
+
 ## 美术替换
 
-美术资源通过 `art_map.csv` 绑定到配置 id，代码不写死文件路径。替换素材时：
+美术资源通过 `art_map.csv` 绑定到配置 id，代码不写死文件路径。当前映射路径是占位文件名，还没有实际图片。替换素材时：
 
 1. 保持 `art_map.csv` 中的 key 不变，只改 `path`。
 2. 运行 `npm run validate:data`，缺失的文件会以警告形式列出。
@@ -76,6 +88,6 @@ Cocos 的 `.meta` 文件保存资源 UUID。**必须与资源一起提交**，�
 
 - [x] 数据契约与校验管线
 - [x] 订单、配方、传送带、厨师任务仲裁的纯逻辑及测试
-- [ ] 场景与预制体（需在 Cocos Creator 中创建）
-- [ ] 视图层与输入绑定
-- [ ] 美术与音频替换
+- [x] `Main.scene` 第一版骨架（Bootstrap、Canvas、World、Hud、Popups、MainCamera）
+- [ ] 玩法视图与输入绑定、订单/设备预制体
+- [ ] 按 `design/art-spec/asset-inventory.csv` 制作与验收美术/音频（当前均为待制作）
