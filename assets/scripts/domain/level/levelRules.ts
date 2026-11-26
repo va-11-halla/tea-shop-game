@@ -59,7 +59,7 @@ export class OrderSpawner {
     }
 }
 
-export type LevelStatus = 'playing' | 'win' | 'lose_target_missed' | 'lose_belt_deadlock';
+export type LevelStatus = 'playing' | 'win' | 'lose_target_missed' | 'lose_belt_deadlock' | 'lose_lives';
 
 export interface LevelSnapshot {
     targetMoney: number;
@@ -67,15 +67,22 @@ export interface LevelSnapshot {
     menuRemaining: number;
     openOrders: number;
     beltDeadlocked: boolean;
+    livesDepleted?: boolean;
 }
 
-/** 胜负判定。达标优先；其次是传送带堵死；菜单耗尽且没有在途订单时判定目标未达成。 */
+/**
+ * 胜负判定。达标优先；其次是传送带堵死；再次是生命耗尽；
+ * 菜单耗尽且没有在途订单时判定目标未达成。
+ */
 export function evaluateLevel(snapshot: LevelSnapshot): LevelStatus {
     if (snapshot.earned >= snapshot.targetMoney) {
         return 'win';
     }
     if (snapshot.beltDeadlocked) {
         return 'lose_belt_deadlock';
+    }
+    if (snapshot.livesDepleted) {
+        return 'lose_lives';
     }
     if (snapshot.menuRemaining === 0 && snapshot.openOrders === 0) {
         return 'lose_target_missed';
