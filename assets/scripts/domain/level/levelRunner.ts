@@ -4,6 +4,19 @@ import { Lives } from '../lives/lives';
 import { Wallet } from '../wallet/wallet';
 import { OrderSpawner, evaluateLevel, type LevelStatus } from './levelRules';
 
+/** 每错过一张订单扣掉的生命点数。 */
+export const MISS_LIFE_PENALTY = 1;
+
+/** 一张超过耐心 + 宽限期仍未交付的订单。表现层据此做飘字与红闪。 */
+export interface MissedOrder {
+    orderId: number;
+    drinkId: string;
+    /** 超时前它在订单列表里的位置，用来把飘字放到那张卡片附近。 */
+    slotIndex: number;
+    /** 实际扣掉的生命点数（生命不足时小于惩罚值）。 */
+    livesLost: number;
+}
+
 /**
  * 一局游戏的运行状态：按菜单生成订单、订单超时扣生命、上菜结算金额、判定胜负。
  * 不依赖引擎，展示层每帧调用 tick，并在玩家操作时调用 serve。
@@ -14,6 +27,8 @@ export class LevelRunner {
     private readonly spawner: OrderSpawner;
     private readonly orders: Order[] = [];
     private nextOrderId = 1;
+    private missedTotal = 0;
+    private pendingMisses: MissedOrder[] = [];
 
     constructor(
         private readonly level: LevelDef,
@@ -42,6 +57,11 @@ export class LevelRunner {
         return this.level.targetMoney;
     }
 
+    /** 本关累计错过的订单数。 */
+    get missedCount(): number {
+        return this.missedTotal;
+    }
+
     get status(): LevelStatus {
         return evaluateLevel({
             targetMoney: this.level.targetMoney,
@@ -53,7 +73,7 @@ export class LevelRunner {
         });
     }
 
-    /** 推进一帧：生成到期订单，计时并移除超时订单（每个超时扣 1 点生命）。 */
+    /** 推进一帧：生成到期订单，计时并移除超时订单（每个超时扣生命）。 */
     tick(deltaSeconds: number): void {
         if (this.status !== 'playing') {
             return;
@@ -67,12 +87,7 @@ export class LevelRunner {
                 new Order(this.nextOrderId++, drinkId, def.patienceSeconds, def.graceSeconds, def.minPrice, def.maxPrice),
             );
         }
-        for (let i = this.orders.length - 1; i >= 0; i--) {
-            if (this.orders[i].isExpired) {
-                this.orders.splice(i, 1);
-                this.lives.lose(1);
-            }
-        }
+        this.expireOrders();
     }
 
     /** 把一杯饮品交给最早的同种订单。没有匹配订单时返回 null。 */
@@ -85,5 +100,37 @@ export class LevelRunner {
         const reward = order.complete();
         this.wallet.earn(reward);
         return reward;
+    }
+
+    /**
+     * 取走自上次调用以来发生的超时事件。
+     * 表现层每帧调一次，用返回的列表放飘字和红闪；不取也不会影响玩法。
+     */
+    drainMissedOrders(): MissedOrder[] {
+        if (this.pendingMisses.length === 0) {
+            return [];
+        }
+        const drained = this.pendingMisses;
+        this.pendingMisses = [];
+        return drained;
+    }
+
+    /** 从后往前扫，避免 splice 打乱尚未处理的下标。 */
+    private expireOrders(): void {
+        for (let i = this.orders.length - 1; i >= 0; i--) {
+            const order = this.orders[i];
+            if (!order.isExpired) continue;
+
+            const livesLost = Math.min(MISS_LIFE_PENALTY, this.lives.count);
+            this.orders.splice(i, 1);
+            this.lives.lose(MISS_LIFE_PENALTY);
+            this.missedTotal += 1;
+            this.pendingMisses.push({
+                orderId: order.id,
+                drinkId: order.drinkId,
+                slotIndex: i,
+                livesLost,
+            });
+        }
     }
 }

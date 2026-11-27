@@ -39,6 +39,12 @@ const FLY_ARC = 160;
 const TOAST_SECONDS = 1.6;
 const FLOAT_SECONDS = 0.9;
 
+/** 错过订单时屏幕边缘红闪的时长。 */
+const DANGER_FLASH_SECONDS = 0.5;
+
+/** 同时在飘的提示条数上限，超过就复用最早的一条。 */
+const MAX_FLOATS = 6;
+
 /** 点击判定：离轨道中心线的归一化椭圆距离容差。 */
 const RING_TOLERANCE = 0.3;
 
@@ -83,6 +89,7 @@ export class WorldView extends Component implements WorkstationHost {
 
     private beltGraphics: Graphics | null = null;
     private cardGraphics: Graphics | null = null;
+    private flashGraphics: Graphics | null = null;
 
     private workstations: Workstations | null = null;
     private resultOverlay: ResultOverlay | null = null;
@@ -102,9 +109,10 @@ export class WorldView extends Component implements WorkstationHost {
     private elapsed = 0;
     private spawnTimer = 0;
     private toastTimer = 0;
+    private flashTimer = 0;
     private lastStatus = 'playing';
 
-    onLoad(): void {
+    override onLoad(): void {
         this.ensureSelfLayout();
         if (!this.mainScene) {
             // 允许不手动拖引用：直接到场景里找装配器。
@@ -114,6 +122,8 @@ export class WorldView extends Component implements WorkstationHost {
 
         this.beltGraphics = this.createGraphicsNode('BeltGraphics');
         this.cardGraphics = this.createGraphicsNode('CardGraphics');
+        // 红闪画在最上层，但只在屏幕边缘，不会盖住中间的文字。
+        this.flashGraphics = this.createGraphicsNode('DangerFlash');
 
         this.workstations = this.node.getComponent(Workstations) ?? this.node.addComponent(Workstations);
         this.workstations.init(this);
@@ -140,22 +150,28 @@ export class WorldView extends Component implements WorkstationHost {
         this.node.layer = Layers.Enum.UI_2D;
     }
 
-    onDestroy(): void {
+    override onDestroy(): void {
         input.off(Input.EventType.TOUCH_END, this.onTouchEnd, this);
     }
 
-    update(deltaSeconds: number): void {
+    override update(deltaSeconds: number): void {
         const dt = Math.min(deltaSeconds, 0.05);
+        const playing = !this.mainScene || this.mainScene.status === 'playing';
+
         this.elapsed += dt;
-        this.spawnTimer += dt;
-        if (this.spawnTimer >= SPAWN_INTERVAL_SECONDS) {
-            this.spawnTimer = 0;
-            this.trySpawnCup();
+        if (playing) {
+            this.spawnTimer += dt;
+            if (this.spawnTimer >= SPAWN_INTERVAL_SECONDS) {
+                this.spawnTimer = 0;
+                this.trySpawnCup();
+            }
         }
 
         this.updateFlying(dt);
         this.updateFloats(dt);
         this.updateToast(dt);
+        this.consumeMissedOrders();
+        this.drawDangerFlash(dt);
 
         this.drawBelt();
         this.drawOrders();
@@ -294,9 +310,12 @@ export class WorldView extends Component implements WorkstationHost {
         const local = transform.convertToNodeSpaceAR(new Vec3(ui.x, ui.y, 0));
 
         if (this.resultOverlay?.isVisible) {
-            if (this.resultOverlay.isRestartButton(local.x, local.y)) this.restart();
+            if (this.resultOverlay.isActionButton(local.x, local.y)) this.onResultAction();
             return;
         }
+
+        // 关卡已经结束（结算面板可能还没弹出来）时，不再响应场上的操作。
+        if (this.mainScene && this.mainScene.status !== 'playing') return;
 
         // 工位优先：它们叠在环内侧，和杯子不会重叠，但判定顺序先给工位更稳。
         if (this.workstations?.handleClick(local.x, local.y)) return;
@@ -332,21 +351,52 @@ export class WorldView extends Component implements WorkstationHost {
             this.resultOverlay?.hide();
             return;
         }
-        this.resultOverlay?.show(status, scene.earned, scene.targetMoney);
+        this.resultOverlay?.show(status, {
+            earned: scene.earned,
+            target: scene.targetMoney,
+            missed: scene.missedCount,
+            levelName: scene.levelName,
+            levelNumber: scene.levelNumber,
+            hasNext: scene.hasNextLevel,
+        });
     }
 
-    private restart(): void {
+    /** 结算面板上唯一的按钮：赢了去下一关，输了重来，最后一关通关后回第一天。 */
+    private onResultAction(): void {
+        const scene = this.mainScene;
+        if (!scene) return;
+
+        if (scene.status === 'win') {
+            this.clearLevelVisuals();
+            if (scene.hasNextLevel) {
+                scene.nextLevel();
+            } else {
+                scene.restartCampaign();
+            }
+            return;
+        }
+        this.restartLevel();
+    }
+
+    private restartLevel(): void {
+        this.clearLevelVisuals();
+        this.mainScene?.restartLevel();
+    }
+
+    /** 清掉上一关留在场上的东西。换关和重开都要走一遍。 */
+    private clearLevelVisuals(): void {
         for (const fly of this.flying) fly.node.destroy();
         this.flying = [];
         this.cups = [];
         this.selected = null;
+        this.spawnTimer = 0;
         this.toastTimer = 0;
+        this.flashTimer = 0;
         if (this.toastLabel) this.toastLabel.node.active = false;
 
         this.workstations?.reset();
         this.resultOverlay?.hide();
         this.lastStatus = 'playing';
-        this.mainScene?.restart();
     }
 
     // ---------------------------------------------------------------- 绘制
@@ -520,8 +570,49 @@ export class WorldView extends Component implements WorkstationHost {
 
     // ---------------------------------------------------------------- 飘字与提示
 
+    /**
+     * 错过订单的惩罚反馈：卡片位置飘红字、屏幕边缘红闪、血条闪一下。
+     * 事件由 LevelRunner 记录，这里只负责表现。
+     */
+    private consumeMissedOrders(): void {
+        const scene = this.mainScene;
+        if (!scene) return;
+
+        const missed = scene.drainMissedOrders();
+        if (missed.length === 0) return;
+
+        for (const miss of missed) {
+            const column = Math.min(miss.slotIndex, CARD.maxCount - 1);
+            const x = (column - (CARD.maxCount - 1) / 2) * (CARD.width + CARD.gap);
+            // 就飘在那张卡片原来的位置，玩家的视线本来就在那儿。
+            this.spawnFloat(x, CARD.y, `-${miss.livesLost} 生命`, new Color(238, 96, 96, 255));
+        }
+        this.flashTimer = DANGER_FLASH_SECONDS;
+        scene.flashLives();
+    }
+
+    private drawDangerFlash(dt: number): void {
+        const g = this.flashGraphics;
+        if (!g) return;
+        g.clear();
+        if (this.flashTimer <= 0) return;
+
+        this.flashTimer = Math.max(0, this.flashTimer - dt);
+        // 结算面板自带全屏遮罩，红闪压不过它，这时候让面板来表达失败。
+        if (this.resultOverlay?.isVisible) return;
+
+        const strength = this.flashTimer / DANGER_FLASH_SECONDS;
+        g.lineWidth = 8 + 16 * strength;
+        g.strokeColor = new Color(226, 72, 72, Math.round(210 * strength));
+        g.rect(-530, -950, 1060, 1900);
+        g.stroke();
+    }
+
     private spawnFloat(x: number, y: number, text: string, color: Color): void {
-        const index = Math.max(0, this.floatTimers.findIndex((timer) => timer <= 0));
+        // 优先用已经淡出的槽位；同时冒出的多条飘字各占一格，而不是互相覆盖。
+        let index = this.floatTimers.findIndex((timer) => timer <= 0);
+        if (index < 0) index = this.floatTimers.length < MAX_FLOATS ? this.floatTimers.length : 0;
+
         const label = this.acquireFrom(this.floatLabels, index, 'FloatLabel');
         label.string = text;
         label.fontSize = 42;

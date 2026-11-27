@@ -4,7 +4,7 @@ import { I18n } from '../../core/i18n/i18n';
 import { GameState } from '../../core/state/gameState';
 import { parseSave, serializeSave, type SaveData } from '../../core/save/saveData';
 import type { GameConfig } from '../../domain/config/types';
-import { MemoryStorage, type KeyValueStorage } from '../../infra/storage/storage';
+import { createStorage, type KeyValueStorage } from '../../infra/storage/storage';
 
 const { ccclass } = _decorator;
 
@@ -47,9 +47,9 @@ export interface GameServices {
 export class Bootstrap extends Component {
     static services: GameServices | null = null;
 
-    async onLoad(): Promise<void> {
+    override async onLoad(): Promise<void> {
         const config = await loadGameConfig();
-        const storage: KeyValueStorage = new MemoryStorage();
+        const storage: KeyValueStorage = createStorage();
         const save = parseSave(storage.getItem(SAVE_KEY));
         Bootstrap.services = {
             config,

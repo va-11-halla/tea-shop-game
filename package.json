@@ -14,8 +14,9 @@
     "validate:data": "tsx tools/validate/validate-data.ts",
     "export:data": "tsx tools/export/export-csv-to-json.ts",
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
+    "typecheck:view": "tsc --noEmit -p tsconfig.view.json",
     "test": "node --import tsx --test \"test/unit/**/*.test.ts\" \"test/integration/**/*.test.ts\"",
-    "check": "npm run validate:data && npm run typecheck && npm test"
+    "check": "npm run validate:data && npm run typecheck && npm run typecheck:view && npm test"
   },
   "devDependencies": {
     "@cocos/creator-types": "3.8.8",

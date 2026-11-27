@@ -5,8 +5,20 @@ const { ccclass } = _decorator;
 /** 结算原因，与 domain 的 LevelStatus 去掉 playing 后一一对应。 */
 export type ResultReason = 'win' | 'lose_target_missed' | 'lose_belt_deadlock' | 'lose_lives';
 
-const PANEL = { width: 720, height: 560, radius: 28 };
-const BUTTON = { width: 380, height: 96, y: -168 };
+/** 一次结算要展示的全部信息。 */
+export interface ResultInfo {
+    earned: number;
+    target: number;
+    /** 本关错过的订单数。 */
+    missed: number;
+    levelName: string;
+    levelNumber: number;
+    /** 是否还有下一关。决定按钮是「下一关」还是「回到第一天」。 */
+    hasNext: boolean;
+}
+
+const PANEL = { width: 720, height: 580, radius: 28 };
+const BUTTON = { width: 400, height: 96, y: -172 };
 
 const TITLES: Record<ResultReason, string> = {
     win: '关卡完成',
@@ -33,6 +45,8 @@ export class ResultOverlay extends Component {
     private titleLabel: Label | null = null;
     private subtitleLabel: Label | null = null;
     private detailLabel: Label | null = null;
+    private missedLabel: Label | null = null;
+    private buttonLabel: Label | null = null;
     private shown = false;
 
     get isVisible(): boolean {
@@ -54,17 +68,17 @@ export class ResultOverlay extends Component {
         layer.addChild(graphicsNode);
         this.graphics = graphicsNode.addComponent(Graphics);
 
-        this.titleLabel = this.makeLabel(layer, 'ResultTitle', 0, 148, 62, new Color(246, 214, 150, 255));
-        this.subtitleLabel = this.makeLabel(layer, 'ResultSubtitle', 0, 74, 28, new Color(178, 166, 152, 255));
-        this.detailLabel = this.makeLabel(layer, 'ResultDetail', 0, 8, 38, new Color(236, 226, 212, 255));
-        const buttonLabel = this.makeLabel(layer, 'ResultButton', 0, BUTTON.y, 38, new Color(38, 30, 22, 255));
-        buttonLabel.string = '再来一局';
+        this.titleLabel = this.makeLabel(layer, 'ResultTitle', 0, 158, 62, new Color(246, 214, 150, 255));
+        this.subtitleLabel = this.makeLabel(layer, 'ResultSubtitle', 0, 86, 28, new Color(178, 166, 152, 255));
+        this.detailLabel = this.makeLabel(layer, 'ResultDetail', 0, 18, 36, new Color(236, 226, 212, 255));
+        this.missedLabel = this.makeLabel(layer, 'ResultMissed', 0, -56, 26, new Color(224, 128, 120, 255));
+        this.buttonLabel = this.makeLabel(layer, 'ResultButton', 0, BUTTON.y, 38, new Color(38, 30, 22, 255));
 
         layer.active = false;
         this.shown = false;
     }
 
-    show(reason: ResultReason, earned: number, target: number): void {
+    show(reason: ResultReason, info: ResultInfo): void {
         if (!this.layer) return;
         this.layer.active = true;
         this.shown = true;
@@ -72,13 +86,33 @@ export class ResultOverlay extends Component {
         const parent = this.layer.parent;
         if (parent) this.layer.setSiblingIndex(parent.children.length - 1);
 
+        const won = reason === 'win';
+        const finishedAll = won && !info.hasNext;
+
         if (this.titleLabel) {
-            this.titleLabel.string = TITLES[reason];
-            this.titleLabel.color = reason === 'win' ? new Color(246, 214, 150, 255) : new Color(214, 186, 172, 255);
+            this.titleLabel.string = finishedAll ? '全部通关！' : TITLES[reason];
+            this.titleLabel.color = won ? new Color(246, 214, 150, 255) : new Color(214, 186, 172, 255);
         }
-        if (this.subtitleLabel) this.subtitleLabel.string = SUBTITLES[reason];
-        if (this.detailLabel) this.detailLabel.string = `收入 ${earned} / 目标 ${target}`;
-        this.redraw(reason === 'win');
+        if (this.subtitleLabel) {
+            this.subtitleLabel.string = `第 ${info.levelNumber} 关 · ${info.levelName}　${
+                finishedAll ? '三天的生意都做完了' : SUBTITLES[reason]
+            }`;
+        }
+        if (this.detailLabel) {
+            this.detailLabel.string = `收入 ${info.earned} / 目标 ${info.target}`;
+        }
+        if (this.missedLabel) {
+            if (info.missed > 0) {
+                this.missedLabel.string = `错过 ${info.missed} 张订单`;
+                this.missedLabel.node.active = true;
+            } else {
+                this.missedLabel.node.active = false;
+            }
+        }
+        if (this.buttonLabel) {
+            this.buttonLabel.string = won ? (finishedAll ? '回到第一天' : '下一关') : '再试一次';
+        }
+        this.redraw(won);
     }
 
     hide(): void {
@@ -86,8 +120,8 @@ export class ResultOverlay extends Component {
         if (this.layer) this.layer.active = false;
     }
 
-    /** 命中「再来一局」按钮。 */
-    isRestartButton(x: number, y: number): boolean {
+    /** 命中结算面板上的按钮。 */
+    isActionButton(x: number, y: number): boolean {
         if (!this.shown) return false;
         return Math.abs(x) <= BUTTON.width / 2 && Math.abs(y - BUTTON.y) <= BUTTON.height / 2;
     }

@@ -12,29 +12,37 @@ const { ccclass } = _decorator;
  */
 export type StationSlotKind = 'brew' | 'boil' | 'prep';
 
-const SLOT_WIDTH = 160;
-const SLOT_HEIGHT = 150;
+const SLOT_WIDTH = 156;
+const SLOT_HEIGHT = 176;
 /** 点击判定在板子外再放宽一点，手指点边缘也算。 */
-const SLOT_TOUCH_PADDING = 16;
+const SLOT_TOUCH_PADDING = 14;
 
-/** 三个工位排在传送带环内侧。坐标是 Canvas 本地坐标（中心为原点）。 */
+/** 每个工位能同时加工几份。2 表示同一口锅可以下两份料。 */
+const STATION_CAPACITY = 2;
+
+/**
+ * 三个工位排在传送带环内侧。坐标是 Canvas 本地坐标（中心为原点）。
+ * 尺寸与位置要让四个角都落在椭圆内边界（rx-60 / ry-60）以内，否则会压到轨道上。
+ */
 const SLOT_LAYOUT: Record<StationSlotKind, { x: number; y: number; title: string }> = {
-    brew: { x: -205, y: -220, title: '煮茶台' },
-    boil: { x: 0, y: -220, title: '煮料台' },
-    prep: { x: 205, y: -220, title: '加料台' },
+    brew: { x: -200, y: -215, title: '煮茶台' },
+    boil: { x: 0, y: -215, title: '煮料台' },
+    prep: { x: 200, y: -215, title: '加料台' },
 };
 
 const SLOT_ORDER: StationSlotKind[] = ['brew', 'boil', 'prep'];
 
+/** 各加工行在工位板内的纵向位置（相对板中心）。 */
+const JOB_ROW_Y = [16, -22];
+/** 进度条相对它那一行文字的纵向偏移。 */
+const JOB_BAR_OFFSET = -16;
+const JOB_BAR_HEIGHT = 8;
+
 interface SlotState {
     readonly kind: StationSlotKind;
     station: CookingStation;
-    /** 该工位正在加工的食材；空闲时为 null。 */
-    busyIngredientId: string | null;
-    /** 正在加工的那杯饮品，完成后按它回填配方（玩家中途切走也不会加错杯）。 */
-    ownerBuild: RecipeBuild | null;
-    totalSeconds: number;
-    elapsedSeconds: number;
+    /** 加工位上的任务 tag -> 归哪一杯。杯子中途被切走也不会加错。 */
+    readonly owners: Map<string, RecipeBuild>;
 }
 
 /** 工位系统与宿主的约定。用接口断开 Workstations 与 WorldView 的双向 import。 */
@@ -50,6 +58,9 @@ export interface WorkstationHost {
 /**
  * 三个工位的表现与状态：煮茶 / 煮料 / 加料。
  *
+ * 每个工位有 STATION_CAPACITY 个加工位，互不阻塞：玩家可以先给 A 杯下茶底，
+ * 不切杯再点一次给 B 杯下茶底，两份同时煮。工位之间也天然并行。
+ *
  * 加工时长全部来自食材配置的 cookSeconds，本组件不自造数值；
  * 顺序校验交给 RecipeBuild，工位只负责「这个食材归不归我」和计时。
  */
@@ -58,15 +69,14 @@ export class Workstations extends Component {
     private host: WorkstationHost | null = null;
     private graphics: Graphics | null = null;
     private titleLabels: Label[] = [];
-    private statusLabels: Label[] = [];
+    private idleLabels: Label[] = [];
+    private jobLabels: Label[][] = [];
     private slots: SlotState[] = SLOT_ORDER.map((kind) => ({
         kind,
-        station: new CookingStation(kind === 'boil' ? 'boil' : 'brew'),
-        busyIngredientId: null,
-        ownerBuild: null,
-        totalSeconds: 0,
-        elapsedSeconds: 0,
+        station: new CookingStation(kind === 'boil' ? 'boil' : 'brew', STATION_CAPACITY),
+        owners: new Map<string, RecipeBuild>(),
     }));
+    private tagSeq = 0;
 
     init(host: WorkstationHost): void {
         this.host = host;
@@ -81,30 +91,43 @@ export class Workstations extends Component {
         for (const kind of SLOT_ORDER) {
             const layout = SLOT_LAYOUT[kind];
             this.titleLabels.push(
-                this.makeLabel(`SlotTitle_${kind}`, layout.x, layout.y + 40, 30, new Color(236, 224, 208, 255)),
+                this.makeLabel(`SlotTitle_${kind}`, layout.x, layout.y + 52, 26, new Color(236, 224, 208, 255)),
             );
-            this.statusLabels.push(
-                this.makeLabel(`SlotStatus_${kind}`, layout.x, layout.y - 36, 26, new Color(140, 130, 120, 255)),
+            this.idleLabels.push(
+                this.makeLabel(`SlotIdle_${kind}`, layout.x, layout.y - 58, 20, new Color(140, 130, 120, 255)),
             );
+
+            const rows: Label[] = [];
+            for (let i = 0; i < STATION_CAPACITY; i++) {
+                const row = this.makeLabel(
+                    `SlotJob_${kind}_${i}`,
+                    layout.x,
+                    layout.y + JOB_ROW_Y[i],
+                    20,
+                    new Color(232, 196, 120, 255),
+                );
+                row.node.active = false;
+                rows.push(row);
+            }
+            this.jobLabels.push(rows);
         }
         this.redraw();
     }
 
-    update(deltaSeconds: number): void {
+    override update(deltaSeconds: number): void {
+        // 卡帧时别让一次 tick 跳完整段加工，按 50ms 上限切碎。
         const dt = Math.min(deltaSeconds, 0.05);
         for (const slot of this.slots) {
-            if (slot.busyIngredientId === null) continue;
-            slot.elapsedSeconds = Math.min(slot.totalSeconds, slot.elapsedSeconds + dt);
+            if (!slot.station.isBusy) continue;
             slot.station.tick(dt);
-            const finished = slot.station.take();
-            if (finished === null) continue;
 
-            const build = slot.ownerBuild;
-            slot.busyIngredientId = null;
-            slot.ownerBuild = null;
-            slot.totalSeconds = 0;
-            slot.elapsedSeconds = 0;
-            if (build) this.host?.onIngredientReady(finished, build);
+            let job = slot.station.takeJob();
+            while (job) {
+                const build = slot.owners.get(job.tag) ?? null;
+                slot.owners.delete(job.tag);
+                if (build) this.host?.onIngredientReady(job.ingredientId, build);
+                job = slot.station.takeJob();
+            }
         }
         this.redraw();
     }
@@ -122,16 +145,19 @@ export class Workstations extends Component {
         return false;
     }
 
-    /** 新开一局时清空所有工位的在制食材。 */
+    /** 新开一局或换关时清空所有工位的在制食材。 */
     reset(): void {
         for (const slot of this.slots) {
-            slot.station = new CookingStation(slot.kind === 'boil' ? 'boil' : 'brew');
-            slot.busyIngredientId = null;
-            slot.ownerBuild = null;
-            slot.totalSeconds = 0;
-            slot.elapsedSeconds = 0;
+            slot.station.clear();
+            slot.owners.clear();
         }
+        this.tagSeq = 0;
         this.redraw();
+    }
+
+    /** 当前在制的总份数，供宿主播报或调试。 */
+    get activeJobCount(): number {
+        return this.slots.reduce((sum, slot) => sum + slot.station.activeCount, 0);
     }
 
     // ---------------------------------------------------------------- 交互
@@ -149,8 +175,12 @@ export class Workstations extends Component {
             host.toast('这杯已经做好了');
             return;
         }
-        if (slot.busyIngredientId !== null) {
-            host.toast(`${SLOT_LAYOUT[slot.kind].title}还占着`);
+        if (this.isBuildingHere(slot, build)) {
+            host.toast('这杯已经在这儿加工了');
+            return;
+        }
+        if (slot.station.isFull) {
+            host.toast(`${SLOT_LAYOUT[slot.kind].title}的 ${STATION_CAPACITY} 个位子都占着`);
             return;
         }
 
@@ -174,11 +204,20 @@ export class Workstations extends Component {
             return;
         }
 
-        slot.ownerBuild = build;
-        slot.busyIngredientId = expectedId;
-        slot.totalSeconds = seconds;
-        slot.elapsedSeconds = 0;
-        slot.station.start(expectedId, seconds);
+        const tag = `${slot.kind}#${this.tagSeq++}`;
+        if (!slot.station.start(expectedId, seconds, tag)) {
+            host.toast(`${SLOT_LAYOUT[slot.kind].title}满了`);
+            return;
+        }
+        slot.owners.set(tag, build);
+    }
+
+    /** 这一杯是否已经占着本工位的某个加工位。 */
+    private isBuildingHere(slot: SlotState, build: RecipeBuild): boolean {
+        for (const owner of slot.owners.values()) {
+            if (owner === build) return true;
+        }
+        return false;
     }
 
     // ---------------------------------------------------------------- 绘制
@@ -207,34 +246,48 @@ export class Workstations extends Component {
             g.roundRect(left, bottom, SLOT_WIDTH, SLOT_HEIGHT, 18);
             g.stroke();
 
-            // 进度槽只在加工时出现，空闲时保持干净。
-            const busy = slot.busyIngredientId !== null;
-            if (busy && slot.totalSeconds > 0) {
-                const ratio = Math.min(1, slot.elapsedSeconds / slot.totalSeconds);
-                const barLeft = left + 18;
-                const barWidth = SLOT_WIDTH - 36;
-                const barY = bottom + 20;
+            const jobs = slot.station.jobsView;
+            const rows = this.jobLabels[index];
+            for (let row = 0; row < rows.length; row++) {
+                const label = rows[row];
+                const job = jobs[row];
+                if (!job) {
+                    label.node.active = false;
+                    continue;
+                }
+
+                const remain = job.remainingSeconds;
+                label.string = `${this.ingredientName(job.ingredientId)} ${remain.toFixed(1)}s`;
+                // 快好了变绿，催玩家准备收。
+                label.color = remain <= 0 ? new Color(150, 216, 160, 255) : new Color(232, 196, 120, 255);
+                label.node.active = true;
+
+                const ratio = job.totalSeconds > 0 ? Math.min(1, 1 - remain / job.totalSeconds) : 1;
+                const barLeft = left + 14;
+                const barWidth = SLOT_WIDTH - 28;
+                const barY = layout.y + JOB_ROW_Y[row] + JOB_BAR_OFFSET;
+
                 g.fillColor = new Color(26, 22, 20, 255);
-                g.roundRect(barLeft, barY, barWidth, 10, 5);
+                g.roundRect(barLeft, barY, barWidth, JOB_BAR_HEIGHT, JOB_BAR_HEIGHT / 2);
                 g.fill();
-                g.fillColor = new Color(226, 168, 84, 255);
-                g.roundRect(barLeft, barY, Math.max(6, barWidth * ratio), 10, 5);
+                g.fillColor = remain <= 0 ? new Color(146, 208, 156, 255) : new Color(226, 168, 84, 255);
+                g.roundRect(barLeft, barY, Math.max(6, barWidth * ratio), JOB_BAR_HEIGHT, JOB_BAR_HEIGHT / 2);
                 g.fill();
             }
 
             const title = this.titleLabels[index];
-            title.string = layout.title;
+            title.string = jobs.length > 0 ? `${layout.title} ${jobs.length}/${STATION_CAPACITY}` : layout.title;
 
-            const status = this.statusLabels[index];
-            if (busy && slot.busyIngredientId !== null) {
-                const remain = Math.max(0, slot.totalSeconds - slot.elapsedSeconds);
-                status.string = `${this.ingredientName(slot.busyIngredientId)} ${remain.toFixed(1)}s`;
-                status.color = new Color(232, 196, 120, 255);
-            } else if (highlighted && nextId) {
-                status.string = this.ingredientName(nextId);
-                status.color = new Color(238, 200, 120, 255);
+            const idle = this.idleLabels[index];
+            if (jobs.length === 0 && highlighted && nextId) {
+                idle.string = this.ingredientName(nextId);
+                idle.color = new Color(238, 200, 120, 255);
+                idle.node.active = true;
+            } else if (jobs.length === 0) {
+                idle.node.active = false;
             } else {
-                status.string = '';
+                // 有活干的时候把空闲提示收起来，避免和进度条抢位置。
+                idle.node.active = false;
             }
         });
     }

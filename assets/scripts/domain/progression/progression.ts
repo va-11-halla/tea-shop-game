@@ -18,6 +18,18 @@ export function nextLevelNumber(levelNumbers: readonly number[], current: number
     return next;
 }
 
+/**
+ * 从存档恢复时应该进入哪一关：返回第一个还没通过的关卡下标。
+ * 全部通过（或存档为空）时回到第 0 关，让玩家从头再玩一遍。
+ */
+export function firstUnclearedIndex(
+    levelNumbers: readonly number[],
+    clearedLevels: ReadonlySet<number>,
+): number {
+    const index = levelNumbers.findIndex((number) => !clearedLevels.has(number));
+    return index < 0 ? 0 : index;
+}
+
 function assertLevelNumber(levelNumber: number): void {
     if (!Number.isInteger(levelNumber) || levelNumber < 1) {
         throw new Error(`关卡号必须为正整数（收到 ${levelNumber}）`);

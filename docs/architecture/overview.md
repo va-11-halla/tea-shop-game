@@ -18,10 +18,19 @@ domain/         纯玩法逻辑              -> 不依赖 cc，不依赖 present
 |---|---|
 | `config/` | CSV 行 → 强类型配置，并做引用与数值校验 |
 | `level/levelRules.ts` | 订单按序生成（首单、次单、常规间隔）；胜负判定 |
+| `level/levelRunner.ts` | 单局运行：驱动订单、超时扣生命、上菜结算；对外提供错过订单事件 |
 | `order/order.ts` | 单张订单的耐心、宽限期、冻结与奖励插值 |
+| `station/station.ts` | 工位加工位：容量可配（当前每台 2 个），多份并行计时，任务带 tag 绑回杯子 |
 | `recipe/recipe.ts` | 按有序配方加入食材，顺序错误拒绝 |
 | `conveyor/conveyor.ts` | 环形传送带的相位计算与取物吸附，不累积位移 |
+| `progression/progression.ts` | 关卡解锁与存档恢复（第一个未通过的关） |
 | `chef/taskLadder.ts` | 厨师任务优先级仲裁 |
+
+### 关卡推进与惩罚
+
+- 关卡按 `config.levels` 的顺序推进，`MainScene.nextLevel()` 成功后把通关关卡号写进 `save.clearedLevels` 并持久化。
+- 启动时用 `firstUnclearedIndex` 恢复进度；全部通关后回到第 1 关重玩。
+- 每错过一张订单扣 1 点生命（`MISS_LIFE_PENALTY`），生命归零判负。扣减过程由 `LevelRunner` 记成 `MissedOrder` 事件，`WorldView` 取走后做红字飘字、屏幕红闪与血条闪烁。
 
 ## 时间与事件
 
@@ -51,8 +60,20 @@ Bootstrap.config  →  各场景读取
 4. 将 `generated/game-config.json` 所在目录确认为 `resources` 的子路径，以便 `resources.load` 能找到它。
 5. 在 `assets/prefabs/` 中创建 HUD、订单卡、食材篮等预制体，并在 `art_map.csv` 中记录对应的美术路径。
 
+## 校验与测试
+
+```
+npm run validate:data     CSV 解析 + 引用校验
+npm run typecheck         domain/core/tools/test（不依赖 cc）
+npm run typecheck:view    assets/scripts 全量，含 presentation/app（用 @cocos/creator-types 的引擎声明）
+npm test                  domain 层单元测试与集成测试
+npm run check             以上全部
+```
+
+`typecheck:view` 的 cc 类型来自 `node_modules/@cocos/creator-types/engine/cc.d.ts`，经 `types/cc.d.ts` 引用，
+不依赖 Cocos 生成的 `temp/` 目录，所以没有打开过编辑器的环境也能跑。
+
 ## 未验证的部分
 
-- `app/`、`presentation/` 依赖 `cc`，`tsconfig.check.json` 未包含它们，当前类型检查覆盖不到。
-- 本机未安装 Cocos Creator，编辑器中的场景、预制体和构建尚未验证。
-- `domain/` 中的数值（耐心、奖励、传送带速度）是本项目的设计默认值，不是原作的已证实规则。
+- `app/`、`presentation/` 依赖 `cc`，只能做类型检查与浏览器预览实测，没有可视化快照测试。
+- `domain/` 中的数值（耐心、奖励、传送带速度、工位并行容量）是本项目的设计默认值，不是原作的已证实规则。
