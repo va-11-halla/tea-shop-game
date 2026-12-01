@@ -7,7 +7,8 @@ import { DishBuild } from '../recipe/dishBuild';
  *
  * 工作台贴在方形传送带的四个角上，与带子有一段接触面积。带子转到接触区时：
  * - 容器 → 如果这张台就是这道甜品所属的台、且还有空格，就把容器取上台；
- * - 小料 → 先喂给正在等这一味的槽，没槽要它就进料槽（提前备料）。
+ * - 小料 → **只有台上已经放上了容器才收**：先喂给正在等这一味的槽，没槽要它就进料槽（为一台正在做的菜提前备料）；
+ *   台上没有容器时一律不收，小料继续跟着带子转，等容器上台后转回来才被收下。
  *
  * 一台有 1~2 个「工作区」（槽位），每个槽位放一只容器 + 它的组装进度 + 一圈火候。
  * 甜品做好后**留在槽里**等玩家点回传送带；一直没人领，火候转到第二圈红区、满了就焦掉，
@@ -201,6 +202,32 @@ export class Workstation {
             if (stockFills(ingredientId, expected, this.ingredients)) return slot.index;
         }
         return -1;
+    }
+
+    /**
+     * 台上有没有「正等着加料」的容器。
+     *
+     * 这是「要不要收小料」的总闸：容器没放进工作区时，台上没有槽能吃料，
+     * 收了也只是凭空消失（玩家看到的是「小料转着转着没了」）。
+     * 焦掉的、已经做好等领取的都不算 —— 它们不会再吃任何一味料。
+     */
+    get hasWorkingContainer(): boolean {
+        return this.slotList.some((slot) => slot !== null && slot.state === 'cooking');
+    }
+
+    /**
+     * 台上正在做的菜里，有没有哪一道后面还要这一味；有就返回它的 dishId。
+     *
+     * 只认台面上的槽（不认带上的容器、也不认还没开工的订单）：
+     * 容器已经在台上，说明这一味料现在就有确定的去处，才值得备进料槽。
+     */
+    dishWaitingFor(ingredientId: string): string | null {
+        for (const slot of this.slotList) {
+            if (!slot || slot.state === 'burnt') continue;
+            const wanted = slot.build.remainingIngredientIds.some((expected) => stockFills(ingredientId, expected, this.ingredients));
+            if (wanted) return slot.dishId;
+        }
+        return null;
     }
 
     /** 这道甜品这一味有没有槽在等（限定甜品，避免同台两道菜互相吃掉对方的料）。 */

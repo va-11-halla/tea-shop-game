@@ -86,6 +86,9 @@ export type CollectResult = 'ok' | 'empty' | 'not_ready' | 'no_room';
  * 玩家投的小料转到同一张台的**存取区**时被喂进容器，火候条开始走 → 料齐且火候回到中线即做好 →
  * **玩家点击台上的成品**把它放回该台存取区的带子上 → 转到上方出餐口自动交付。
  *
+ * 小料只有在「这张台上已经放上了容器」时才会被收走；台上没有容器，料就一直跟着带子转，
+ * 直到玩家把容器放上去。玩家也可以把带上任何一件东西拖到右下角垃圾桶丢掉。
+ *
  * 每张台只跟带子上挨着它的那一段（存取区，见 conveyor.CONTACT_WINDOW_SLOTS）打交道：
  * 容器和小料必须转进这一段才会被收走，成品点回来也只会落回这一段。
  *
@@ -113,6 +116,7 @@ export class LevelSession {
     private hardStuckSeconds = 0;
     private lastProgress = '';
     private droppedFromBelt = 0;
+    private playerDiscards = 0;
     private servedTotal = 0;
     private collectedTotal = 0;
     private burntTotal = 0;
@@ -302,17 +306,17 @@ export class LevelSession {
     /**
      * 从存取区收一份小料。
      *
-     * 三种情况，顺序不能反：
-     * 1. 有槽正在等这一味 → 直接下锅（火候往回退），这是最明确的指令；
-     * 2. 这张台确实在为某道甜品备料（有容器朝这张台来 / 有订单等着这张台的这道甜品）
-     *    → 收进料槽，并记下它是为哪道甜品备的；
-     * 3. 都不成立 → **不收**，让它继续转。
+     * **前提：这张台上已经放上了容器。** 台上没有容器时一律不收，让它跟着带子继续转。
+     * 之前只要「这张台有单在等这一味」就收进看不见的料槽，玩家看到的现象就是
+     * 「小料转着转着消失了」，而台面上一只碗都没有；现在改成「容器上台了才认料」，
+     * 料会一直留在带上，等容器放到台上、再转回这一段时自然被收下去。
      *
-     * 第 3 条是这次改的关键。原来只要「本关菜单里有任何一道甜品用到它」就收，
-     * 玩家为 A 单投的料会被一张根本没这道订单的台吞进看不见的料槽，
-     * 看到的现象就是「小料转着转着消失了」，而该用它的那张台进度条一直不动。
+     * 有容器时按两步走，顺序不能反：
+     * 1. 有槽正在等这一味 → 直接下锅（火候往回退），这是最明确的指令；
+     * 2. 台上这道菜后面还要这一味 → 收进料槽备着（做一道菜中间补料的主路径）。
      */
     private takeIngredient(station: Workstation): boolean {
+        if (!station.hasWorkingContainer) return false;
         for (const entry of this.belt.entriesAt(station.phase, CONTACT_HALF_SLOTS)) {
             const item = entry.item;
             if (item.kind !== 'ingredient') continue;
@@ -323,46 +327,13 @@ export class LevelSession {
                 this.belt.remove(entry.slot);
                 return true;
             }
-            const dishId = this.stationDishWaiting(station.role, item.ingredientId);
+            const dishId = station.dishWaitingFor(item.ingredientId);
             if (!dishId) continue;
             if (!station.push(item.ingredientId, dishId)) continue;
             this.belt.remove(entry.slot);
             return true;
         }
         return false;
-    }
-
-    /**
-     * 这张台有没有一道「正等着这一味」的甜品，有就返回它的 id。
-     *
-     * 两个来源：带上正朝这张台来的容器（最急），以及场上等着这张台出菜的订单。
-     * 都没有就说明这味料现在投早了，不该被任何台收走 —— 让它继续跟着带子转，
-     * 等玩家把容器放上去，转回来时自然会被收下去。
-     */
-    private stationDishWaiting(role: StationRole, ingredientId: string): string | null {
-        // 台上正在做的那几份：剩下的配方里还要它，就先备着（做一道菜中间补料的主要路径）。
-        const station = this.stationByRole.get(role);
-        if (station) {
-            for (const slot of station.slots) {
-                if (!slot || slot.state === 'burnt') continue;
-                if (slot.build.remainingIngredientIds.some((expected) => this.fills(expected, ingredientId))) {
-                    return slot.dishId;
-                }
-            }
-        }
-        for (const entry of this.belt.entries()) {
-            const item = entry.item;
-            if (item.kind !== 'container' || item.complete) continue;
-            const dish = this.dishes.get(item.dishId);
-            if (!dish || dish.station !== role) continue;
-            if (dish.sequence.some((expected) => this.fills(expected, ingredientId))) return dish.id;
-        }
-        for (const order of this.orders) {
-            const dish = this.dishes.get(order.dishId);
-            if (!dish || dish.station !== role) continue;
-            if (dish.sequence.some((expected) => this.fills(expected, ingredientId))) return dish.id;
-        }
-        return null;
     }
 
     // ---------------------------------------------------------------- 领取 / 清理
@@ -500,6 +471,28 @@ export class LevelSession {
         return { ok: false, reason: blocked ? 'enough_on_belt' : 'no_order' };
     }
 
+    /**
+     * 玩家把带上的**某一件**东西拖进垃圾桶（拖动丢）。
+     *
+     * 按物品本身（而不是格子下标）定位：拖起来的这几百毫秒里带子还在转，
+     * 同一格可能已经被别的东西占了，按格子丢就会丢错东西。
+     * 这一件已经不在了（例如刚被工作台收走）就返回 false，什么也不做。
+     */
+    discardItem(item: BeltItem): boolean {
+        for (const entry of this.belt.entries()) {
+            if (entry.item !== item) continue;
+            this.belt.remove(entry.slot);
+            this.playerDiscards += 1;
+            return true;
+        }
+        return false;
+    }
+
+    /** 玩家手动拖进垃圾桶的件数，调试与数值模拟用。 */
+    get discardCount(): number {
+        return this.playerDiscards;
+    }
+
     /** 垃圾桶：丢掉带上一件没用的东西（订单已错过的成品 → 没人要的料 → 最旧的料 → 容器）。 */
     discardFromBelt(): boolean {
         const entries = this.belt.entries();
@@ -525,7 +518,7 @@ export class LevelSession {
         if (!pick) {
             for (const entry of entries) {
                 const item = entry.item;
-                if (item.kind === 'ingredient' && !this.isWanted(item.ingredientId)) {
+                if (item.kind === 'ingredient' && !this.neededByOpenOrders(item.ingredientId)) {
                     pick = entry;
                     break;
                 }
@@ -535,6 +528,22 @@ export class LevelSession {
 
         this.belt.remove(pick.slot);
         return true;
+    }
+
+    /**
+     * 这一味料现在有没有**在场订单**用得到。
+     *
+     * 和 `isWanted` 的区别：这里只认已经挂出来的订单，不认「菜单里以后会用到」。
+     * 料现在会一直留在带上（台上没容器就没人收），所以垃圾桶要能一眼认出
+     * 「这些是给已经不在场的单子投的」，否则清场时会把还要用的料丢进垃圾桶。
+     */
+    private neededByOpenOrders(ingredientId: string): boolean {
+        for (const order of this.orders) {
+            const dish = this.dishes.get(order.dishId);
+            if (!dish) continue;
+            if (dish.sequence.some((expected) => this.fills(expected, ingredientId))) return true;
+        }
+        return false;
     }
 
     /** 因配置上永远接不住而丢弃的原料数，用于调试统计。 */

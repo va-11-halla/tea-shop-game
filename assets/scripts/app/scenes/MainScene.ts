@@ -4,7 +4,7 @@ import { LevelSession } from '../../domain/level/levelSession';
 import type { LevelStatus } from '../../domain/level/levelRules';
 import { firstUnclearedIndex } from '../../domain/progression/progression';
 import { DEFAULT_PLAY_ON, revivePriceFor, type ReviveOutcome } from '../../domain/revive/playOn';
-import type { CollectResult, InputResult } from '../../domain/level/levelSession';
+import type { BeltItem, CollectResult, InputResult } from '../../domain/level/levelSession';
 import { DEFAULT_BASE_REWARD, spinMultiplier, type SpinResult } from '../../domain/level/rewardWheel';
 import {
     CONTAINER_CATEGORY,
@@ -208,6 +208,14 @@ export class MainScene extends Component {
     discardFromBelt(): boolean {
         if (!this.session) return false;
         const ok = this.session.discardFromBelt();
+        this.syncHud();
+        return ok;
+    }
+
+    /** 把带上的某一件东西拖进垃圾桶（按物品本身定位，不会误丢旁边的）。 */
+    discardBeltItem(item: BeltItem): boolean {
+        if (!this.session) return false;
+        const ok = this.session.discardItem(item);
         this.syncHud();
         return ok;
     }

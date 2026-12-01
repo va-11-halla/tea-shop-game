@@ -75,13 +75,13 @@ ui.result.button_retry,再试一次
 ui.result.button_home,回到第一日
 ui.world.bin,垃圾桶
 ui.world.waiting,等待客人…
-ui.world.hint_idle,先放容器再投料：料只会被工作台旁边那段带子收走
+ui.world.hint_idle,先放容器再投料：容器上台后小料才会被收走；不要的东西拖到右下角垃圾桶
 ui.world.hint_done,已经做好了，会自己送到出餐口
 ui.world.hint_next,下一步：{ingredient}
 ui.world.hint_waiting_first,「{dish}」已上台，还等第一味「{ingredient}」转过来
 ui.world.tutorial_1,先点碗或碟：容器会自己转到做这道菜的那张工作台
-ui.world.tutorial_2,再照着出餐卡按顺序点小料；料转到那张台旁边那段带子才会被收走
-ui.world.tutorial_3,火候走到中线就做好，点一下甜品放回带子，转到出餐口自动上菜
+ui.world.tutorial_2,再照着出餐卡按顺序点小料；容器上台后，料转到那张台旁边那段带子才会被收走
+ui.world.tutorial_3,火候走到中线就做好，点一下甜品放回带子，转到出餐口自动上菜；拖错的东西往垃圾桶一扔就行
 ui.world.powerup_timer,加时
 ui.world.powerup_speed,加速
 ui.world.float_miss,订单超时：{dish}
