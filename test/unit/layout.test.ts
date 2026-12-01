@@ -12,6 +12,7 @@ import {
     cardCenter,
     containerCenter,
     containerIndexAt,
+    isBinDropHit,
     isBinHit,
     isPauseButtonHit,
     modalButtonAt,
@@ -76,6 +77,14 @@ test('垃圾桶与暂停按钮的命中判断', () => {
     assert.equal(isBinHit(0, 0), false);
     assert.equal(isPauseButtonHit(400, 860), true);
     assert.equal(isPauseButtonHit(0, 0), false);
+});
+
+test('拖动松手：落在垃圾桶图标外一圈也算法命中，离得远不算', () => {
+    assert.equal(isBinDropHit(BIN.x, BIN.y), true, '正中心');
+    assert.equal(isBinDropHit(BIN.x + BIN.size / 2 + 20, BIN.y), true, '手指偏出图标一点也算');
+    assert.equal(isBinDropHit(BIN.x, BIN.y - BIN.size / 2 - 20), true);
+    assert.equal(isBinDropHit(BIN.x - BIN.size / 2 - 60, BIN.y), false, '离桶太远不算');
+    assert.equal(isBinDropHit(0, 0), false, '屏幕中心不是垃圾桶');
 });
 
 test('弹窗按钮：单按钮居中，双按钮左右排列且各自命中', () => {

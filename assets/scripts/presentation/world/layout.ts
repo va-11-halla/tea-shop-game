@@ -90,6 +90,18 @@ export const POWERUP = { x: -380, y: -852, width: 150, height: 84, gap: 16, coun
 /** 垃圾桶（右下角）。 */
 export const BIN = { x: 380, y: -852, size: 120 };
 
+/**
+ * 拖动垃圾桶时松手的判定外扩：手指落点比图标宽一圈也算命中。
+ * 拖到边上就丢不掉，是玩家最容易骂人的地方，所以纵向再放宽一点。
+ */
+export const BIN_DROP_PAD = { x: 44, y: 48 };
+
+/**
+ * 带上物品的起手判定半径：物品块半宽 34、容器 44，取 46 让手指点得中，
+ * 又不会把相邻两格（间距约 1 格 ≈ 148px）抢过来。
+ */
+export const BELT_ITEM_HIT_RADIUS = 46;
+
 /** 暂停按钮（右上角）。 */
 export const PAUSE_BUTTON = { x: 400, y: 860, width: 130, height: 64 };
 
@@ -251,6 +263,11 @@ export function powerUpIndexAt(x: number, y: number): number {
 
 export function isBinHit(x: number, y: number): boolean {
     return inRect(BIN.x, BIN.y, BIN.size, BIN.size, x, y);
+}
+
+/** 拖动松手点是不是落在垃圾桶上（比图标外扩一圈，手抖也能丢进去）。 */
+export function isBinDropHit(x: number, y: number): boolean {
+    return inRect(BIN.x, BIN.y, BIN.size + BIN_DROP_PAD.x * 2, BIN.size + BIN_DROP_PAD.y * 2, x, y);
 }
 
 export function isPauseButtonHit(x: number, y: number): boolean {

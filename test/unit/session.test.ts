@@ -107,18 +107,47 @@ test('DishBuild 严格按配方顺序接受原料，不能跳过也不能跳步'
     assert.equal(build.tryPlace('tea'), false);
 });
 
-test('料只被「真有单在等」的那张台收下，别的台一口不碰', () => {
-    // 以前只要「本关菜单用得到」就收，料会被一张没有这张订单的台吞进看不见的料槽：
-    // 玩家看到的就是「小料转着转着消失了」，而该用它的那张台进度条一直不动。
-    const s = new LevelSession(level({ menu: ['dish_a'] }), [baseDish], ALL_INGREDIENTS);
+test('没放容器时料一直跟着带子转，四张台都不收', () => {
+    // 这里是「容器没放到工作台，小料不可以放上去」的那条规则：
+    // 以前只要某张台有单在等这一味就先收进料槽，玩家看到的是「小料转着转着消失了」。
+    const s = new LevelSession(
+        level({ menu: ['dish_a'] }),
+        [{ ...baseDish, patienceSeconds: 400 }],
+        ALL_INGREDIENTS,
+    );
     s.tick(0.01);
     assert.equal(s.openOrders.length, 1);
 
     assert.equal(act(s, () => s.launchIngredient('tea')), true);
-    run(s, 7);
+    // 转满一整圈（转速 0.07 圈/秒 ≈ 14.3 秒）：没有任何一张台该收它。
+    run(s, 15);
 
+    for (const station of s.stationList) {
+        assert.equal(station.stockCount, 0, `${station.role} 上没有容器，不该收料`);
+        assert.equal(station.usedSlots, 0);
+    }
+    assert.equal(s.beltEntries.filter((e) => e.item.kind === 'ingredient').length, 1, '料应当还在带上转');
+    assert.equal(s.droppedCount, 0);
+
+    // 菜单里没有的料根本投不出去，更不会被谁收走。
+    assert.equal(s.launchIngredient('extra').reason, 'no_order');
+});
+
+test('容器上台之后，为这道菜后面那几味备的料才会进这张台的料槽', () => {
+    const s = new LevelSession(
+        level({ targetMoney: 5000, menu: ['dish_a'] }),
+        [{ ...baseDish, patienceSeconds: 400 }],
+        ALL_INGREDIENTS,
+    );
+    s.tick(0.01);
+
+    assert.equal(act(s, () => s.dispenseContainer('bowl')), true, '容器先上带');
+    assert.ok(waitFor(s, () => slotOf(s, 'dish_a') !== null, 25), '容器应当进灶台的工作区');
+
+    // 灶台此刻等的是第一味（boba），先投第二味（tea）：下不了锅，但可以备进料槽。
+    assert.equal(act(s, () => s.launchIngredient('tea')), true);
     const stove = stationOf(s, 'stove');
-    assert.equal(stove.stockCount, 1, '灶台有这张单，先把茶底备下');
+    assert.ok(waitFor(s, () => stove.stockCount === 1, 30), '容器在台上，后面的料可以备进料槽');
     assert.deepEqual(
         stove.stockEntries.map((entry) => `${entry.dishId}:${entry.ingredientId}`),
         ['dish_a:tea'],
@@ -128,10 +157,6 @@ test('料只被「真有单在等」的那张台收下，别的台一口不碰',
         assert.equal(stationOf(s, role).stockCount, 0, `${role} 没有这张单，不该收`);
     }
     assert.equal(s.beltEntries.filter((e) => e.item.kind === 'ingredient').length, 0, '带上的料已被收走');
-    assert.equal(s.droppedCount, 0);
-
-    // 菜单里没有的料根本投不出去，更不会被谁收走。
-    assert.equal(s.launchIngredient('extra').reason, 'no_order');
 });
 
 test('先放容器再投料：料转到那张台的存取区才被收下，别的台不碰', () => {
@@ -297,24 +322,29 @@ test('容器只进自己那张台：别的台让它转过去', () => {
     assert.equal(slotOf(s, 'dish_b')?.role, 'boiler');
 });
 
-test('没放容器时料先进料槽备着；放上容器才倒进碗里', () => {
+test('没放容器时投的料留在带上；容器上台后转回来才被收下', () => {
     const s = new LevelSession(
         level({ targetMoney: 5000, menu: ['dish_a'] }),
         [{ ...baseDish, patienceSeconds: 400 }],
         ALL_INGREDIENTS,
     );
     s.tick(0.01);
+
+    // 1) 先投第一味：台上没有容器，谁都不该收它。
     assert.equal(act(s, () => s.launchIngredient('boba')), true);
     run(s, 7);
-    assert.equal(stationOf(s, 'stove').stockCount, 1, '还没有容器，料先备在灶台料槽里');
-    assert.equal(s.beltEntries.filter((e) => e.item.kind === 'ingredient').length, 0, '料已经被收下，不在带上');
+    assert.equal(stationOf(s, 'stove').stockCount, 0, '没有容器，料槽不收料');
+    assert.equal(s.beltEntries.filter((e) => e.item.kind === 'ingredient').length, 1, '料还在带上转');
 
+    // 2) 容器上台后，之前投的那味料转回来才被收下。
     assert.equal(act(s, () => s.dispenseContainer('bowl')), true);
-    assert.ok(waitFor(s, () => slotOf(s, 'dish_a') !== null, 25));
-    const placed = slotOf(s, 'dish_a');
-    assert.ok(placed);
-    assert.equal(placed.slot.build.placedIngredientIds.length, 1, '上台时把备好的料倒进去');
-    assert.equal(stationOf(s, 'stove').stockCount, 0);
+    assert.ok(waitFor(s, () => slotOf(s, 'dish_a') !== null, 25), '容器应当进灶台');
+    assert.ok(
+        waitFor(s, () => (slotOf(s, 'dish_a')?.slot.build.placedIngredientIds.length ?? 0) >= 1, 30),
+        '之前投的料转回来应当被收下',
+    );
+    assert.equal(s.beltEntries.filter((e) => e.item.kind === 'ingredient').length, 0, '料已经被收走了');
+    assert.equal(stationOf(s, 'stove').stockCount, 0, '收下的料会立刻下锅，不在料槽里积压');
 });
 
 test('切配产物按原始原料投：整颗芒果能填芒果粒那一格', () => {
@@ -556,6 +586,25 @@ test('垃圾桶能丢掉带上没用的东西，丢完带子空出来', () => {
     run(s, 1);
     assert.equal(s.discardFromBelt(), true);
     assert.equal(s.beltEntries.length, 0);
+});
+
+test('拖进垃圾桶只丢掉被拖的那一件，旁边的物品不受影响', () => {
+    const s = new LevelSession(level({ menu: ['dish_a'] }), [baseDish], ALL_INGREDIENTS);
+    s.tick(0.01);
+    assert.equal(act(s, () => s.launchIngredient('boba')), true);
+    run(s, 0.5);
+    assert.equal(act(s, () => s.launchIngredient('tea')), true);
+
+    const items = s.beltEntries.map((entry) => entry.item);
+    assert.equal(items.length, 2, '带上应当有两件料');
+    const dragged = items[0];
+    assert.ok(dragged);
+
+    assert.equal(s.discardItem(dragged), true);
+    assert.equal(s.beltEntries.length, 1, '只少了一件');
+    assert.equal(s.beltEntries[0]?.item, items[1], '丢的必须是被拖的那一件');
+    assert.equal(s.discardCount, 1);
+    assert.equal(s.discardItem(dragged), false, '已经不在带上了，再丢一次无效');
 });
 
 test('带子被没人要的东西塞满时，3 秒硬死锁判负而不是永远 playing', () => {

@@ -28,11 +28,13 @@ import { OrderCards, type DishCardInfo } from './OrderCards';
 import { PantryBar, type PantrySlot, type PantryTab } from './PantryBar';
 import {
     BELT,
+    BELT_ITEM_HIT_RADIUS,
     BIN,
     CARD,
     PORT_POINTS,
     beltPoint,
     containerIndexAt,
+    isBinDropHit,
     isBinHit,
     isPauseButtonHit,
     pantryIndexAt,
@@ -115,6 +117,7 @@ export class WorldView extends Component {
 
     private beltGraphics: Graphics | null = null;
     private flashGraphics: Graphics | null = null;
+    private dragGraphics: Graphics | null = null;
     private beltSpriteHost: Node | null = null;
     private beltLabelHost: Node | null = null;
     private beltSprites: Sprite[] = [];
@@ -140,6 +143,10 @@ export class WorldView extends Component {
     /** 小料台当前页签下标，切换分类用。 */
     private pantryTabIndex = 0;
 
+    /** 正被拖着的那一件（按物品本身记，不记格子）与手指当前位置。 */
+    private dragItem: BeltItem | null = null;
+    private dragPoint: Vec3 | null = null;
+
     private toastTimer = 0;
     private flashTimer = 0;
     private lastStatus = 'playing';
@@ -163,6 +170,8 @@ export class WorldView extends Component {
         this.orderCards = new OrderCards(createUiNode(this.node, 'CardsHost'));
         this.pantryBar = new PantryBar(createUiNode(this.node, 'PantryHost'));
         this.flashGraphics = this.createGraphicsNode('DangerFlash');
+        // 拖动物品的幽灵画在最上层：跟手指走，松手在垃圾桶上就丢掉。
+        this.dragGraphics = this.createGraphicsNode('DragGhost');
 
         const portLabelHost = this.beltLabelHost;
         this.portLabels = [
@@ -194,6 +203,9 @@ export class WorldView extends Component {
         void this.sfx.preload();
 
         this.refreshStaticLabels();
+        input.on(Input.EventType.TOUCH_START, this.onTouchStart, this);
+        input.on(Input.EventType.TOUCH_MOVE, this.onTouchMove, this);
+        input.on(Input.EventType.TOUCH_CANCEL, this.onTouchCancel, this);
         input.on(Input.EventType.TOUCH_END, this.onTouchEnd, this);
     }
 
@@ -223,6 +235,9 @@ export class WorldView extends Component {
     }
 
     override onDestroy(): void {
+        input.off(Input.EventType.TOUCH_START, this.onTouchStart, this);
+        input.off(Input.EventType.TOUCH_MOVE, this.onTouchMove, this);
+        input.off(Input.EventType.TOUCH_CANCEL, this.onTouchCancel, this);
         input.off(Input.EventType.TOUCH_END, this.onTouchEnd, this);
     }
 
@@ -239,6 +254,7 @@ export class WorldView extends Component {
         this.drawDangerFlash(dt);
 
         this.drawBelt();
+        this.drawDragGhost();
         this.orderCards?.render(
             this.session ? this.session.openOrders : [],
             (dishId) => this.dishCardInfo(dishId),
@@ -349,15 +365,89 @@ export class WorldView extends Component {
         label.node.active = true;
     }
 
-    // ---------------------------------------------------------------- 点击
+    // ---------------------------------------------------------------- 点击与拖动
+
+    /** 屏幕坐标 → 本节点局部坐标。 */
+    private toLocal(event: EventTouch): Vec3 | null {
+        const transform = this.node.getComponent(UITransform);
+        if (!transform) return null;
+        const touch = event.getUILocation();
+        return transform.convertToNodeSpaceAR(new Vec3(touch.x, touch.y, 0));
+    }
+
+    /** 有没有弹窗正在吞点击（拖动也不能在弹窗上起手）。 */
+    private isModalBlocking(): boolean {
+        return Boolean(this.introModal?.isVisible || this.pauseModal?.isVisible || this.resultOverlay?.isVisible);
+    }
+
+    /** 手指落点压在带上的哪一件东西上；没有返回 null。 */
+    private beltEntryAt(x: number, y: number): ConveyorEntry<BeltItem> | null {
+        const session = this.session;
+        if (!session) return null;
+        let best: ConveyorEntry<BeltItem> | null = null;
+        let bestDistance = BELT_ITEM_HIT_RADIUS;
+        for (const entry of session.beltEntries) {
+            const point = beltPoint(entry.phase);
+            const distance = Math.hypot(x - point.x, y - point.y);
+            if (distance <= bestDistance) {
+                bestDistance = distance;
+                best = entry;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * 按住带上的一件东西，进入「拖动」状态。
+     *
+     * 记的是**物品本身**而不是格子下标：拖的这几百毫秒里带子还在转，
+     * 同一格可能已经被工作台收走或换成了别的，按格子丢会丢错东西。
+     */
+    private onTouchStart(event: EventTouch): void {
+        this.dragItem = null;
+        this.dragPoint = null;
+        if (this.isModalBlocking()) return;
+        const session = this.session;
+        if (!session || session.status !== 'playing' || !this.mainScene?.isRunning) return;
+        const local = this.toLocal(event);
+        if (!local) return;
+        const entry = this.beltEntryAt(local.x, local.y);
+        if (!entry) return;
+        this.dragItem = entry.item;
+        this.dragPoint = local;
+    }
+
+    private onTouchMove(event: EventTouch): void {
+        if (!this.dragItem) return;
+        const local = this.toLocal(event);
+        if (local) this.dragPoint = local;
+    }
+
+    /** 触摸被系统打断（来电、切后台）：拖动直接取消，物品留在带上。 */
+    private onTouchCancel(): void {
+        this.dragItem = null;
+        this.dragPoint = null;
+    }
 
     private onTouchEnd(event: EventTouch): void {
-        const transform = this.node.getComponent(UITransform);
-        if (!transform) return;
-
-        const touch = event.getUILocation();
-        const local = transform.convertToNodeSpaceAR(new Vec3(touch.x, touch.y, 0));
+        const local = this.toLocal(event);
+        if (!local) return;
         const scene = this.mainScene;
+
+        // 拖动收尾优先：松手在垃圾桶上就丢掉被拖的那一件，否则原样留在带上（拖动本身不改局面）。
+        const dragged = this.dragItem;
+        if (dragged) {
+            this.dragItem = null;
+            this.dragPoint = null;
+            if (!isBinDropHit(local.x, local.y)) return;
+            if (scene?.discardBeltItem(dragged)) {
+                this.sfx?.play('discard');
+                this.toast(ui('ui.world.toast_discarded'));
+            } else {
+                this.toast(ui('ui.world.toast_no_finished'));
+            }
+            return;
+        }
 
         // 弹窗优先：显示中时吞掉所有其它点击。
         if (this.introModal?.isVisible) {
@@ -404,7 +494,7 @@ export class WorldView extends Component {
             return;
         }
 
-        // 垃圾桶：丢掉传送带上一件没用的东西。
+        // 垃圾桶：点一下仍然有效（自动挑一件最没用的丢掉），不用拖也能清场。
         if (isBinHit(local.x, local.y)) {
             if (scene.discardFromBelt()) {
                 this.sfx?.play('discard');
@@ -656,6 +746,8 @@ export class WorldView extends Component {
         let labelIndex = 0;
         if (session) {
             for (const entry of session.beltEntries) {
+                // 被拖着的那一件改由 DragGhost 画在手指下面，带子上就不再画它。
+                if (entry.item === this.dragItem) continue;
                 const point = beltPoint(entry.phase);
                 if (entry.item.kind === 'ingredient') {
                     const drawn = this.placeSprite(
@@ -828,15 +920,62 @@ export class WorldView extends Component {
         g.stroke();
     }
 
-    /** 垃圾桶：右下角，点一下丢掉带上一件没用的东西。 */
+    /**
+     * 垃圾桶：右下角。点一下丢掉带上一件没用的东西；
+     * 拖着东西悬在它上面时高亮，告诉玩家「松手就丢这里」。
+     */
     private drawBin(g: Graphics): void {
         const { x, y, size } = BIN;
-        g.fillColor = new Color(72, 120, 92, 255);
-        g.roundRect(x - size / 2, y - size / 2, size, size, 16);
+        const point = this.dragPoint;
+        const hot = this.dragItem !== null && point !== null && isBinDropHit(point.x, point.y);
+        const pad = hot ? 10 : 0;
+        g.fillColor = hot ? new Color(104, 172, 122, 255) : new Color(72, 120, 92, 255);
+        g.roundRect(x - size / 2 - pad, y - size / 2 - pad, size + pad * 2, size + pad * 2, 16 + pad);
         g.fill();
-        g.lineWidth = 3;
-        g.strokeColor = new Color(150, 210, 168, 255);
-        g.roundRect(x - size / 2, y - size / 2, size, size, 16);
+        g.lineWidth = hot ? 6 : 3;
+        g.strokeColor = hot ? new Color(246, 226, 150, 255) : new Color(150, 210, 168, 255);
+        g.roundRect(x - size / 2 - pad, y - size / 2 - pad, size + pad * 2, size + pad * 2, 16 + pad);
+        g.stroke();
+    }
+
+    /**
+     * 被拖着的那一件：跟着手指走。
+     *
+     * 带子上那一件在拖动期间不画，看起来就是「拿起来了」；松手没落在垃圾桶上就自然回到带上
+     * （domain 里它从头到尾都没离开过带子，所以「取消拖动」不需要任何回滚）。
+     */
+    private drawDragGhost(): void {
+        const g = this.dragGraphics;
+        if (!g) return;
+        g.clear();
+        const item = this.dragItem;
+        const point = this.dragPoint;
+        if (!item || !point) return;
+
+        // 拖的这段时间里它可能被工作台收走了：拖动直接结束，别留一个已经不存在的幽灵。
+        const session = this.session;
+        if (!session || !session.beltEntries.some((entry) => entry.item === item)) {
+            this.dragItem = null;
+            this.dragPoint = null;
+            return;
+        }
+
+        const overBin = isBinDropHit(point.x, point.y);
+        g.fillColor = new Color(0, 0, 0, 60);
+        g.circle(point.x, point.y + 6, 54);
+        g.fill();
+
+        if (item.kind === 'ingredient') {
+            g.fillColor = new Color(214, 176, 108, 240);
+            g.roundRect(point.x - 34, point.y - 34, 68, 68, 14);
+            g.fill();
+        } else {
+            this.drawContainer(g, point.x, point.y, item.containerKind, item.complete ? item.dishId : null, BELT_ITEM_SCALE);
+        }
+
+        g.lineWidth = overBin ? 5 : 3;
+        g.strokeColor = overBin ? new Color(246, 210, 128, 255) : new Color(255, 250, 240, 200);
+        g.circle(point.x, point.y, 52);
         g.stroke();
     }
 

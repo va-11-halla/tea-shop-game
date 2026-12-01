@@ -86,11 +86,28 @@ test('容器先进槽：没空格就进不来，单槽台放一只就满', () =>
     assert.equal(fryer.slotAt(0)?.state, 'cooking');
 });
 
-test('没放容器就没有槽在等料，料只能先进料槽（并记住是为哪道菜备的）', () => {
+test('容器没上台就不算「在等料」：空台与焦掉的槽都不收', () => {
+    const stove = station('stove');
+    assert.equal(stove.hasWorkingContainer, false, '空台不收料');
+    assert.equal(stove.dishWaitingFor('tea'), null, '没有容器，这一味没有去处');
+
+    assert.equal(stove.placeContainer(1, 'dish_a', 'bowl', ['boba', 'tea']), 0);
+    assert.equal(stove.hasWorkingContainer, true, '碗放到台上了才收料');
+    assert.equal(stove.dishWaitingFor('tea'), 'dish_a', '后面还要的这一味可以备进料槽');
+    assert.equal(stove.dishWaitingFor('mango'), null, '配方里没有的料不备');
+
+    assert.equal(stove.feed(0, 'boba'), true);
+    assert.equal(stove.feed(0, 'tea'), true);
+    stove.tick(30);
+    assert.equal(stove.slotAt(0)?.state, 'burnt');
+    assert.equal(stove.hasWorkingContainer, false, '焦掉的槽不再收任何料');
+});
+
+test('料槽：备料要记住是为哪道菜备的，别的菜不动它', () => {
     const stove = station('stove');
     assert.equal(stove.slotExpecting('boba'), -1);
     assert.equal(stove.push('boba', 'dish_a'), true);
-    assert.equal(stove.stockCount, 1, '没槽可喂，先进料槽备着');
+    assert.equal(stove.stockCount, 1, '备料进料槽');
     assert.deepEqual(stove.stockEntries, [{ ingredientId: 'boba', dishId: 'dish_a' }]);
     assert.equal(stove.findStockFor('boba', 'dish_b'), null, '别道菜不该动这份料');
     assert.equal(stove.findStockFor('boba', 'dish_a'), 'boba');
