@@ -11,7 +11,7 @@ export const GENERATED_CONFIG_PATH = join('assets', 'resources', 'configs', 'gen
 
 export const RAW_FILES = {
     ingredients: 'ingredients.csv',
-    drinks: 'drinks.csv',
+    dishes: 'dishes.csv',
     levels: 'levels.csv',
     artMap: 'art_map.csv',
     i18n: 'i18n_zh_cn.csv',
@@ -24,7 +24,7 @@ export function loadRawTables(rootDir: string = process.cwd()): RawTables {
 
     return {
         ingredients: load(RAW_FILES.ingredients),
-        drinks: load(RAW_FILES.drinks),
+        dishes: load(RAW_FILES.dishes),
         levels: load(RAW_FILES.levels),
         artMap: load(RAW_FILES.artMap),
         i18n: load(RAW_FILES.i18n),

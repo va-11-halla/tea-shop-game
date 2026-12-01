@@ -23,7 +23,7 @@
         "__id__": 4
       },
       {
-        "__id__": 27
+        "__id__": 25
       }
     ],
     "_active": true,
@@ -144,10 +144,10 @@
     "_active": true,
     "_components": [
       {
-        "__id__": 24
+        "__id__": 27
       },
       {
-        "__id__": 25
+        "__id__": 28
       },
       {
         "__id__": 29
@@ -548,7 +548,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "LivesLabel",
+    "_name": "CupLabel",
     "_objFlags": 0,
     "__editorExtras__": {},
     "_parent": {
@@ -826,7 +826,7 @@
     "targetLabel": {
       "__id__": 12
     },
-    "livesLabel": {
+    "cupLabel": {
       "__id__": 15
     },
     "timeLabel": {
@@ -955,46 +955,73 @@
     },
     "_enabled": true,
     "__prefab": null,
-    "mainScene": null,
+    "mainScene": {
+      "__id__": 24
+    },
     "_id": "06ArP9EmlDi7nA18PKprzi"
   },
   {
-    "__type__": "cc.UITransform",
+    "__type__": "227b0FrGG9HsaU3t1Ci8PRi",
     "_name": "",
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 4
+      "__id__": 25
     },
     "_enabled": true,
     "__prefab": null,
-    "_contentSize": {
-      "__type__": "cc.Size",
-      "width": 880,
-      "height": 3120
+    "hud": {
+      "__id__": 19
     },
-    "_anchorPoint": {
-      "__type__": "cc.Vec2",
-      "x": 0.5,
-      "y": 0.5
-    },
-    "_id": "4aOsmRr6pAd6p+xTeQVkis"
+    "_id": "17cYj0pXlC7JMqXGKO2MMn"
   },
   {
-    "__type__": "cc.Canvas",
-    "_name": "",
+    "__type__": "cc.Node",
+    "_name": "MainCamera",
     "_objFlags": 0,
     "__editorExtras__": {},
-    "node": {
-      "__id__": 4
+    "_parent": {
+      "__id__": 1
     },
-    "_enabled": true,
-    "__prefab": null,
-    "_cameraComponent": {
-      "__id__": 26
+    "_children": [],
+    "_active": true,
+    "_components": [
+      {
+        "__id__": 26
+      },
+      {
+        "__id__": 24
+      }
+    ],
+    "_prefab": null,
+    "_lpos": {
+      "__type__": "cc.Vec3",
+      "x": 540,
+      "y": 960,
+      "z": 1000
     },
-    "_alignCanvasWithScreen": true,
-    "_id": "db5WDmOZtB2I90YrgYYWKW"
+    "_lrot": {
+      "__type__": "cc.Quat",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "w": 1
+    },
+    "_lscale": {
+      "__type__": "cc.Vec3",
+      "x": 1,
+      "y": 1,
+      "z": 1
+    },
+    "_mobility": 0,
+    "_layer": 1073741824,
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_id": "8edaNl2IlJNLhH//05ZNTc"
   },
   {
     "__type__": "cc.Camera",
@@ -1002,7 +1029,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 27
+      "__id__": 25
     },
     "_enabled": true,
     "__prefab": null,
@@ -1043,67 +1070,42 @@
     "_id": "b8ksEOYr1HLaeXKLX+9aIf"
   },
   {
-    "__type__": "cc.Node",
-    "_name": "MainCamera",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "_parent": {
-      "__id__": 1
-    },
-    "_children": [],
-    "_active": true,
-    "_components": [
-      {
-        "__id__": 26
-      },
-      {
-        "__id__": 28
-      }
-    ],
-    "_prefab": null,
-    "_lpos": {
-      "__type__": "cc.Vec3",
-      "x": 540,
-      "y": 960,
-      "z": 1000
-    },
-    "_lrot": {
-      "__type__": "cc.Quat",
-      "x": 0,
-      "y": 0,
-      "z": 0,
-      "w": 1
-    },
-    "_lscale": {
-      "__type__": "cc.Vec3",
-      "x": 1,
-      "y": 1,
-      "z": 1
-    },
-    "_mobility": 0,
-    "_layer": 1073741824,
-    "_euler": {
-      "__type__": "cc.Vec3",
-      "x": 0,
-      "y": 0,
-      "z": 0
-    },
-    "_id": "8edaNl2IlJNLhH//05ZNTc"
-  },
-  {
-    "__type__": "227b0FrGG9HsaU3t1Ci8PRi",
+    "__type__": "cc.UITransform",
     "_name": "",
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 27
+      "__id__": 4
     },
     "_enabled": true,
     "__prefab": null,
-    "hud": {
-      "__id__": 19
+    "_contentSize": {
+      "__type__": "cc.Size",
+      "width": 880,
+      "height": 3120
     },
-    "_id": "17cYj0pXlC7JMqXGKO2MMn"
+    "_anchorPoint": {
+      "__type__": "cc.Vec2",
+      "x": 0.5,
+      "y": 0.5
+    },
+    "_id": "4aOsmRr6pAd6p+xTeQVkis"
+  },
+  {
+    "__type__": "cc.Canvas",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 4
+    },
+    "_enabled": true,
+    "__prefab": null,
+    "_cameraComponent": {
+      "__id__": 26
+    },
+    "_alignCanvasWithScreen": true,
+    "_id": "db5WDmOZtB2I90YrgYYWKW"
   },
   {
     "__type__": "cc.Widget",

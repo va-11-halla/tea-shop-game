@@ -2,7 +2,7 @@
   "name": "tea-shop-game",
   "version": "0.1.0",
   "private": true,
-  "description": "奶茶店经营/时间管理休闲游戏（Cocos Creator 3.8 + TypeScript）",
+  "description": "国风中式甜品店经营/时间管理休闲游戏（Cocos Creator 3.8 + TypeScript）",
   "creator": {
     "version": "3.8.8"
   },
@@ -11,7 +11,10 @@
     "node": ">=22"
   },
   "scripts": {
+    "doctor": "node scripts/check-toolchain.mjs",
+    "skills:link": "powershell -ExecutionPolicy Bypass -File scripts/link-skills.ps1",
     "validate:data": "tsx tools/validate/validate-data.ts",
+    "sim": "tsx tools/dev/simulate.ts",
     "export:data": "tsx tools/export/export-csv-to-json.ts",
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
     "typecheck:view": "tsc --noEmit -p tsconfig.view.json",

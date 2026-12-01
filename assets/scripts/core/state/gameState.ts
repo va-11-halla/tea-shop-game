@@ -17,7 +17,7 @@ export class GameState {
     }
 
     transitionTo(next: FlowState): void {
-        if (!ALLOWED[this.current].includes(next)) {
+        if (ALLOWED[this.current].indexOf(next) < 0) {
             throw new Error(`GameState: 不允许从 ${this.current} 切换到 ${next}`);
         }
         this.current = next;

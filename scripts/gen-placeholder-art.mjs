@@ -1,17 +1,31 @@
-// 生成 art_map.csv 引用的临时占位图（纯色带边框 PNG）。正式美术替换后直接覆盖同名文件即可。
+// 按 art_map.csv 为每个映射生成纯色占位图，输出到 assets/resources/ 下对应路径。
+// 正式美术交付后直接覆盖同名文件即可，映射 key 与 path 不需要改。
 // 用法：node scripts/gen-placeholder-art.mjs
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
-const assetsDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets');
+const projectDir = join(dirname(fileURLToPath(import.meta.url)), '..');
+const resourcesDir = join(projectDir, 'assets', 'resources');
+const artMapPath = join(resourcesDir, 'configs', 'raw', 'art_map.csv');
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
     let c = n;
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     return c >>> 0;
 });
+
+const PALETTE = [
+    [166, 110, 58],
+    [126, 176, 94],
+    [245, 240, 228],
+    [70, 50, 40],
+    [255, 186, 58],
+    [190, 230, 245],
+    [205, 160, 110],
+    [206, 130, 150],
+];
 
 function crc32(buf) {
     let c = 0xffffffff;
@@ -54,22 +68,26 @@ function placeholderPng(size, [r, g, b]) {
     ]);
 }
 
-const PLACEHOLDERS = [
-    ['art/sprites/ingredients/base_black_tea.png', [166, 110, 58]],
-    ['art/sprites/ingredients/base_green_tea.png', [126, 176, 94]],
-    ['art/sprites/ingredients/milk.png', [245, 240, 228]],
-    ['art/sprites/ingredients/pearl_raw.png', [70, 50, 40]],
-    ['art/sprites/ingredients/fruit_mango.png', [255, 186, 58]],
-    ['art/sprites/ingredients/fruit_mango_cut.png', [255, 214, 120]],
-    ['art/sprites/ingredients/ice.png', [190, 230, 245]],
-    ['art/sprites/drinks/drink_black_tea_plain.png', [150, 90, 40]],
-    ['art/sprites/drinks/drink_green_tea_mango.png', [150, 200, 90]],
-    ['art/sprites/drinks/drink_milk_tea.png', [205, 160, 110]],
-];
-
-for (const [relPath, color] of PLACEHOLDERS) {
-    const full = join(assetsDir, relPath);
-    mkdirSync(dirname(full), { recursive: true });
-    writeFileSync(full, placeholderPng(128, color));
-    console.log('写入', relPath);
+/** 读取 art_map.csv 的 key,path 两列（无引号字段的简单 CSV）。 */
+function readArtMap() {
+    const lines = readFileSync(artMapPath, 'utf8').replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+    return lines.slice(1).map((line) => {
+        const [key, path] = line.split(',').map((cell) => cell.trim());
+        return { key, path };
+    });
 }
+
+function colorFor(key) {
+    let hash = 0;
+    for (const ch of key) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    return PALETTE[hash % PALETTE.length];
+}
+
+const entries = readArtMap();
+for (const { key, path } of entries) {
+    const full = join(resourcesDir, path);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, placeholderPng(128, colorFor(key)));
+    console.log('写入', path);
+}
+console.log(`共 ${entries.length} 张占位图`);

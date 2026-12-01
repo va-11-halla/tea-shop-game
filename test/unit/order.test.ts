@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Order, rewardFor } from '../../assets/scripts/domain/order/order';
-import { OrderSpawner, evaluateLevel } from '../../assets/scripts/domain/level/levelRules';
+import { OrderSpawner } from '../../assets/scripts/domain/level/levelRules';
 
 test('rewardFor 按耐心比例在 min 与 max 之间插值并夹紧', () => {
     assert.equal(rewardFor(10, 30, 1), 30);
@@ -16,7 +16,7 @@ test('rewardFor 在 min 大于 max 时抛错', () => {
 });
 
 test('订单耐心耗尽后进入宽限期，宽限期结束后超时', () => {
-    const order = new Order(1, 'drink_a', 10, 5, 10, 30);
+    const order = new Order(1, 'dish_a', 10, 5, 10, 30);
     order.tick(10);
     assert.equal(order.isExpired, false);
     order.tick(4.9);
@@ -26,7 +26,7 @@ test('订单耐心耗尽后进入宽限期，宽限期结束后超时', () => {
 });
 
 test('冻结时订单不计时', () => {
-    const order = new Order(1, 'drink_a', 10, 0, 10, 30);
+    const order = new Order(1, 'dish_a', 10, 0, 10, 30);
     order.freeze(true);
     order.tick(100);
     assert.equal(order.patienceRemaining, 10);
@@ -36,11 +36,11 @@ test('冻结时订单不计时', () => {
 });
 
 test('订单只能完成一次，超时后不能完成', () => {
-    const done = new Order(1, 'drink_a', 10, 0, 10, 30);
+    const done = new Order(1, 'dish_a', 10, 0, 10, 30);
     assert.equal(done.complete(), 30);
     assert.throws(() => done.complete());
 
-    const late = new Order(2, 'drink_a', 10, 0, 10, 30);
+    const late = new Order(2, 'dish_a', 10, 0, 10, 30);
     late.tick(10);
     assert.throws(() => late.complete());
 });
@@ -68,10 +68,16 @@ test('OrderSpawner 单步跨越多个间隔时一次返回全部订单', () => {
     assert.deepEqual(spawner.advance(10), ['a', 'b', 'c']);
 });
 
-test('evaluateLevel 达标优先，其次堵死，最后菜单耗尽', () => {
-    const base = { targetMoney: 100, earned: 0, menuRemaining: 2, openOrders: 1, beltDeadlocked: false };
-    assert.equal(evaluateLevel({ ...base, earned: 100 }), 'win');
-    assert.equal(evaluateLevel({ ...base, beltDeadlocked: true }), 'lose_belt_deadlock');
-    assert.equal(evaluateLevel({ ...base, menuRemaining: 0, openOrders: 0 }), 'lose_target_missed');
-    assert.equal(evaluateLevel({ ...base, menuRemaining: 0, openOrders: 1 }), 'playing');
+test('OrderSpawner 槽位已满时暂停生成，菜单不被消耗，空出位置后补出', () => {
+    const spawner = new OrderSpawner(['a', 'b'], {
+        firstDelaySeconds: 0,
+        initialDelaySeconds: 1,
+        spawnGapSeconds: 1,
+    });
+    assert.deepEqual(spawner.advance(5, 0), []);
+    assert.equal(spawner.remainingCount, 2);
+    assert.deepEqual(spawner.advance(5, 1), ['a']);
+    assert.deepEqual(spawner.advance(5, 0), []);
+    assert.equal(spawner.remainingCount, 1);
+    assert.deepEqual(spawner.advance(0, 1), ['b']);
 });

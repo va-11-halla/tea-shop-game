@@ -1,12 +1,10 @@
 import { hasKey } from './record';
-import type { DrinkDef, GameConfig, IngredientDef } from './types';
-
-/** 单个工位的最大数量。超出时视为数据错误。 */
-export const MAX_STATION_COUNT = 3;
+import type { DishDef, GameConfig, IngredientDef } from './types';
+import { CONTAINER_CATEGORY, CONTAINER_ITEMS, CONTAINER_KINDS } from './types';
 
 interface ValidationContext {
     ingredients: Map<string, IngredientDef>;
-    drinks: Map<string, DrinkDef>;
+    dishes: Map<string, DishDef>;
     i18n: Readonly<Record<string, string>>;
     artMap: Readonly<Record<string, string>>;
     errors: string[];
@@ -20,17 +18,18 @@ export function validateConfig(config: GameConfig): string[] {
     const errors: string[] = [];
     const ctx: ValidationContext = {
         ingredients: indexById(config.ingredients, 'ingredients.csv', errors),
-        drinks: indexById(config.drinks, 'drinks.csv', errors),
+        dishes: indexById(config.dishes, 'dishes.csv', errors),
         i18n: config.i18n,
         artMap: config.artMap,
         errors,
     };
 
+    validateContainers(config, ctx);
     for (const ingredient of config.ingredients) {
         validateIngredient(ingredient, ctx);
     }
-    for (const drink of config.drinks) {
-        validateDrink(drink, ctx);
+    for (const dish of config.dishes) {
+        validateDish(dish, ctx);
     }
     validateLevels(config, ctx);
     validateArtCoverage(config, ctx);
@@ -61,15 +60,31 @@ function checkName(ctx: ValidationContext, where: string, nameKey: string): void
     }
 }
 
+/** 两种容器（碗 / 碟）必须在 ingredients 表里有对应行，界面与美术映射才有东西可查。 */
+function validateContainers(config: GameConfig, ctx: ValidationContext): void {
+    for (const kind of CONTAINER_KINDS) {
+        const id = CONTAINER_ITEMS[kind];
+        const def = ctx.ingredients.get(id);
+        if (!def) {
+            ctx.errors.push(`ingredients.csv: 缺少容器行 "${id}"（${kind} 的容器）`);
+            continue;
+        }
+        if (def.category !== CONTAINER_CATEGORY) {
+            ctx.errors.push(`ingredients.csv「${id}」: 容器行的 category 必须为 ${CONTAINER_CATEGORY}`);
+        }
+    }
+    // 界面上只画两种容器按钮：多出来的容器行没有入口，等于配置写错了。
+    const rows = config.ingredients.filter((i) => i.category === CONTAINER_CATEGORY);
+    if (rows.length !== CONTAINER_KINDS.length) {
+        ctx.errors.push(
+            `ingredients.csv: category=${CONTAINER_CATEGORY} 的行必须是 ${CONTAINER_KINDS.length} 行（碗 / 碟），实际 ${rows.length} 行`,
+        );
+    }
+}
+
 function validateIngredient(ing: IngredientDef, ctx: ValidationContext): void {
     const where = `ingredients.csv「${ing.id}」`;
 
-    if (ing.requiresCooking && ing.station === 'none') {
-        ctx.errors.push(`${where}: requires_cooking=true 时 station 不能为 none`);
-    }
-    if (!ing.requiresCooking && ing.station !== 'none') {
-        ctx.errors.push(`${where}: requires_cooking=false 时 station 必须为 none（当前为 ${ing.station}）`);
-    }
     if (ing.cookSeconds < 0) {
         ctx.errors.push(`${where}: cook_seconds 不能为负数`);
     }
@@ -100,37 +115,37 @@ function validateIngredient(ing: IngredientDef, ctx: ValidationContext): void {
     checkName(ctx, where, ing.nameKey);
 }
 
-function validateDrink(drink: DrinkDef, ctx: ValidationContext): void {
-    const where = `drinks.csv「${drink.id}」`;
+function validateDish(dish: DishDef, ctx: ValidationContext): void {
+    const where = `dishes.csv「${dish.id}」`;
 
-    if (drink.sequence.length === 0) {
+    if (dish.sequence.length === 0) {
         ctx.errors.push(`${where}: sequence 不能为空`);
     }
-    for (const ingredientId of drink.sequence) {
+    for (const ingredientId of dish.sequence) {
         const ing = ctx.ingredients.get(ingredientId);
         if (!ing) {
-            ctx.errors.push(`${where}: sequence 引用了不存在的食材 "${ingredientId}"`);
+            ctx.errors.push(`${where}: sequence 引用了不存在的原料 "${ingredientId}"`);
         } else if (ing.prepStep === 'chop') {
-            ctx.errors.push(
-                `${where}: sequence 中的 "${ingredientId}" 需先切配，应改用 "${ing.preparedResultId}"`,
-            );
+            ctx.errors.push(`${where}: sequence 中的 "${ingredientId}" 需先切配，应改用 "${ing.preparedResultId}"`);
+        } else if (ing.category === CONTAINER_CATEGORY) {
+            ctx.errors.push(`${where}: sequence 中不能包含容器（容器由 container 列指定）`);
         }
     }
 
-    if (drink.minPrice < 0) {
+    if (dish.minPrice < 0) {
         ctx.errors.push(`${where}: min_price 不能为负数`);
     }
-    if (drink.minPrice > drink.maxPrice) {
-        ctx.errors.push(`${where}: min_price (${drink.minPrice}) 大于 max_price (${drink.maxPrice})`);
+    if (dish.minPrice > dish.maxPrice) {
+        ctx.errors.push(`${where}: min_price (${dish.minPrice}) 大于 max_price (${dish.maxPrice})`);
     }
-    if (drink.patienceSeconds <= 0) {
+    if (dish.patienceSeconds <= 0) {
         ctx.errors.push(`${where}: patience_seconds 必须大于 0`);
     }
-    if (drink.graceSeconds < 0) {
+    if (dish.graceSeconds < 0) {
         ctx.errors.push(`${where}: grace_seconds 不能为负数`);
     }
 
-    checkName(ctx, where, drink.nameKey);
+    checkName(ctx, where, dish.nameKey);
 }
 
 function validateLevels(config: GameConfig, ctx: ValidationContext): void {
@@ -147,16 +162,8 @@ function validateLevels(config: GameConfig, ctx: ValidationContext): void {
         if (level.targetMoney <= 0) {
             ctx.errors.push(`${where}: target_money 必须大于 0`);
         }
-        for (const [field, value] of [
-            ['brew_count', level.brewCount],
-            ['boil_count', level.boilCount],
-        ] as const) {
-            if (value < 0 || value > MAX_STATION_COUNT) {
-                ctx.errors.push(`${where}: ${field} 必须在 0 到 ${MAX_STATION_COUNT} 之间`);
-            }
-        }
-        if (level.cupCount < 1) {
-            ctx.errors.push(`${where}: cup_count 至少为 1`);
+        if (level.rosterSize < 1) {
+            ctx.errors.push(`${where}: roster_size 至少为 1`);
         }
         if (level.firstOrderDelaySeconds < 0 || level.initialOrderDelaySeconds < 0) {
             ctx.errors.push(`${where}: 首单与初始延迟不能为负数`);
@@ -168,26 +175,29 @@ function validateLevels(config: GameConfig, ctx: ValidationContext): void {
             ctx.errors.push(`${where}: menu 不能为空`);
         }
 
-        // 菜单中用到的需烹饪工位，关卡必须配置至少 1 个对应工位。
-        const needs = { brew: false, boil: false };
-        for (const drinkId of level.menu) {
-            const drink = ctx.drinks.get(drinkId);
-            if (!drink) {
-                ctx.errors.push(`${where}: menu 引用了不存在的饮品 "${drinkId}"`);
+        // 每一关都至少要有一道碗装甜品和一道碟装甜品可选，否则容器按钮有一半是废的。
+        // 同时按 menu 的最低收益核算：menu 就是本关的订单序列（OrderSpawner 逐条消耗），
+        // 目标金额超过全菜单最低收益之和，这一关数学上不可能通过。
+        const kinds = new Set<string>();
+        let minIncome = 0;
+        for (const dishId of level.menu) {
+            const dish = ctx.dishes.get(dishId);
+            if (!dish) {
+                ctx.errors.push(`${where}: menu 引用了不存在的甜品 "${dishId}"`);
                 continue;
             }
-            for (const ingredientId of drink.sequence) {
-                const ing = ctx.ingredients.get(ingredientId);
-                if (ing && ing.requiresCooking && (ing.station === 'brew' || ing.station === 'boil')) {
-                    needs[ing.station] = true;
-                }
+            kinds.add(dish.container);
+            minIncome += dish.minPrice;
+        }
+        for (const kind of CONTAINER_KINDS) {
+            if (!kinds.has(kind)) {
+                ctx.errors.push(`${where}: menu 里没有 ${kind} 装盘的甜品，容器按钮会有一半用不上`);
             }
         }
-        if (needs.brew && level.brewCount === 0) {
-            ctx.errors.push(`${where}: 菜单需要 brew 工位，但 brew_count 为 0`);
-        }
-        if (needs.boil && level.boilCount === 0) {
-            ctx.errors.push(`${where}: 菜单需要 boil 工位，但 boil_count 为 0`);
+        if (minIncome > 0 && level.targetMoney > minIncome) {
+            ctx.errors.push(
+                `${where}: target_money ${level.targetMoney} 超过本关菜单的最低收益之和 ${minIncome}，不可能达成`,
+            );
         }
 
         checkName(ctx, where, level.nameKey);
@@ -195,7 +205,7 @@ function validateLevels(config: GameConfig, ctx: ValidationContext): void {
 }
 
 function validateArtCoverage(config: GameConfig, ctx: ValidationContext): void {
-    const ids = [...config.ingredients.map((i) => i.id), ...config.drinks.map((d) => d.id)];
+    const ids = [...config.ingredients.map((i) => i.id), ...config.dishes.map((d) => d.id)];
     for (const id of ids) {
         if (id === '') continue;
         if (!hasKey(ctx.artMap, id)) {

@@ -1,12 +1,19 @@
 import { _decorator, Color, Component, Label } from 'cc';
 import { formatSeconds } from '../../core/utils/format';
+import { ui } from '../i18n/ui';
 
 const { ccclass, property } = _decorator;
 
-/** 扣生命时血条闪一下的时长。 */
-const LIVES_FLASH_SECONDS = 0.6;
+/** 扣分时数字闪一下的时长。 */
+const FLASH_SECONDS = 0.6;
 
-/** HUD：显示金额、目标、生命与剩余时间。数值由外部每帧推送，本组件不做玩法计算。 */
+/**
+ * HUD：显示收入、目标、容器提示与剩余时间。
+ * 数值由 MainScene 每帧推送，本组件不做玩法计算。
+ *
+ * 容器改为不限量后，第三个标签不再显示数量，只显示「容器 不限」，
+ * 保留这个属性名是为了兼容场景里已经绑好的引用。
+ */
 @ccclass('Hud')
 export class Hud extends Component {
     @property(Label)
@@ -16,61 +23,50 @@ export class Hud extends Component {
     targetLabel: Label | null = null;
 
     @property(Label)
-    livesLabel: Label | null = null;
+    cupLabel: Label | null = null;
 
     @property(Label)
     timeLabel: Label | null = null;
 
-    /** 生命标签的原始颜色，闪烁结束后要还原。Label.color 返回内部引用，必须拷贝。 */
-    private livesBaseColor: Color | null = null;
-    private livesFlashTimer = 0;
+    /** 错过订单时闪一下的计时。 */
+    private flashTimer = 0;
+    private baseColor: Color | null = null;
 
     override start(): void {
-        this.livesBaseColor = this.livesLabel ? this.livesLabel.color.clone() : null;
+        this.baseColor = this.moneyLabel ? this.moneyLabel.color.clone() : null;
     }
 
     override update(deltaSeconds: number): void {
-        if (this.livesFlashTimer <= 0) return;
-
-        this.livesFlashTimer -= deltaSeconds;
-        const label = this.livesLabel;
+        if (this.flashTimer <= 0) return;
+        this.flashTimer -= deltaSeconds;
+        const label = this.moneyLabel;
         if (!label) return;
-
-        if (this.livesFlashTimer <= 0) {
-            this.livesFlashTimer = 0;
-            if (this.livesBaseColor) label.color = this.livesBaseColor;
-            label.node.setScale(1, 1, 1);
+        if (this.flashTimer <= 0) {
+            if (this.baseColor) label.color = this.baseColor;
             return;
         }
-
-        const progress = this.livesFlashTimer / LIVES_FLASH_SECONDS;
-        // 0.6 秒内闪三下，幅度随时间衰减。
-        const on = Math.floor(progress * 10) % 2 === 0;
-        label.color = on ? new Color(244, 92, 92, 255) : new Color(255, 214, 214, 255);
-        const scale = 1 + 0.14 * progress;
-        label.node.setScale(scale, scale, 1);
+        label.color = new Color(238, 96, 96, 255);
     }
 
     setMoney(amount: number): void {
         if (this.moneyLabel) this.moneyLabel.string = `${amount}`;
     }
 
-    /** 目标金额。传入关卡名时一起显示，玩家能看出自己在第几天。 */
     setTarget(amount: number, levelName?: string): void {
         if (!this.targetLabel) return;
-        this.targetLabel.string = levelName ? `${levelName}｜目标 ${amount}` : `目标 ${amount}`;
+        this.targetLabel.string = levelName ? ui('ui.hud.target', { name: levelName, amount }) : ui('ui.hud.target_only', { amount });
     }
 
-    setLives(count: number): void {
-        if (this.livesLabel) this.livesLabel.string = `生命 ${count}`;
+    /** 容器不限量，这里只做一句说明。 */
+    setContainerHint(): void {
+        if (this.cupLabel) this.cupLabel.string = ui('ui.hud.containers');
     }
 
     setRemainingSeconds(seconds: number): void {
         if (this.timeLabel) this.timeLabel.string = formatSeconds(seconds);
     }
 
-    /** 错过订单、扣生命时调用，让血条闪一下作为惩罚反馈。 */
-    flashLives(): void {
-        this.livesFlashTimer = LIVES_FLASH_SECONDS;
+    flashMoney(): void {
+        this.flashTimer = FLASH_SECONDS;
     }
 }

@@ -5,6 +5,16 @@
  * 原作的精确插值与取整规则未能从反编译代码确认，见 docs/00 第 12 节。
  */
 
+/** 订单耐心分段，对应原作 OrderPatienceBand（docs/03 §130）。 */
+export type PatienceBand = 'none' | 'green' | 'yellow' | 'red';
+
+/** 顾客表情，对应原作 CustomerMood（docs/03 §131）。 */
+export type CustomerMood = 'normal' | 'happy' | 'angry' | 'rage';
+
+/** 分段阈值：剩余比例高于 0.5 绿、高于 0.2 黄，否则红。阈值为本项目的设计假设。 */
+const GREEN_THRESHOLD = 0.5;
+const YELLOW_THRESHOLD = 0.2;
+
 /** 按剩余耐心比例线性插值奖励，比例会被夹到 [0, 1]。结果四舍五入为整数。 */
 export function rewardFor(minPrice: number, maxPrice: number, patienceRatio: number): number {
     if (minPrice > maxPrice) {
@@ -21,7 +31,7 @@ export class Order {
 
     constructor(
         readonly id: number,
-        readonly drinkId: string,
+        readonly dishId: string,
         private readonly patienceSeconds: number,
         private readonly graceSeconds: number,
         private readonly minPrice: number,
@@ -49,6 +59,12 @@ export class Order {
         this.frozen = frozen;
     }
 
+    /** 把耐心恢复到指定百分比（原作复活用 _revivePatiencePercentage）。 */
+    restorePatienceTo(percentage: number): void {
+        const clamped = Math.min(1, Math.max(0, percentage));
+        this.elapsed = this.patienceSeconds * (1 - clamped);
+    }
+
     get isCompleted(): boolean {
         return this.completed;
     }
@@ -57,13 +73,36 @@ export class Order {
         return Math.max(0, this.patienceSeconds - this.elapsed);
     }
 
+    /** 剩余耐心比例，0 到 1。 */
+    get patienceRatio(): number {
+        return this.patienceSeconds > 0 ? this.patienceRemaining / this.patienceSeconds : 0;
+    }
+
     /** 超过耐心与宽限期之和后，订单失效。 */
     get isExpired(): boolean {
         return this.elapsed >= this.patienceSeconds + this.graceSeconds;
     }
 
+    /** 耐心分段，供订单卡着色（原作 OrderPatienceBand）。 */
+    get band(): PatienceBand {
+        if (this.completed) return 'none';
+        const ratio = this.patienceRatio;
+        if (ratio > GREEN_THRESHOLD) return 'green';
+        if (ratio > YELLOW_THRESHOLD) return 'yellow';
+        return 'red';
+    }
+
+    /** 顾客表情。完成时开心；耐心见底暴怒；其余按分段映射。 */
+    get mood(): CustomerMood {
+        if (this.completed) return 'happy';
+        if (this.isExpired) return 'rage';
+        const band = this.band;
+        if (band === 'red') return 'angry';
+        return 'normal';
+    }
+
     get currentReward(): number {
-        return rewardFor(this.minPrice, this.maxPrice, this.patienceRemaining / this.patienceSeconds);
+        return rewardFor(this.minPrice, this.maxPrice, this.patienceRatio);
     }
 
     /** 完成订单并返回奖励。已完成或已超时的订单不能再完成。 */

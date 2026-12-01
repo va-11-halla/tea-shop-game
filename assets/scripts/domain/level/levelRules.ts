@@ -1,5 +1,5 @@
 /**
- * 关卡规则：订单生成节奏与胜负判定。纯逻辑，不依赖引擎。
+ * 关卡规则：订单生成节奏。纯逻辑，不依赖引擎。
  */
 
 export interface SpawnTiming {
@@ -16,7 +16,7 @@ const SPAWN_EPSILON_SECONDS = 1e-9;
 /**
  * 按关卡菜单的顺序生成订单。第 k 张订单前的等待时间：
  * k=0 用 firstDelay，k=1 用 initialDelay，k>=2 用 spawnGap。
- * 槽位容量（roster）限制不在这里处理，由调用方决定是否暂停生成。
+ * 槽位已满时暂停生成：计时停在 0，等有空位再出单，菜单不会被消耗。
  */
 export class OrderSpawner {
     private nextIndex = 0;
@@ -36,8 +36,11 @@ export class OrderSpawner {
         return this.menu.length - this.nextIndex;
     }
 
-    /** 推进计时，返回这段时间内生成的饮品 id（按顺序，可能有多个）。 */
-    advance(deltaSeconds: number): string[] {
+    /**
+     * 推进计时，返回这段时间内生成的饮品 id（按顺序）。
+     * freeSlots 为当前可用的订单槽位数，超过时不再生成。
+     */
+    advance(deltaSeconds: number, freeSlots = Number.POSITIVE_INFINITY): string[] {
         if (deltaSeconds < 0) {
             throw new Error('OrderSpawner.advance: deltaSeconds 不能为负数');
         }
@@ -50,6 +53,10 @@ export class OrderSpawner {
                 this.cooldown -= remaining;
                 break;
             }
+            if (spawned.length >= freeSlots) {
+                this.cooldown = 0;
+                break;
+            }
             remaining = Math.max(0, remaining - this.cooldown);
             spawned.push(this.menu[this.nextIndex]);
             this.nextIndex += 1;
@@ -59,33 +66,4 @@ export class OrderSpawner {
     }
 }
 
-export type LevelStatus = 'playing' | 'win' | 'lose_target_missed' | 'lose_belt_deadlock' | 'lose_lives';
-
-export interface LevelSnapshot {
-    targetMoney: number;
-    earned: number;
-    menuRemaining: number;
-    openOrders: number;
-    beltDeadlocked: boolean;
-    livesDepleted?: boolean;
-}
-
-/**
- * 胜负判定。达标优先；其次是传送带堵死；再次是生命耗尽；
- * 菜单耗尽且没有在途订单时判定目标未达成。
- */
-export function evaluateLevel(snapshot: LevelSnapshot): LevelStatus {
-    if (snapshot.earned >= snapshot.targetMoney) {
-        return 'win';
-    }
-    if (snapshot.beltDeadlocked) {
-        return 'lose_belt_deadlock';
-    }
-    if (snapshot.livesDepleted) {
-        return 'lose_lives';
-    }
-    if (snapshot.menuRemaining === 0 && snapshot.openOrders === 0) {
-        return 'lose_target_missed';
-    }
-    return 'playing';
-}
+export type LevelStatus = 'playing' | 'win' | 'lose_target_missed' | 'lose_belt_deadlock';

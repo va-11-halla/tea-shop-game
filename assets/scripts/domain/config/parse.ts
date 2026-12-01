@@ -1,19 +1,21 @@
 import { hasKey } from './record';
 import type {
-    DrinkDef,
+    ContainerKind,
+    DishDef,
     GameConfig,
     IngredientDef,
     LevelDef,
     PrepStep,
-    Station,
+    StationRole,
 } from './types';
+import { CONTAINER_KINDS, STATION_ROLES } from './types';
 
 /** 一行 CSV，所有字段均为字符串。 */
 export type Row = Record<string, string>;
 
 export interface RawTables {
     ingredients: Row[];
-    drinks: Row[];
+    dishes: Row[];
     levels: Row[];
     artMap: Row[];
     i18n: Row[];
@@ -24,7 +26,6 @@ export interface ParseResult {
     errors: string[];
 }
 
-const STATIONS: readonly Station[] = ['brew', 'boil', 'none'];
 const PREP_STEPS: readonly PrepStep[] = ['none', 'chop'];
 
 /**
@@ -83,7 +84,7 @@ class FieldReader {
 
     choice<T extends string>(field: string, allowed: readonly T[]): T {
         const raw = this.raw(field);
-        if ((allowed as readonly string[]).includes(raw)) {
+        if ((allowed as readonly string[]).indexOf(raw) >= 0) {
             return raw as T;
         }
         this.fail(field, `只允许 ${allowed.join(' / ')}，实际为 "${raw}"`);
@@ -122,7 +123,6 @@ export function parseIngredients(rows: readonly Row[], errors: string[]): Ingred
             id: r.text('id'),
             nameKey: r.text('name_key'),
             category: r.text('category'),
-            station: r.choice<Station>('station', STATIONS),
             requiresCooking: r.boolean('requires_cooking'),
             cookSeconds: r.number('cook_seconds'),
             prepStep: r.choice<PrepStep>('prep_step', PREP_STEPS),
@@ -132,13 +132,15 @@ export function parseIngredients(rows: readonly Row[], errors: string[]): Ingred
     });
 }
 
-export function parseDrinks(rows: readonly Row[], errors: string[]): DrinkDef[] {
+export function parseDishs(rows: readonly Row[], errors: string[]): DishDef[] {
     return rows.map((row, index) => {
-        const r = new FieldReader(rowWhere('drinks.csv', index), row, errors);
+        const r = new FieldReader(rowWhere('dishes.csv', index), row, errors);
         return {
             id: r.text('id'),
             nameKey: r.text('name_key'),
             sequence: r.list('sequence'),
+            container: r.choice<ContainerKind>('container', CONTAINER_KINDS),
+            station: r.choice<StationRole>('station', STATION_ROLES),
             minPrice: r.integer('min_price'),
             maxPrice: r.integer('max_price'),
             patienceSeconds: r.number('patience_seconds'),
@@ -153,13 +155,12 @@ export function parseLevels(rows: readonly Row[], errors: string[]): LevelDef[] 
         return {
             number: r.integer('number'),
             nameKey: r.text('name_key'),
+            chapter: r.integer('chapter'),
             targetMoney: r.integer('target_money'),
-            brewCount: r.integer('brew_count'),
-            boilCount: r.integer('boil_count'),
-            cupCount: r.integer('cup_count'),
             firstOrderDelaySeconds: r.number('first_order_delay_s'),
             initialOrderDelaySeconds: r.number('initial_order_delay_s'),
             orderSpawnGapSeconds: r.number('order_spawn_gap_s'),
+            rosterSize: r.integer('roster_size'),
             menu: r.list('menu'),
         };
     });
@@ -193,7 +194,7 @@ export function parseGameConfig(tables: RawTables): ParseResult {
     const errors: string[] = [];
     const config: GameConfig = {
         ingredients: parseIngredients(tables.ingredients, errors),
-        drinks: parseDrinks(tables.drinks, errors),
+        dishes: parseDishs(tables.dishes, errors),
         levels: parseLevels(tables.levels, errors),
         artMap: parseKeyValue(tables.artMap, 'art_map.csv', 'key', 'path', errors),
         i18n: parseKeyValue(tables.i18n, 'i18n_zh_cn.csv', 'key', 'zh_cn', errors),

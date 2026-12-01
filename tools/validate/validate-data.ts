@@ -11,8 +11,8 @@ const errors = [...parseErrors, ...validateConfig(config)];
 // 美术文件是否到位只作为警告：美术替换过程中允许先有映射、后有文件。
 const warnings: string[] = [];
 for (const [id, relativePath] of Object.entries(config.artMap)) {
-    if (!existsSync(join(root, 'assets', relativePath))) {
-        warnings.push(`美术文件不存在：${id} -> assets/${relativePath}`);
+    if (!existsSync(join(root, 'assets', 'resources', relativePath))) {
+        warnings.push(`美术文件不存在：${id} -> assets/resources/${relativePath}`);
     }
 }
 
@@ -28,5 +28,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-    `数据校验通过：食材 ${config.ingredients.length}，饮品 ${config.drinks.length}，关卡 ${config.levels.length}`,
+    `数据校验通过：食材 ${config.ingredients.length}，甜品 ${config.dishes.length}，关卡 ${config.levels.length}`,
 );

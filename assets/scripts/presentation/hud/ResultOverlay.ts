@@ -1,9 +1,10 @@
 import { _decorator, Color, Component, Graphics, Label, Layers, Node, UITransform } from 'cc';
+import { ui } from '../i18n/ui';
 
 const { ccclass } = _decorator;
 
-/** 结算原因，与 domain 的 LevelStatus 去掉 playing 后一一对应。 */
-export type ResultReason = 'win' | 'lose_target_missed' | 'lose_belt_deadlock' | 'lose_lives';
+/** 结算原因，与 domain 的 LevelStatus 去掉 playing 后一一对应（原作只有两种失败）。 */
+export type ResultReason = 'win' | 'lose_target_missed' | 'lose_belt_deadlock';
 
 /** 一次结算要展示的全部信息。 */
 export interface ResultInfo {
@@ -15,23 +16,30 @@ export interface ResultInfo {
     levelNumber: number;
     /** 是否还有下一关。决定按钮是「下一关」还是「回到第一天」。 */
     hasNext: boolean;
+    /** 下次复活的报价；失败时显示。 */
+    revivePrice?: number;
+    /** 胜利时的转盘结果：基础、倍率、总额。 */
+    reward?: { base: number; multiplier: number; total: number };
 }
 
 const PANEL = { width: 720, height: 580, radius: 28 };
 const BUTTON = { width: 400, height: 96, y: -172 };
+/** 失败时额外的「复活」按钮，放在主按钮上方。 */
+const REVIVE_BUTTON = { width: 400, height: 84, y: -60 };
+/** 结算面板入场动画时长与起始缩放。 */
+const ENTER_SECONDS = 0.25;
+const ENTER_FROM_SCALE = 0.85;
 
-const TITLES: Record<ResultReason, string> = {
-    win: '关卡完成',
-    lose_target_missed: '目标未达成',
-    lose_belt_deadlock: '传送带堵死',
-    lose_lives: '客人全跑了',
+const TITLE_KEYS: Record<ResultReason, string> = {
+    win: 'ui.result.title.win',
+    lose_target_missed: 'ui.result.title.lose_target_missed',
+    lose_belt_deadlock: 'ui.result.title.lose_belt_deadlock',
 };
 
-const SUBTITLES: Record<ResultReason, string> = {
-    win: '客人都喝到了想喝的那杯',
-    lose_target_missed: '菜单卖完了，但没赚够目标金额',
-    lose_belt_deadlock: '传送带被堵死，出不了货',
-    lose_lives: '客人等太久，一个接一个走了',
+const SUBTITLE_KEYS: Record<ResultReason, string> = {
+    win: 'ui.result.sub.win',
+    lose_target_missed: 'ui.result.sub.lose_target_missed',
+    lose_belt_deadlock: 'ui.result.sub.lose_belt_deadlock',
 };
 
 /**
@@ -47,7 +55,13 @@ export class ResultOverlay extends Component {
     private detailLabel: Label | null = null;
     private missedLabel: Label | null = null;
     private buttonLabel: Label | null = null;
+    private reviveLabel: Label | null = null;
+    private wheelLabel: Label | null = null;
     private shown = false;
+    /** 当前面板覆盖的结算原因，供命中检测区分主按钮与复活按钮。 */
+    private currentReason: ResultReason = 'win';
+    /** 入场动画已经过的时间；超过 ENTER_SECONDS 后保持原始大小。 */
+    private enterElapsed = ENTER_SECONDS;
 
     get isVisible(): boolean {
         return this.shown;
@@ -72,47 +86,84 @@ export class ResultOverlay extends Component {
         this.subtitleLabel = this.makeLabel(layer, 'ResultSubtitle', 0, 86, 28, new Color(178, 166, 152, 255));
         this.detailLabel = this.makeLabel(layer, 'ResultDetail', 0, 18, 36, new Color(236, 226, 212, 255));
         this.missedLabel = this.makeLabel(layer, 'ResultMissed', 0, -56, 26, new Color(224, 128, 120, 255));
+        this.wheelLabel = this.makeLabel(layer, 'ResultWheel', 0, 118, 30, new Color(246, 214, 150, 255));
+        this.reviveLabel = this.makeLabel(layer, 'ResultRevive', 0, REVIVE_BUTTON.y, 30, new Color(38, 30, 22, 255));
         this.buttonLabel = this.makeLabel(layer, 'ResultButton', 0, BUTTON.y, 38, new Color(38, 30, 22, 255));
 
         layer.active = false;
         this.shown = false;
     }
 
+    override update(deltaSeconds: number): void {
+        if (!this.shown || !this.layer || this.enterElapsed >= ENTER_SECONDS) return;
+        this.enterElapsed = Math.min(ENTER_SECONDS, this.enterElapsed + deltaSeconds);
+        const t = this.enterElapsed / ENTER_SECONDS;
+        const eased = 1 - (1 - t) * (1 - t);
+        const scale = ENTER_FROM_SCALE + (1 - ENTER_FROM_SCALE) * eased;
+        this.layer.setScale(scale, scale, 1);
+    }
+
     show(reason: ResultReason, info: ResultInfo): void {
         if (!this.layer) return;
         this.layer.active = true;
         this.shown = true;
+        this.currentReason = reason;
 
         const parent = this.layer.parent;
         if (parent) this.layer.setSiblingIndex(parent.children.length - 1);
+
+        this.enterElapsed = 0;
+        this.layer.setScale(ENTER_FROM_SCALE, ENTER_FROM_SCALE, 1);
 
         const won = reason === 'win';
         const finishedAll = won && !info.hasNext;
 
         if (this.titleLabel) {
-            this.titleLabel.string = finishedAll ? '全部通关！' : TITLES[reason];
+            this.titleLabel.string = finishedAll ? ui('ui.result.title.finished') : ui(TITLE_KEYS[reason]);
             this.titleLabel.color = won ? new Color(246, 214, 150, 255) : new Color(214, 186, 172, 255);
         }
         if (this.subtitleLabel) {
-            this.subtitleLabel.string = `第 ${info.levelNumber} 关 · ${info.levelName}　${
-                finishedAll ? '三天的生意都做完了' : SUBTITLES[reason]
-            }`;
+            const level = ui('ui.result.level', { number: info.levelNumber, name: info.levelName });
+            this.subtitleLabel.string = `${level}　${finishedAll ? ui('ui.result.sub.finished') : ui(SUBTITLE_KEYS[reason])}`;
         }
         if (this.detailLabel) {
-            this.detailLabel.string = `收入 ${info.earned} / 目标 ${info.target}`;
+            this.detailLabel.string = ui('ui.result.detail', { earned: info.earned, target: info.target });
         }
         if (this.missedLabel) {
             if (info.missed > 0) {
-                this.missedLabel.string = `错过 ${info.missed} 张订单`;
+                this.missedLabel.string = ui('ui.result.missed', { count: info.missed });
                 this.missedLabel.node.active = true;
             } else {
                 this.missedLabel.node.active = false;
             }
         }
-        if (this.buttonLabel) {
-            this.buttonLabel.string = won ? (finishedAll ? '回到第一天' : '下一关') : '再试一次';
+
+        // 胜利时显示倍率转盘结果。
+        if (this.wheelLabel) {
+            if (won && info.reward) {
+                this.wheelLabel.string = ui('ui.result.wheel', { multiplier: info.reward.multiplier, total: info.reward.total });
+                this.wheelLabel.node.active = true;
+            } else {
+                this.wheelLabel.node.active = false;
+            }
         }
-        this.redraw(won);
+
+        // 失败时显示复活按钮与报价。
+        if (this.reviveLabel) {
+            if (!won && info.revivePrice !== undefined) {
+                this.reviveLabel.string = ui('ui.result.revive', { price: info.revivePrice });
+                this.reviveLabel.node.active = true;
+            } else {
+                this.reviveLabel.node.active = false;
+            }
+        }
+
+        if (this.buttonLabel) {
+            this.buttonLabel.string = won
+                ? ui(finishedAll ? 'ui.result.button_home' : 'ui.result.button_next')
+                : ui('ui.result.button_retry');
+        }
+        this.redraw(won, !won);
     }
 
     hide(): void {
@@ -120,23 +171,29 @@ export class ResultOverlay extends Component {
         if (this.layer) this.layer.active = false;
     }
 
-    /** 命中结算面板上的按钮。 */
+    /** 命中主按钮（下一关 / 再试一次）。 */
     isActionButton(x: number, y: number): boolean {
         if (!this.shown) return false;
         return Math.abs(x) <= BUTTON.width / 2 && Math.abs(y - BUTTON.y) <= BUTTON.height / 2;
     }
 
-    private redraw(win: boolean): void {
+    /** 命中复活按钮（只有失败时显示）。 */
+    isReviveButton(x: number, y: number): boolean {
+        if (!this.shown || this.currentReason === 'win') return false;
+        return (
+            Math.abs(x) <= REVIVE_BUTTON.width / 2 && Math.abs(y - REVIVE_BUTTON.y) <= REVIVE_BUTTON.height / 2
+        );
+    }
+
+    private redraw(win: boolean, showRevive: boolean): void {
         const g = this.graphics;
         if (!g) return;
         g.clear();
 
-        // 全屏遮罩
         g.fillColor = new Color(0, 0, 0, 190);
         g.rect(-540, -960, 1080, 1920);
         g.fill();
 
-        // 面板
         g.fillColor = new Color(38, 33, 30, 255);
         g.roundRect(-PANEL.width / 2, -PANEL.height / 2, PANEL.width, PANEL.height, PANEL.radius);
         g.fill();
@@ -145,10 +202,22 @@ export class ResultOverlay extends Component {
         g.roundRect(-PANEL.width / 2, -PANEL.height / 2, PANEL.width, PANEL.height, PANEL.radius);
         g.stroke();
 
-        // 按钮
         g.fillColor = win ? new Color(226, 168, 84, 255) : new Color(126, 114, 104, 255);
         g.roundRect(-BUTTON.width / 2, BUTTON.y - BUTTON.height / 2, BUTTON.width, BUTTON.height, 20);
         g.fill();
+
+        // 失败时在面板上部画一个复活按钮。
+        if (showRevive) {
+            g.fillColor = new Color(120, 176, 128, 255);
+            g.roundRect(
+                -REVIVE_BUTTON.width / 2,
+                REVIVE_BUTTON.y - REVIVE_BUTTON.height / 2,
+                REVIVE_BUTTON.width,
+                REVIVE_BUTTON.height,
+                18,
+            );
+            g.fill();
+        }
     }
 
     private makeLabel(parent: Node, name: string, x: number, y: number, fontSize: number, color: Color): Label {
