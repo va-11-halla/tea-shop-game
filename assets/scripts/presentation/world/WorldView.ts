@@ -1,0 +1,1086 @@
+import {
+    _decorator,
+    Color,
+    Component,
+    EventTouch,
+    Graphics,
+    Input,
+    Label,
+    Layers,
+    Node,
+    Sprite,
+    SpriteFrame,
+    UITransform,
+    Vec3,
+    input,
+} from 'cc';
+import { MainScene } from '../../app/scenes/MainScene';
+import type { ConveyorEntry } from '../../domain/conveyor/belt';
+import type { BeltItem, LevelSession } from '../../domain/level/levelSession';
+import { CONTAINER_ITEMS, CONTAINER_KINDS, type ContainerKind } from '../../domain/config/types';
+import { artFrame } from '../art/ArtLibrary';
+import { ui } from '../i18n/ui';
+import { ModalPanel } from '../popups/ModalPanel';
+import { ResultOverlay, type ResultReason } from '../hud/ResultOverlay';
+import { Sfx } from '../audio/Sfx';
+import { Workstations } from './Workstations';
+import { OrderCards, type DishCardInfo } from './OrderCards';
+import { PantryBar, type PantrySlot, type PantryTab } from './PantryBar';
+import {
+    BELT,
+    BIN,
+    CARD,
+    PORT_POINTS,
+    beltPoint,
+    containerIndexAt,
+    isBinHit,
+    isPauseButtonHit,
+    pantryIndexAt,
+    powerUpIndexAt,
+    stationSlotAt,
+    stationZonePoints,
+    tabIndexAt,
+} from './layout';
+import { createLabel, createUiNode, labelAt, showSprite, spriteAt } from './widgets';
+
+const { ccclass, property } = _decorator;
+
+/** 短提示停留时间与飘字时长。 */
+const TOAST_SECONDS = 1.6;
+const FLOAT_SECONDS = 0.9;
+const MAX_FLOATS = 6;
+
+/** 错过订单时屏幕边缘红闪的时长。 */
+const DANGER_FLASH_SECONDS = 0.5;
+
+/** 冰箱门转场时长。 */
+const TRANSITION_SECONDS = 0.8;
+
+/** 原料块、容器的尺寸。 */
+const INGREDIENT_BLOCK = 68;
+const CONTAINER_SIZE = { width: 88, height: 88 };
+const BELT_ITEM_SCALE = 0.82;
+
+/** 第一关的教程提示文案的 i18n key，按步骤显示。 */
+const TUTORIAL_KEYS = ['ui.world.tutorial_1', 'ui.world.tutorial_2', 'ui.world.tutorial_3'] as const;
+
+/** 投料失败原因对应的提示 key。 */
+const INPUT_FAIL_KEYS: Record<string, string> = {
+    no_order: 'ui.world.toast_not_needed',
+    input_busy: 'ui.world.toast_input_busy',
+    enough_on_belt: 'ui.world.toast_enough',
+    no_ingredient: 'ui.world.toast_not_needed',
+    use_container_slot: 'ui.world.toast_use_container',
+};
+
+/** 复活失败原因对应的提示 key。 */
+const REVIVE_FAIL_KEYS = {
+    not_enough_coins: 'ui.revive.not_enough_coins',
+    not_failed: 'ui.revive.not_failed',
+    nothing_to_recover: 'ui.revive.nothing_to_recover',
+} as const;
+
+/** 端口文字标注位置（在方形内侧，四个角留给工作台）。 */
+const PORT_LABEL_POS = {
+    input: { x: 0, y: -252 },
+    output: { x: 0, y: 252 },
+};
+
+/** 甜品颜色回退表：美术图缺位时用不同颜色区分不同甜品。 */
+const DISH_COLORS = [
+    new Color(176, 96, 72, 255),
+    new Color(226, 178, 96, 255),
+    new Color(122, 170, 148, 255),
+    new Color(196, 130, 150, 255),
+    new Color(150, 140, 190, 255),
+    new Color(210, 200, 170, 255),
+];
+
+const PORCELAIN = new Color(238, 233, 224, 255);
+const PORCELAIN_RIM = new Color(198, 210, 216, 255);
+
+/**
+ * 局内玩法世界的表现层。
+ *
+ * 只负责「画出来 + 接点击」，规则全部来自 domain：
+ * - 底部台面：两只容器（碗 / 碟，不限量）+ 当前分类页的小料
+ * - 方形传送带：投料口在下边中点，出餐口在上边中点，四角是四个工作台
+ * - 工作台自动收料 / 取容器 / 组合烹饪，成品放回带子转到出餐口自动交付
+ * - 美术图有则用图（ArtLibrary），没有则用代码绘制回退
+ */
+@ccclass('WorldView')
+export class WorldView extends Component {
+    @property(MainScene)
+    mainScene: MainScene | null = null;
+
+    private beltGraphics: Graphics | null = null;
+    private flashGraphics: Graphics | null = null;
+    private beltSpriteHost: Node | null = null;
+    private beltLabelHost: Node | null = null;
+    private beltSprites: Sprite[] = [];
+    private itemLabels: Label[] = [];
+    private portLabels: Label[] = [];
+
+    private orderCards: OrderCards | null = null;
+    private pantryBar: PantryBar | null = null;
+    private workstations: Workstations | null = null;
+    private resultOverlay: ResultOverlay | null = null;
+    private introModal: ModalPanel | null = null;
+    private pauseModal: ModalPanel | null = null;
+    private sfx: Sfx | null = null;
+
+    private floatLabels: Label[] = [];
+    private floatTimers: number[] = [];
+    private floatOrigins: Vec3[] = [];
+    private hintLabel: Label | null = null;
+    private toastLabel: Label | null = null;
+    private tutorialLabel: Label | null = null;
+    private binLabel: Label | null = null;
+
+    /** 小料台当前页签下标，切换分类用。 */
+    private pantryTabIndex = 0;
+
+    private toastTimer = 0;
+    private flashTimer = 0;
+    private lastStatus = 'playing';
+    /** 转场剩余时间；> 0 时画冰箱门并遮挡操作。 */
+    private transitionTimer = 0;
+    /** 是否在本关刚开始时播放过转场（开新局才播，结算后回场不重复）。 */
+    private transitionPlayed = false;
+    private tutorialStep = 0;
+
+    override onLoad(): void {
+        this.ensureSelfLayout();
+        if (!this.mainScene) {
+            const scene = this.node.scene;
+            this.mainScene = scene ? scene.getComponentInChildren(MainScene) : null;
+        }
+
+        // 节点创建顺序即绘制顺序：先底层图形与精灵，再文字，最后弹窗。
+        this.beltGraphics = this.createGraphicsNode('BeltGraphics');
+        this.beltSpriteHost = createUiNode(this.node, 'BeltSpriteHost');
+        this.beltLabelHost = createUiNode(this.node, 'BeltLabelHost');
+        this.orderCards = new OrderCards(createUiNode(this.node, 'CardsHost'));
+        this.pantryBar = new PantryBar(createUiNode(this.node, 'PantryHost'));
+        this.flashGraphics = this.createGraphicsNode('DangerFlash');
+
+        const portLabelHost = this.beltLabelHost;
+        this.portLabels = [
+            createLabel(portLabelHost, 'PortInput', PORT_LABEL_POS.input.x, PORT_LABEL_POS.input.y, 26),
+            createLabel(portLabelHost, 'PortOutput', PORT_LABEL_POS.output.x, PORT_LABEL_POS.output.y, 26),
+        ];
+        for (const label of this.portLabels) label.color = new Color(200, 190, 170, 255);
+
+        // 出餐卡下沿在 CARD.y - CARD.height/2 = 481，提示文字要留在它下方。
+        this.hintLabel = this.makeLabel('RecipeHint', 0, 420, 30);
+        this.toastLabel = this.makeLabel('Toast', 0, 454, 34);
+        this.toastLabel.color = new Color(246, 206, 120, 255);
+        this.toastLabel.node.active = false;
+        this.tutorialLabel = this.makeLabel('TutorialHint', 0, 386, 32);
+        this.tutorialLabel.color = new Color(246, 226, 170, 255);
+        this.tutorialLabel.node.active = false;
+        this.binLabel = this.makeLabel('BinLabel', BIN.x, BIN.y, 24);
+        this.binLabel.color = new Color(220, 244, 228, 255);
+
+        this.workstations = this.node.getComponent(Workstations) ?? this.node.addComponent(Workstations);
+        this.workstations.init();
+
+        this.resultOverlay = this.node.getComponent(ResultOverlay) ?? this.node.addComponent(ResultOverlay);
+        this.resultOverlay.init();
+
+        this.introModal = new ModalPanel(this.node, 'IntroModal');
+        this.pauseModal = new ModalPanel(this.node, 'PauseModal');
+        this.sfx = new Sfx(this.node);
+        void this.sfx.preload();
+
+        this.refreshStaticLabels();
+        input.on(Input.EventType.TOUCH_END, this.onTouchEnd, this);
+    }
+
+    /**
+     * 静态文案（端口名、垃圾桶）依赖 i18n 表，而 i18n 由 Bootstrap 异步装配。
+     * onLoad 时刻可能还没就绪，所以这里做幂等刷新：取不到就保持原样，下一帧再试。
+     */
+    private refreshStaticLabels(): void {
+        const set = (label: Label | null, key: string) => {
+            if (!label) return;
+            const text = ui(key);
+            if (label.string !== text) label.string = text;
+        };
+        set(this.portLabels[0] ?? null, 'ui.world.port_input');
+        set(this.portLabels[1] ?? null, 'ui.world.port_output');
+        set(this.binLabel, 'ui.world.bin');
+    }
+
+    private ensureSelfLayout(): void {
+        let transform = this.node.getComponent(UITransform);
+        if (!transform) transform = this.node.addComponent(UITransform);
+        const size = transform.contentSize;
+        if (size.width <= 0 || size.height <= 0) {
+            transform.setContentSize(1080, 1920);
+        }
+        this.node.layer = Layers.Enum.UI_2D;
+    }
+
+    override onDestroy(): void {
+        input.off(Input.EventType.TOUCH_END, this.onTouchEnd, this);
+    }
+
+    override update(deltaSeconds: number): void {
+        const dt = Math.min(deltaSeconds, 0.05);
+        const scene = this.mainScene;
+
+        this.updateFloats(dt);
+        this.updateToast(dt);
+        this.updateTransition(dt);
+        this.consumeMissedOrders();
+        this.consumeServed();
+        this.syncModals();
+        this.drawDangerFlash(dt);
+
+        this.drawBelt();
+        this.orderCards?.render(
+            this.session ? this.session.openOrders : [],
+            (dishId) => this.dishCardInfo(dishId),
+            (dishId) => this.dishPatience(dishId),
+        );
+        this.drawPantry();
+        this.drawHint();
+        this.drawTutorial();
+        this.drawTransition();
+        this.workstations?.render(this.session?.stationList ?? [], this.session ? this.session.activeRoles : new Set());
+        this.syncResult();
+        if (scene) this.refreshStaticLabels();
+    }
+
+    private get session(): LevelSession | null {
+        return this.mainScene?.current ?? null;
+    }
+
+    // ---------------------------------------------------------------- 弹窗
+
+    /** 开场目标弹窗：转场结束后、玩家点「开始营业」前显示。暂停弹窗由玩家主动打开。 */
+    private syncModals(): void {
+        const scene = this.mainScene;
+        const session = this.session;
+        if (!scene || !session) return;
+        const intro = this.introModal;
+        if (intro && !this.resultOverlay?.isVisible) {
+            const shouldShowIntro = scene.needsIntro && scene.status === 'playing' && this.transitionTimer <= 0;
+            if (shouldShowIntro && !intro.isVisible) {
+                const menu = session.level.menu
+                    .filter((id, index, all) => all.indexOf(id) === index)
+                    .map((dishId) => this.dishName(dishId))
+                    .join('、');
+                intro.show({
+                    title: scene.levelName,
+                    lines: [
+                        ui('ui.intro.target', { amount: scene.targetMoney }),
+                        ui('ui.intro.menu', { menu }),
+                        ui('ui.intro.hint'),
+                    ],
+                    buttons: [{ id: 'start', label: ui('ui.intro.start') }],
+                });
+            } else if (!shouldShowIntro && intro.isVisible) {
+                intro.hide();
+            }
+        }
+    }
+
+    private openPause(): void {
+        const scene = this.mainScene;
+        if (!scene || !this.pauseModal) return;
+        scene.pause();
+        this.pauseModal.show({
+            title: ui('ui.pause.title'),
+            lines: [],
+            buttons: [
+                { id: 'resume', label: ui('ui.pause.resume') },
+                { id: 'restart', label: ui('ui.pause.restart') },
+            ],
+        });
+    }
+
+    // ---------------------------------------------------------------- 转场与教程
+
+    private updateTransition(dt: number): void {
+        if (this.transitionTimer > 0) {
+            this.transitionTimer = Math.max(0, this.transitionTimer - dt);
+            return;
+        }
+        if (this.session && !this.transitionPlayed && this.lastStatus === 'playing') {
+            this.transitionPlayed = true;
+            this.transitionTimer = TRANSITION_SECONDS;
+        }
+    }
+
+    /** 冰箱门转场：两扇门向两侧打开。 */
+    private drawTransition(): void {
+        if (this.transitionTimer <= 0) return;
+        const g = this.flashGraphics;
+        if (!g) return;
+        const progress = 1 - this.transitionTimer / TRANSITION_SECONDS;
+        const open = Math.min(1, progress * 1.4);
+        const halfW = 540 * (1 - open);
+        g.fillColor = new Color(210, 224, 232, 255);
+        if (halfW > 0.5) {
+            g.rect(-540, -960, halfW, 1920);
+            g.fill();
+            g.rect(540 - halfW, -960, halfW, 1920);
+            g.fill();
+            g.lineWidth = 6;
+            g.strokeColor = new Color(120, 140, 150, 255);
+            g.moveTo(0, -960);
+            g.lineTo(0, 960);
+            g.stroke();
+        }
+    }
+
+    /** 教程提示：第一关前几步显示引导文案，临时提示（toast）优先。 */
+    private drawTutorial(): void {
+        const label = this.tutorialLabel;
+        if (!label) return;
+        const key = this.mainScene?.levelNumber === 1 ? TUTORIAL_KEYS[this.tutorialStep] : undefined;
+        if (!key || this.toastTimer > 0) {
+            label.node.active = false;
+            return;
+        }
+        label.string = ui(key);
+        label.node.active = true;
+    }
+
+    // ---------------------------------------------------------------- 点击
+
+    private onTouchEnd(event: EventTouch): void {
+        const transform = this.node.getComponent(UITransform);
+        if (!transform) return;
+
+        const touch = event.getUILocation();
+        const local = transform.convertToNodeSpaceAR(new Vec3(touch.x, touch.y, 0));
+        const scene = this.mainScene;
+
+        // 弹窗优先：显示中时吞掉所有其它点击。
+        if (this.introModal?.isVisible) {
+            if (this.introModal.hitButton(local.x, local.y) === 'start') {
+                scene?.startLevel();
+                this.introModal.hide();
+            }
+            return;
+        }
+        if (this.pauseModal?.isVisible) {
+            const id = this.pauseModal.hitButton(local.x, local.y);
+            if (id === 'resume') {
+                scene?.resume();
+                this.pauseModal.hide();
+            } else if (id === 'restart') {
+                this.pauseModal.hide();
+                this.clearLevelVisuals();
+                scene?.restartLevel();
+            }
+            return;
+        }
+
+        if (this.resultOverlay?.isVisible) {
+            if (this.resultOverlay.isReviveButton(local.x, local.y)) {
+                const outcome = scene?.revive();
+                if (outcome?.ok) {
+                    this.sfx?.play('revive');
+                    this.clearLevelVisuals();
+                    this.toast(ui('ui.revive.ok'));
+                } else if (outcome && !outcome.ok) {
+                    this.toast(ui(REVIVE_FAIL_KEYS[outcome.reason]));
+                }
+                return;
+            }
+            if (this.resultOverlay.isActionButton(local.x, local.y)) this.onResultAction();
+            return;
+        }
+
+        const session = this.session;
+        if (!session || session.status !== 'playing' || !scene?.isRunning) return;
+
+        if (isPauseButtonHit(local.x, local.y)) {
+            this.openPause();
+            return;
+        }
+
+        // 垃圾桶：丢掉传送带上一件没用的东西。
+        if (isBinHit(local.x, local.y)) {
+            if (scene.discardFromBelt()) {
+                this.sfx?.play('discard');
+                this.toast(ui('ui.world.toast_discarded'));
+            } else {
+                this.toast(ui('ui.world.toast_no_finished'));
+            }
+            return;
+        }
+
+        if (this.hitPowerUp(local.x, local.y)) return;
+        if (this.hitPantryTab(local.x, local.y)) return;
+        if (this.hitStationSlot(local.x, local.y)) return;
+        if (this.hitContainer(local.x, local.y)) return;
+        if (this.hitPantry(local.x, local.y)) return;
+    }
+
+    /**
+     * 工作台的工作区：点一下做好的甜品把它放回传送带；点一下焦掉的把它清出槽位。
+     * 这两种都是玩家必须动手的节拍 —— 槽位不空，新的容器就上不了台。
+     */
+    private hitStationSlot(x: number, y: number): boolean {
+        const hit = stationSlotAt(x, y);
+        if (!hit) return false;
+        const scene = this.mainScene;
+        const session = this.session;
+        if (!scene || !session) return true;
+
+        const station = session.stationOf(hit.role);
+        const slot = station ? station.slotAt(hit.index) : null;
+        if (!slot) {
+            this.toast(ui('ui.world.toast_slot_empty'));
+            return true;
+        }
+
+        if (slot.state === 'ready') {
+            const result = scene.collectFromStation(hit.role, hit.index);
+            if (result === 'ok') {
+                this.sfx?.play('serve');
+                this.toast(ui('ui.world.toast_collected'));
+            } else if (result === 'no_room') {
+                this.toast(ui('ui.world.toast_belt_full'));
+            } else {
+                this.toast(ui('ui.world.toast_not_ready'));
+            }
+            return true;
+        }
+
+        if (slot.state === 'burnt') {
+            if (scene.discardStationSlot(hit.role, hit.index)) {
+                this.sfx?.play('discard');
+                this.toast(ui('ui.world.toast_burnt_cleared'));
+            }
+            return true;
+        }
+
+        this.toast(ui('ui.world.toast_cooking'));
+        return true;
+    }
+
+    /** 小料台页签：切换分类，空分类不响应。 */
+    private hitPantryTab(x: number, y: number): boolean {
+        const pages = this.mainScene?.pantryPages ?? [];
+        const index = tabIndexAt(x, y, pages.length);
+        if (index < 0) return false;
+        const page = pages[index];
+        if (!page || page.items.filter((item) => item.usable).length === 0) {
+            this.toast(ui('ui.pantry.empty'));
+            return true;
+        }
+        this.pantryTabIndex = index;
+        this.sfx?.play('launch');
+        return true;
+    }
+
+    private toast(message: string): void {
+        if (this.toastLabel) {
+            this.toastLabel.string = message;
+            this.toastLabel.node.active = true;
+        }
+        this.toastTimer = TOAST_SECONDS;
+    }
+
+    /** 底部小料槽：本关菜单用不到的原料置灰，点了只给提示，不往传送带上扔。 */
+    private hitPantry(x: number, y: number): boolean {
+        const slots = this.pantrySlots();
+        const index = pantryIndexAt(x, y, slots.length);
+        if (index < 0) return false;
+        const scene = this.mainScene;
+        if (!scene) return true;
+        const slot = slots[index];
+        if (!slot) return true;
+        if (!slot.usable) {
+            this.toast(ui('ui.pantry.locked'));
+            return true;
+        }
+
+        const result = scene.launchIngredient(slot.id);
+        if (result.ok) {
+            this.sfx?.play('launch');
+            this.advanceTutorial();
+        } else {
+            this.toast(ui(INPUT_FAIL_KEYS[result.reason ?? 'no_order']));
+        }
+        return true;
+    }
+
+    /** 容器槽：放一只碗 / 碟上带。容器不限量，用不到的类型置灰。 */
+    private hitContainer(x: number, y: number): boolean {
+        const index = containerIndexAt(x, y);
+        if (index < 0) return false;
+        const scene = this.mainScene;
+        if (!scene) return true;
+        const kind = CONTAINER_KINDS[index];
+        if (!kind) return true;
+        if (!(scene.containerUsable[kind] ?? false)) {
+            this.toast(ui('ui.pantry.locked'));
+            return true;
+        }
+        const result = scene.dispenseContainer(kind);
+        if (result.ok) {
+            this.sfx?.play('launch');
+            this.advanceTutorial();
+        } else {
+            this.toast(ui(INPUT_FAIL_KEYS[result.reason ?? 'no_order']));
+        }
+        return true;
+    }
+
+    private advanceTutorial(): void {
+        if (this.tutorialStep === 0) this.tutorialStep = 1;
+        if (this.transitionTimer > 0) this.transitionTimer = 0;
+    }
+
+    /** 道具按钮：加时 / 加速。 */
+    private hitPowerUp(x: number, y: number): boolean {
+        const index = powerUpIndexAt(x, y);
+        if (index < 0) return false;
+        if (index === 0) {
+            const ok = this.mainScene?.useTimerReset() ?? false;
+            this.toast(ui(ok ? 'ui.world.toast_timer_ok' : 'ui.world.toast_timer_none'));
+        } else {
+            this.mainScene?.useQuickBelt();
+            this.toast(ui('ui.world.toast_speed'));
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- 关卡状态
+
+    /** 自动出餐的飘字与音效。 */
+    private consumeServed(): void {
+        const scene = this.mainScene;
+        if (!scene) return;
+        for (const served of scene.drainServed()) {
+            const p = beltPoint(served.phase);
+            this.sfx?.play('serve');
+            this.spawnFloat(p.x, p.y - 70, `+${served.reward}`, new Color(246, 210, 128, 255));
+        }
+    }
+
+    private syncResult(): void {
+        const scene = this.mainScene;
+        if (!scene) return;
+        const status = scene.status;
+        if (status === this.lastStatus) return;
+        this.lastStatus = status;
+
+        if (status === 'playing') {
+            this.resultOverlay?.hide();
+            return;
+        }
+        this.sfx?.play(status === 'win' ? 'win' : 'lose');
+        const reward = status === 'win' ? scene.spinReward() : undefined;
+        this.resultOverlay?.show(status as ResultReason, {
+            earned: scene.earned,
+            target: scene.targetMoney,
+            missed: scene.missedCount,
+            levelName: scene.levelName,
+            levelNumber: scene.levelNumber,
+            hasNext: scene.hasNextLevel,
+            revivePrice: status === 'win' || !scene.canRevive ? undefined : scene.revivePrice,
+            reward: reward ? { base: reward.base, multiplier: reward.multiplier, total: reward.total } : undefined,
+        });
+    }
+
+    private onResultAction(): void {
+        const scene = this.mainScene;
+        if (!scene) return;
+
+        if (scene.status === 'win') {
+            this.clearLevelVisuals();
+            if (scene.hasNextLevel) {
+                scene.nextLevel();
+            } else {
+                scene.restartCampaign();
+            }
+            return;
+        }
+        this.clearLevelVisuals();
+        scene.restartLevel();
+    }
+
+    private clearLevelVisuals(): void {
+        this.toastTimer = 0;
+        this.flashTimer = 0;
+        this.tutorialStep = 0;
+        if (this.toastLabel) this.toastLabel.node.active = false;
+        this.resultOverlay?.hide();
+        this.lastStatus = 'playing';
+    }
+
+    // ---------------------------------------------------------------- 绘制
+
+    private drawBelt(): void {
+        const g = this.beltGraphics;
+        if (!g) return;
+        g.clear();
+
+        const { cx, cy, half, trackWidth } = BELT;
+        g.lineWidth = trackWidth;
+        g.strokeColor = new Color(46, 40, 36, 255);
+        g.rect(cx - half, cy - half, half * 2, half * 2);
+        g.stroke();
+
+        g.lineWidth = 3;
+        g.strokeColor = new Color(88, 80, 72, 255);
+        const inner = half - trackWidth / 2 + 10;
+        g.rect(cx - inner, cy - inner, inner * 2, inner * 2);
+        g.stroke();
+
+        // 槽位底座（随带子转动）。
+        const session = this.session;
+        if (session) {
+            for (let slot = 0; slot < session.belt.slotCount; slot++) {
+                const point = beltPoint(session.belt.phaseOf(slot));
+                g.fillColor = new Color(64, 57, 51, 255);
+                g.circle(point.x, point.y, BELT.slotRadius);
+                g.fill();
+            }
+            this.drawStationZones(g, session);
+        }
+
+        // 两个端口：投料口绿色，出餐口金色。
+        this.drawPortMarker(g, PORT_POINTS.input, new Color(120, 200, 140, 255));
+        this.drawPortMarker(g, PORT_POINTS.output, new Color(232, 176, 92, 255));
+
+        let spriteIndex = 0;
+        let labelIndex = 0;
+        if (session) {
+            for (const entry of session.beltEntries) {
+                const point = beltPoint(entry.phase);
+                if (entry.item.kind === 'ingredient') {
+                    const drawn = this.placeSprite(
+                        spriteIndex++,
+                        artFrame(entry.item.ingredientId),
+                        INGREDIENT_BLOCK,
+                        INGREDIENT_BLOCK,
+                        point.x,
+                        point.y,
+                    );
+                    if (!drawn) this.drawIngredientBlock(g, point.x, point.y);
+                    this.setItemLabel(
+                        labelIndex++,
+                        point,
+                        this.ingredientShortName(entry.item.ingredientId),
+                        22,
+                        new Color(40, 30, 22, 255),
+                        point.y + 30,
+                    );
+                } else {
+                    this.drawBeltContainer(g, point, entry, spriteIndex++, labelIndex++);
+                }
+            }
+        }
+        for (let i = labelIndex; i < this.itemLabels.length; i++) this.itemLabels[i].node.active = false;
+        for (let i = spriteIndex; i < this.beltSprites.length; i++) this.beltSprites[i].node.active = false;
+
+        this.drawBin(g);
+    }
+
+    private drawPortMarker(g: Graphics, point: { x: number; y: number }, color: Color): void {
+        g.fillColor = color;
+        g.roundRect(point.x - 52, point.y - 15, 104, 30, 12);
+        g.fill();
+    }
+
+    /**
+     * 每张台的「存取区」：带子上挨着它的那一段。
+     *
+     * 容器和小料只有转进这一段才会被这张台收走，成品点回来也只落回这一段。
+     * 把这一段铺一层暖色底，玩家就能看懂「料要在哪一段才被吃」——这是之前最容易误会的地方。
+     */
+    private drawStationZones(g: Graphics, session: LevelSession): void {
+        const activeRoles = session.activeRoles;
+        g.lineWidth = BELT.trackWidth - 8;
+        g.strokeColor = new Color(206, 158, 92, 52);
+        for (const station of session.stationList) {
+            if (!activeRoles.has(station.role)) continue;
+            const points = stationZonePoints(station.role);
+            const first = points[0];
+            if (!first) continue;
+            g.moveTo(first.x, first.y);
+            for (let i = 1; i < points.length; i++) g.lineTo(points[i].x, points[i].y);
+            g.stroke();
+        }
+    }
+
+    private drawIngredientBlock(g: Graphics, x: number, y: number): void {
+        g.fillColor = new Color(214, 176, 108, 255);
+        g.roundRect(x - 34, y - 34, 68, 68, 14);
+        g.fill();
+        g.lineWidth = 2;
+        g.strokeColor = new Color(150, 116, 68, 255);
+        g.roundRect(x - 34, y - 34, 68, 68, 14);
+        g.stroke();
+    }
+
+    /**
+     * 带上的容器：`complete` 为真表示这是玩家从台上点回来的成品（碗里填甜品色 + 绿圈）；
+     * 否则是刚投出来、正往自己那张台走的空容器，角上标着它要做的那道甜品。
+     */
+    private drawBeltContainer(
+        g: Graphics,
+        point: { x: number; y: number },
+        entry: ConveyorEntry<BeltItem>,
+        spriteIndex: number,
+        labelIndex: number,
+    ): void {
+        const item = entry.item;
+        if (item.kind !== 'container') return;
+        const done = item.complete;
+
+        if (done) {
+            g.lineWidth = 5;
+            g.strokeColor = new Color(150, 216, 160, 255);
+            g.circle(point.x, point.y, 54);
+            g.stroke();
+        }
+
+        const artKey = done ? item.dishId : CONTAINER_ITEMS[item.containerKind];
+        const drawn = this.placeSprite(
+            spriteIndex,
+            artFrame(artKey),
+            CONTAINER_SIZE.width * BELT_ITEM_SCALE,
+            CONTAINER_SIZE.height * BELT_ITEM_SCALE,
+            point.x,
+            point.y,
+        );
+        if (!drawn) {
+            this.drawContainer(g, point.x, point.y, item.containerKind, done ? item.dishId : null, BELT_ITEM_SCALE);
+        }
+
+        // 成品用亮绿、半成品用浅灰，玩家一眼能分出「这碗可以出餐了」和「这碗还在路上」。
+        const labelColor = done ? new Color(150, 216, 160, 255) : new Color(228, 220, 204, 255);
+        this.setItemLabel(labelIndex, point, this.ingredientShortNameOfDish(item.dishId), 20, labelColor, point.y + 34);
+    }
+
+    /** 甜品名取前两字，画在带上的成品旁边。 */
+    private ingredientShortNameOfDish(dishId: string): string {
+        return this.dishName(dishId).slice(0, 2);
+    }
+
+    /** 传送带精灵：有图则显示，返回是否显示了图（否则调用方用代码绘制）。 */
+    private placeSprite(index: number, frame: SpriteFrame | null, width: number, height: number, x: number, y: number): boolean {
+        if (!this.beltSpriteHost) return false;
+        const sprite = spriteAt(this.beltSpriteHost, this.beltSprites, index, 'BeltSprite');
+        return showSprite(sprite, frame, width, height, x, y);
+    }
+
+    private setItemLabel(
+        index: number,
+        point: { x: number; y: number },
+        text: string,
+        fontSize: number,
+        color: Color,
+        y: number,
+    ): void {
+        const host = this.beltLabelHost ?? this.node;
+        const label = labelAt(host, this.itemLabels, index, 'ItemLabel', fontSize);
+        label.string = text;
+        label.fontSize = fontSize;
+        label.lineHeight = fontSize + 4;
+        label.color = color;
+        label.node.setPosition(point.x, y, 0);
+        label.node.active = true;
+    }
+
+    /**
+     * 代码绘制的容器：碗是圆底宽口，碟是扁圆盘。
+     * 有甜品时在容器里填甜品色，一眼能看出「这碗已经做好了」。
+     */
+    private drawContainer(
+        g: Graphics,
+        x: number,
+        y: number,
+        kind: ContainerKind,
+        dishId: string | null,
+        scale: number,
+    ): void {
+        const fill = dishId !== null ? this.dishColor(dishId) : PORCELAIN;
+        if (kind === 'plate') {
+            g.fillColor = PORCELAIN;
+            g.ellipse(x, y - 4 * scale, 52 * scale, 26 * scale);
+            g.fill();
+            g.fillColor = fill;
+            g.ellipse(x, y + 2 * scale, 34 * scale, 15 * scale);
+            g.fill();
+            return;
+        }
+        // 碗
+        g.fillColor = PORCELAIN;
+        g.ellipse(x, y - 8 * scale, 42 * scale, 34 * scale);
+        g.fill();
+        g.fillColor = fill;
+        g.ellipse(x, y + 6 * scale, 40 * scale, 18 * scale);
+        g.fill();
+        g.lineWidth = 3 * scale;
+        g.strokeColor = PORCELAIN_RIM;
+        g.ellipse(x, y + 6 * scale, 44 * scale, 20 * scale);
+        g.stroke();
+    }
+
+    /** 垃圾桶：右下角，点一下丢掉带上一件没用的东西。 */
+    private drawBin(g: Graphics): void {
+        const { x, y, size } = BIN;
+        g.fillColor = new Color(72, 120, 92, 255);
+        g.roundRect(x - size / 2, y - size / 2, size, size, 16);
+        g.fill();
+        g.lineWidth = 3;
+        g.strokeColor = new Color(150, 210, 168, 255);
+        g.roundRect(x - size / 2, y - size / 2, size, size, 16);
+        g.stroke();
+    }
+
+    /** 底部台面：两只容器 + 当前分类页的小料，每帧按当前关卡重算（不缓存，避免关卡切换后残留）。 */
+    private drawPantry(): void {
+        const scene = this.mainScene;
+        const pages = scene ? scene.pantryPages : [];
+        const tabs: PantryTab[] = pages.map((page) => ({
+            id: page.id,
+            name: ui(page.nameKey),
+            count: page.items.filter((item) => item.usable).length,
+            total: page.items.length,
+        }));
+
+        const active = this.activePantryIndex(tabs);
+        this.pantryTabIndex = active;
+        const slots: PantrySlot[] = (pages[active]?.items ?? []).map((item) => ({
+            id: item.id,
+            name: this.ingredientName(item.id),
+            process: item.usable ? this.ingredientProcess(item.id) : ui('ui.pantry.locked'),
+            usable: item.usable,
+        }));
+
+        const usable: Record<ContainerKind, boolean> = {
+            bowl: scene ? scene.containerUsable.bowl : false,
+            plate: scene ? scene.containerUsable.plate : false,
+        };
+        this.pantryBar?.render(tabs, active, slots, usable);
+        this.pantryBar?.renderPowerUps();
+        this.pantryBar?.renderPauseButton();
+    }
+
+    /** 当前页签：记住下标；若该页本关没有原料（例如切关后），自动落到第一个有货的页。 */
+    private activePantryIndex(tabs: readonly PantryTab[]): number {
+        if (tabs.length === 0) return 0;
+        const remembered = tabs[this.pantryTabIndex];
+        if (remembered && remembered.count > 0) return this.pantryTabIndex;
+        const firstWithItems = tabs.findIndex((tab) => tab.count > 0);
+        return firstWithItems >= 0 ? firstWithItems : 0;
+    }
+
+    /** 当前页签里的槽位（命中判定用，与绘制同源）。 */
+    private pantrySlots(): { id: string; usable: boolean }[] {
+        const pages = this.mainScene?.pantryPages ?? [];
+        return pages[this.pantryTabIndex]?.items ?? [];
+    }
+
+    /** 原料的工序说明：先切配 / 要烹多久 / 直接可用。工序归属由甜品决定，这里只报时间。 */
+    private ingredientProcess(ingredientId: string): string {
+        const def = this.ingredientDef(ingredientId);
+        if (!def) return '';
+        if (def.prepStep === 'chop') return ui('ui.world.prep', { seconds: def.prepSeconds });
+        if (def.requiresCooking) return ui('ui.world.cook', { seconds: def.cookSeconds });
+        return ui('ui.world.direct_use');
+    }
+
+    /**
+     * 顶部提示：优先提示「有成品等着点回带子」「有焦掉的要清」，
+     * 其次才是「正在做什么」，最后是玩法引导。
+     */
+    private drawHint(): void {
+        const label = this.hintLabel;
+        if (!label) return;
+        const session = this.session;
+
+        if (session) {
+            for (const station of session.stationList) {
+                for (const slot of station.slots) {
+                    if (!slot || slot.state !== 'ready') continue;
+                    label.string = ui('ui.world.hint_ready', { dish: this.dishName(slot.dishId) });
+                    label.color = new Color(250, 214, 130, 255);
+                    return;
+                }
+            }
+            for (const station of session.stationList) {
+                for (const slot of station.slots) {
+                    if (!slot || slot.state !== 'burnt') continue;
+                    label.string = ui('ui.world.hint_burnt');
+                    label.color = new Color(232, 132, 116, 255);
+                    return;
+                }
+            }
+            for (const station of session.stationList) {
+                for (const slot of station.slots) {
+                    if (!slot || slot.state !== 'cooking') continue;
+                    const expected = slot.build.expectedIngredientId;
+                    // 一碗料都还没下锅时，进度条本来就停在 0（空容器在台上等多久都行），
+                    // 这里要明确说「在等哪一味」，否则玩家会以为进度条卡住了。
+                    const waitingFirst = slot.build.placedIngredientIds.length === 0;
+                    label.string = waitingFirst
+                        ? ui('ui.world.hint_waiting_first', {
+                              dish: this.dishName(slot.dishId),
+                              ingredient: expected ? this.ingredientName(expected) : '',
+                          })
+                        : ui('ui.world.toast_working', {
+                              dish: this.dishName(slot.dishId),
+                              ingredient: expected ? this.ingredientName(expected) : '',
+                          });
+                    label.color = new Color(240, 206, 140, 255);
+                    return;
+                }
+            }
+        }
+        label.string = ui('ui.world.hint_idle');
+        label.color = new Color(168, 156, 144, 255);
+    }
+
+    // ---------------------------------------------------------------- 飘字与提示
+
+    private consumeMissedOrders(): void {
+        const scene = this.mainScene;
+        if (!scene) return;
+
+        const missed = scene.drainMissedOrders();
+        if (missed.length === 0) return;
+
+        for (const miss of missed) {
+            this.spawnFloat(0, CARD.y, ui('ui.world.float_miss', { dish: this.dishName(miss.dishId) }), new Color(238, 96, 96, 255));
+        }
+        this.sfx?.play('miss');
+        this.flashTimer = DANGER_FLASH_SECONDS;
+        scene.flashMoney();
+    }
+
+    private drawDangerFlash(dt: number): void {
+        const g = this.flashGraphics;
+        if (!g) return;
+        g.clear();
+        if (this.flashTimer <= 0) return;
+
+        this.flashTimer = Math.max(0, this.flashTimer - dt);
+        if (this.resultOverlay?.isVisible) return;
+
+        const strength = this.flashTimer / DANGER_FLASH_SECONDS;
+        g.lineWidth = 8 + 16 * strength;
+        g.strokeColor = new Color(226, 72, 72, Math.round(210 * strength));
+        g.rect(-530, -950, 1060, 1900);
+        g.stroke();
+    }
+
+    private spawnFloat(x: number, y: number, text: string, color: Color): void {
+        let index = this.floatTimers.findIndex((timer) => timer <= 0);
+        if (index < 0) index = this.floatTimers.length < MAX_FLOATS ? this.floatTimers.length : 0;
+
+        const label = labelAt(this.node, this.floatLabels, index, 'FloatLabel', 42);
+        label.string = text;
+        label.fontSize = 42;
+        label.lineHeight = 48;
+        label.color = color;
+        label.node.setPosition(x, y, 0);
+        label.node.active = true;
+
+        this.floatOrigins[index] = new Vec3(x, y, 0);
+        this.floatTimers[index] = FLOAT_SECONDS;
+    }
+
+    private updateFloats(dt: number): void {
+        for (let i = 0; i < this.floatTimers.length; i++) {
+            if (this.floatTimers[i] <= 0) continue;
+            this.floatTimers[i] -= dt;
+            const remaining = Math.max(0, this.floatTimers[i]);
+            const progress = 1 - remaining / FLOAT_SECONDS;
+            const origin = this.floatOrigins[i];
+            const label = this.floatLabels[i];
+            label.node.setPosition(origin.x, origin.y + progress * 96, 0);
+            label.node.active = remaining > 0;
+        }
+    }
+
+    private updateToast(dt: number): void {
+        if (this.toastTimer <= 0) return;
+        this.toastTimer -= dt;
+        if (this.toastTimer <= 0 && this.toastLabel) this.toastLabel.node.active = false;
+    }
+
+    // ---------------------------------------------------------------- 工具
+
+    private createGraphicsNode(name: string): Graphics {
+        const node = createUiNode(this.node, name);
+        return node.addComponent(Graphics);
+    }
+
+    private makeLabel(name: string, x: number, y: number, fontSize: number): Label {
+        return createLabel(this.node, name, x, y, fontSize);
+    }
+
+    private ingredientDef(ingredientId: string) {
+        return this.mainScene?.configIngredient(ingredientId) ?? null;
+    }
+
+    private ingredientName(ingredientId: string): string {
+        const def = this.ingredientDef(ingredientId);
+        return def ? ui(def.nameKey) : ingredientId;
+    }
+
+    /** 原料块上只用前两个字，放得下。 */
+    private ingredientShortName(ingredientId: string): string {
+        return this.ingredientName(ingredientId).slice(0, 2);
+    }
+
+    private dishName(dishId: string): string {
+        const def = this.mainScene?.configDish(dishId) ?? null;
+        return def ? ui(def.nameKey) : dishId;
+    }
+
+    /**
+     * 出餐卡要显示的组合：容器 + 按配方顺序的每一味小料。
+     * 每一味都带上「料槽里备好了没有」，卡片上据此把小料块点亮成绿色。
+     */
+    private dishCardInfo(dishId: string): DishCardInfo | null {
+        const dish = this.mainScene?.configDish(dishId) ?? null;
+        if (!dish) return null;
+        const placed = this.session?.placedCountOf(dishId) ?? 0;
+        return {
+            name: this.dishName(dishId),
+            container: dish.container,
+            containerName: ui(dish.container === 'bowl' ? 'ui.world.container_bowl' : 'ui.world.container_plate'),
+            steps: dish.sequence.map((stepId, index) => ({
+                id: stepId,
+                name: this.ingredientName(stepId),
+                // 已经下锅的那几味也算「备好了」，卡片上一起点亮。
+                ready: index < placed || this.stepStocked(stepId),
+            })),
+        };
+    }
+
+    /** 这一味是不是已经有工作台备好了（料槽里存在能填上它的料）。 */
+    private stepStocked(stepId: string): boolean {
+        const session = this.session;
+        if (!session) return false;
+        for (const station of session.stationList) {
+            for (const stockId of station.stockIds) {
+                if (session.fills(stepId, stockId)) return true;
+            }
+        }
+        return false;
+    }
+
+    private dishColor(dishId: string): Color {
+        const index = this.mainScene?.dishIndex(dishId) ?? -1;
+        return DISH_COLORS[(index < 0 ? 0 : index) % DISH_COLORS.length];
+    }
+
+    private dishPatience(dishId: string): number {
+        return this.mainScene?.configDish(dishId)?.patienceSeconds ?? 0;
+    }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "tea-shop-game",
+  "version": "0.1.0",
+  "private": true,
+  "description": "国风中式甜品店经营/时间管理休闲游戏（Cocos Creator 3.8 + TypeScript）",
+  "creator": {
+    "version": "3.8.8"
+  },
+  "uuid": "7c3d51a2-8e4b-4f16-9a2d-5b0c7e61f8a3",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "doctor": "node scripts/check-toolchain.mjs",
+    "skills:link": "powershell -ExecutionPolicy Bypass -File scripts/link-skills.ps1",
+    "validate:data": "tsx tools/validate/validate-data.ts",
+    "sim": "tsx tools/dev/simulate.ts",
+    "export:data": "tsx tools/export/export-csv-to-json.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.check.json",
+    "typecheck:view": "tsc --noEmit -p tsconfig.view.json",
+    "test": "node --import tsx --test \"test/unit/**/*.test.ts\" \"test/integration/**/*.test.ts\"",
+    "check": "npm run validate:data && npm run typecheck && npm run typecheck:view && npm test"
+  },
+  "devDependencies": {
+    "@cocos/creator-types": "3.8.8",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "~5.6.3"
+  }
+}

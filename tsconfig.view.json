@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.check.json",
+  "compilerOptions": {
+    "lib": ["ES2020", "DOM"]
+  },
+  "include": ["assets/scripts/**/*.ts", "types/**/*.d.ts"]
+}

@@ -1,0 +1,43 @@
+# Cocos Creator 编辑器生成的缓存与构建产物（不要提交）
+/temp/
+/library/
+/local/
+/build/
+/profiles/
+/logs/
+
+# Node 依赖
+node_modules/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+!.vscode/extensions.json
+
+# 密钥与本地配置
+.env
+.env.*
+*.local.json
+
+# 第三方风格参考图：本机用于后续生成，不代表已获再发布授权
+# 欧美风格参考集（桌面 素材参考）
+/design/art-spec/style-reference/cropped/
+/design/art-spec/style-reference/style-reference-atlas.jpg
+/design/art-spec/style-reference/crop-manifest.csv
+/design/art-spec/style-reference/source-contact-sheet.jpg
+!/design/art-spec/style-reference/README.md
+# 日韩可爱系风格参考集（桌面 素材参考2）
+/design/art-spec/style-reference-jp-kr/cropped/
+/design/art-spec/style-reference-jp-kr/style-reference-atlas.jpg
+/design/art-spec/style-reference-jp-kr/crop-manifest.csv
+/design/art-spec/style-reference-jp-kr/source-contact-sheet.jpg
+/design/art-spec/style-reference-jp-kr/crop-verification.jpg
+/design/art-spec/style-reference-jp-kr/edge-verification.jpg
+!/design/art-spec/style-reference-jp-kr/README.md
+
+# 注意：以下内容必须提交
+#   assets/**/*.meta           Cocos 资源 UUID，丢失会导致引用断裂
+#   assets/resources/configs/generated/  运行时读取的 JSON（由 export:data 生成）

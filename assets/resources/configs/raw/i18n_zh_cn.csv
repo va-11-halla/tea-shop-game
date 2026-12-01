@@ -1,0 +1,137 @@
+﻿key,zh_cn
+ing.ing_red_bean,红豆沙
+ing.ing_coconut_milk,椰奶
+ing.ing_soy_milk,豆浆
+ing.ing_almond_tea,杏仁茶
+ing.ing_taro_ball,芋圆
+ing.ing_sago,西米
+ing.ing_grass_jelly,仙草冻
+ing.ing_lotus_seed,莲子
+ing.ing_tremella,银耳
+ing.ing_red_date,红枣
+ing.ing_fried_milk,炸鲜奶
+ing.ing_sesame_ball,芝麻球
+ing.ing_taro_cake,芋头糕
+ing.ing_osmanthus_syrup,桂花蜜
+ing.ing_cream,淡奶油
+ing.ing_mango,芒果
+ing.ing_mango_cube,芒果粒
+ing.ing_watermelon,西瓜
+ing.ing_watermelon_cube,西瓜块
+ing.ing_pear,雪梨
+ing.ing_pear_slice,雪梨片
+ing.ing_lychee,荔枝
+ing.ctn_bowl,甜品碗
+ing.ctn_plate,瓷碟
+dish.dish_red_bean_soup,红豆沙
+dish.dish_double_skin,双皮奶
+dish.dish_almond_dew,杏仁豆腐花
+dish.dish_osmanthus_pudding,桂花双皮奶
+dish.dish_grass_jelly,烧仙草
+dish.dish_taro_sago,芋圆西米露
+dish.dish_mango_pomelo,杨枝甘露
+dish.dish_tremella_soup,银耳莲子羹
+dish.dish_watermelon_ice,西瓜冰盏
+dish.dish_lychee_plate,荔枝蜜盏
+dish.dish_pear_frost,雪梨冻
+dish.dish_mango_sago_cake,芒果西米糕
+dish.dish_fried_milk,炸鲜奶
+dish.dish_sesame_ball,芝麻球
+dish.dish_taro_cake,芋头糕
+dish.dish_taro_cream,芋泥奶盏
+level.1.name,第一日
+level.2.name,第二日
+level.3.name,第三日
+ui.main.default_level,第一日
+ui.hud.containers,容器 不限
+ui.hud.target,{name}｜目标 {amount}
+ui.hud.target_only,目标 {amount}
+ui.station.prepare,备料台
+ui.station.stove,灶台
+ui.station.fryer,炸炉
+ui.station.boiler,蒸笼
+ui.station.idle,本关不用
+ui.station.empty,空台待料
+ui.station.stock,料 {count}
+ui.station.cooking,{name} {seconds}s
+ui.station.burning,⚠过火
+ui.station.working,（{count} 在制）
+ui.station.burned,{name} 焦了
+ui.result.title.win,今日打烊
+ui.result.title.lose_target_missed,目标未达成
+ui.result.title.lose_belt_deadlock,传送带堵死
+ui.result.title.finished,全部通关！
+ui.result.sub.win,客人都尝到了想吃的甜
+ui.result.sub.lose_target_missed,菜单卖完了，却没赚够目标银两
+ui.result.sub.lose_belt_deadlock,传送带塞满了收不掉的料
+ui.result.sub.finished,三日的生意都做完了
+ui.result.level,第 {number} 关 · {name}
+ui.result.detail,收入 {earned} / 目标 {target}
+ui.result.missed,错过 {count} 张订单
+ui.result.wheel,转盘 ×{multiplier}　+{total} 银两
+ui.result.revive,复活 {price} 银两
+ui.result.button_next,下一关
+ui.result.button_retry,再试一次
+ui.result.button_home,回到第一日
+ui.world.bin,垃圾桶
+ui.world.waiting,等待客人…
+ui.world.hint_idle,先放容器再投料：料只会被工作台旁边那段带子收走
+ui.world.hint_done,已经做好了，会自己送到出餐口
+ui.world.hint_next,下一步：{ingredient}
+ui.world.hint_waiting_first,「{dish}」已上台，还等第一味「{ingredient}」转过来
+ui.world.tutorial_1,先点碗或碟：容器会自己转到做这道菜的那张工作台
+ui.world.tutorial_2,再照着出餐卡按顺序点小料；料转到那张台旁边那段带子才会被收走
+ui.world.tutorial_3,火候走到中线就做好，点一下甜品放回带子，转到出餐口自动上菜
+ui.world.powerup_timer,加时
+ui.world.powerup_speed,加速
+ui.world.float_miss,订单超时：{dish}
+ui.world.toast_discarded,已丢掉一件
+ui.world.toast_no_finished,传送带上没有可以丢的东西
+ui.world.toast_not_needed,现在用不上这个料
+ui.world.toast_timer_ok,已给最急的订单加时
+ui.world.toast_timer_none,没有需要加时的订单
+ui.world.toast_speed,加速开始
+ui.world.toast_working,正在做：{dish}　下一步「{ingredient}」
+ui.world.toast_input_busy,投料口还没空，稍等
+ui.world.toast_enough,传送带上够多了，先让工作台消化
+ui.world.toast_use_container,容器请点左边的碗和碟
+ui.world.direct_use,直接可用
+ui.world.prep,先切 {seconds}s
+ui.world.port_input,投料口
+ui.world.port_output,出餐口
+ui.world.container_bowl,甜品碗
+ui.world.container_plate,瓷碟
+ui.world.container_process,放上投料口
+ui.world.cup_empty,空容器
+ui.pantry.tab.base,底料
+ui.pantry.tab.topping,小料
+ui.pantry.tab.fruit,果料
+ui.pantry.tab.syrup,浇头
+ui.pantry.tab.other,其他
+ui.pantry.empty,这类小料本关用不到
+ui.pantry.locked,本关用不到
+ui.world.toast_already_on_belt,传送带上已经有这种料了
+ui.revive.ok,复活成功，继续营业
+ui.revive.not_enough_coins,银两不够，复活失败
+ui.revive.not_failed,本局还在进行中
+ui.revive.nothing_to_recover,没有可找回的订单
+ui.pause.button,暂停
+ui.pause.title,暂停
+ui.pause.resume,继续营业
+ui.pause.restart,重新开始本关
+ui.intro.start,开始营业
+ui.intro.target,目标收入 {amount}
+ui.intro.menu,本关菜单：{menu}
+ui.intro.hint,点下方小料送上带子，工作台会自动取料、组合、烹饪
+ui.station.empty_slot,空槽
+ui.station.missing,缺料
+ui.station.ready,做好了
+ui.world.cook,需烹 {seconds}s
+ui.world.hint_ready,「{dish}」做好了，点它放回传送带
+ui.world.hint_burnt,有甜品焦了，点一下清掉才能继续做
+ui.world.toast_collected,已放回传送带
+ui.world.toast_belt_full,传送带满了，先点垃圾桶清一格
+ui.world.toast_not_ready,还没做好，等火候走到中线
+ui.world.toast_cooking,还在做，等第一圈走到中线
+ui.world.toast_slot_empty,这一格还空着，先放碗或碟
+ui.world.toast_burnt_cleared,已清掉焦掉的甜品

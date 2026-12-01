@@ -1,0 +1,17 @@
+﻿id,name_key,sequence,container,station,min_price,max_price,patience_seconds,grace_seconds
+dish_red_bean_soup,dish.dish_red_bean_soup,ing_red_bean,bowl,stove,40,90,50.0,8.0
+dish_double_skin,dish.dish_double_skin,ing_soy_milk|ing_red_bean,bowl,stove,48,108,60.0,8.0
+dish_almond_dew,dish.dish_almond_dew,ing_almond_tea|ing_osmanthus_syrup,bowl,boiler,46,104,58.0,8.0
+dish_osmanthus_pudding,dish.dish_osmanthus_pudding,ing_soy_milk|ing_osmanthus_syrup,bowl,stove,45,102,56.0,8.0
+dish_grass_jelly,dish.dish_grass_jelly,ing_grass_jelly|ing_taro_ball|ing_coconut_milk,bowl,boiler,52,118,68.0,8.0
+dish_taro_sago,dish.dish_taro_sago,ing_taro_ball|ing_sago|ing_coconut_milk,bowl,stove,53,123,70.0,8.0
+dish_mango_pomelo,dish.dish_mango_pomelo,ing_mango_cube|ing_coconut_milk|ing_sago,bowl,prepare,54,126,72.0,8.0
+dish_tremella_soup,dish.dish_tremella_soup,ing_tremella|ing_lotus_seed|ing_red_date,bowl,boiler,56,134,76.0,8.0
+dish_watermelon_ice,dish.dish_watermelon_ice,ing_watermelon_cube,plate,prepare,41,98,52.0,8.0
+dish_lychee_plate,dish.dish_lychee_plate,ing_lychee,plate,prepare,42,100,52.0,8.0
+dish_pear_frost,dish.dish_pear_frost,ing_pear_slice|ing_osmanthus_syrup,plate,prepare,46,106,60.0,8.0
+dish_mango_sago_cake,dish.dish_mango_sago_cake,ing_mango_cube|ing_sago,plate,boiler,48,112,62.0,8.0
+dish_fried_milk,dish.dish_fried_milk,ing_fried_milk,plate,fryer,46,108,56.0,8.0
+dish_sesame_ball,dish.dish_sesame_ball,ing_sesame_ball,plate,fryer,44,104,54.0,8.0
+dish_taro_cake,dish.dish_taro_cake,ing_taro_cake,plate,fryer,47,110,58.0,8.0
+dish_taro_cream,dish.dish_taro_cream,ing_taro_cake|ing_cream,plate,fryer,50,116,62.0,8.0
