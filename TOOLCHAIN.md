@@ -97,13 +97,41 @@ npm run check          # 数据校验 + 类型检查 + 测试，全绿才算环�
    # 返回 400/405 也算通（说明在监听），连不上才是没起来
    ```
 
-   仓库里 `.mcp.py` 是更完整的探针（initialize → tools/call），可以：
+   仓库里两个探针可以直接用：
 
    ```powershell
-   python .mcp.py     # 会打印 init: ok / refresh: ...
+   node .mcp-probe.mjs            # 握手 + 工具清单 + 一次真实调用
+   node .mcp-probe.mjs --scene    # 再把主场景打开
+   node .mcp-call.mjs --list      # 列出全部 50 个工具
+   node .mcp-call.mjs --schema scene_scene_hierarchy   # 看某个工具怎么传参
+   node .mcp-call.mjs scene_scene_hierarchy '{"includeComponents":false}'
    ```
 
+   健康时 `.mcp-probe.mjs` 应输出 `cocos-mcp-server v1.5.4 / 50 个工具`，
+   且 `assetAdvanced_asset_system` 返回 `{"success":true,...}`。
+
 > 编辑器没开、或 MCP 面板里没点启动时，3000 端口不会监听。这是最常见的「AI 说连不上 Cocos」的原因。
+
+#### 命令行启动编辑器（WorkBuddy 里必读）
+
+直接 `CocosCreator.exe --project ...` 会报 `bad option: --project`，`--version` 还会打印
+`v20.15.1`——因为 WorkBuddy 客户端往子进程注入了 `ELECTRON_RUN_AS_NODE=1`，
+导致 Cocos 的 Electron 壳退化成了纯 Node 解释器。
+
+启动前必须清掉它（只影响当前命令，不改系统变量）：
+
+```powershell
+# Git Bash
+env -u ELECTRON_RUN_AS_NODE -u NODE_OPTIONS "D:/ai project/Engines/CocosCreator/3.8.8/CocosCreator.exe" --project "D:\games\teacooking_project"
+
+# 命令行构建（后台跑，日志会很长）
+env -u ELECTRON_RUN_AS_NODE -u NODE_OPTIONS "CocosCreator.exe" `
+  --project "D:\games\teacooking_project" --build "platform=web-mobile;debug=true"
+```
+
+> **MCP 的 `project_project_manage` 不能真正构建**：`action:"run"` 和 `action:"build"`
+> 都只是把编辑器里的面板打开，不会执行。真正的构建只能走上面这条命令行，
+> 或者在编辑器 UI 里手动点。构建期间不要再开第二个实例，会抢 `temp/logs` 和 3000 端口。
 
 ---
 
@@ -379,6 +407,10 @@ D:\gamedev\启动ComfyUI.bat
 
 | 症状 | 原因 | 处理 |
 |---|---|---|
+| `CocosCreator.exe` 报 `bad option: --project` | `ELECTRON_RUN_AS_NODE=1` 被注入（WorkBuddy 子进程常见） | `env -u ELECTRON_RUN_AS_NODE ...` 启动；`--version` 若返回 `v20.x` 就是这个原因 |
+| MCP 报 `EADDRINUSE 3000` | 已有一个编辑器实例在跑 | 关掉多余实例，或改扩展设置里的端口 |
+| `temp/logs/project.log` EPERM | 两个实例抢同一项目的日志 | 同上，确保只有一个实例打开本项目 |
+| MCP 的 build/run 没反应 | 该工具只打开面板，不执行 | 用命令行 `--build`，或手动点 UI |
 | `npm run check` 报 tsx 找不到 | 没装依赖或 node_modules 是旧主机的 | `npm ci` |
 | `typecheck:view` 报找不到 `cc` 模块 | `types/cc.d.ts` 垫片丢失 | `git status` 确认该文件在，`git checkout -- types/` |
 | Creator 打开工程报「版本不匹配」 | 装的不是 3.8.8 | Dashboard 里换 3.8.8，或改 `package.json` 的 `creator.version`（不推荐） |
@@ -418,7 +450,9 @@ scripts/link-skills.ps1       技能挂载
 scripts/gen-placeholder-art.mjs  占位图生成
 extensions/cocos-mcp-server/  MCP 扩展（随仓库提交，勿删）
 .github/workflows/ci.yml      推 GitHub 自动跑 npm run check
-.mcp.py                       MCP 探针
+.mcp-probe.mjs                MCP 连通性探针（握手 / 工具清单 / 打开场景）
+.mcp-call.mjs                 MCP 通用调用器（命令行直接操作编辑器）
+.mcp.py                       早期探针，保留备用
 ```
 
 ## 附录 B：一句话核对清单
