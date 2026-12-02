@@ -555,13 +555,19 @@ export class WorldView extends Component {
         return true;
     }
 
-    /** 小料台页签：切换分类，空分类不响应。 */
+    /** 小料台页签：切换分类 / 翻页。整类都用不到时只给提示，不进死胡同。 */
     private hitPantryTab(x: number, y: number): boolean {
         const pages = this.mainScene?.pantryPages ?? [];
         const index = tabIndexAt(x, y, pages.length);
         if (index < 0) return false;
         const page = pages[index];
-        if (!page || page.items.filter((item) => item.usable).length === 0) {
+        if (!page) return true;
+        // 判定按「分类」而不是「这一页」：分类被拆成两页时，某页可能全是置灰料，
+        // 但另一页有本关要用的料，翻过去看是合理的。
+        const usableInCategory = pages
+            .filter((p) => p.category === page.category)
+            .reduce((sum, p) => sum + p.items.filter((item) => item.usable).length, 0);
+        if (usableInCategory === 0) {
             this.toast(ui('ui.pantry.empty'));
             return true;
         }
@@ -979,15 +985,18 @@ export class WorldView extends Component {
         g.stroke();
     }
 
-    /** 底部台面：两只容器 + 当前分类页的小料，每帧按当前关卡重算（不缓存，避免关卡切换后残留）。 */
+    /** 底部台面：两只容器 + 当前页的小料，每帧按当前关卡重算（不缓存，避免关卡切换后残留）。 */
     private drawPantry(): void {
         const scene = this.mainScene;
         const pages = scene ? scene.pantryPages : [];
         const tabs: PantryTab[] = pages.map((page) => ({
             id: page.id,
+            category: page.category,
             name: ui(page.nameKey),
             count: page.items.filter((item) => item.usable).length,
             total: page.items.length,
+            page: page.page,
+            pages: page.pages,
         }));
 
         const active = this.activePantryIndex(tabs);
@@ -1008,11 +1017,15 @@ export class WorldView extends Component {
         this.pantryBar?.renderPauseButton();
     }
 
-    /** 当前页签：记住下标；若该页本关没有原料（例如切关后），自动落到第一个有货的页。 */
+    /** 当前页签：记住下标；若该页本关没有原料（例如切关后），先退回同分类的其它页，再落到第一个有货的页。 */
     private activePantryIndex(tabs: readonly PantryTab[]): number {
         if (tabs.length === 0) return 0;
         const remembered = tabs[this.pantryTabIndex];
         if (remembered && remembered.count > 0) return this.pantryTabIndex;
+        if (remembered) {
+            const sameCategory = tabs.findIndex((tab) => tab.category === remembered.category && tab.count > 0);
+            if (sameCategory >= 0) return sameCategory;
+        }
         const firstWithItems = tabs.findIndex((tab) => tab.count > 0);
         return firstWithItems >= 0 ? firstWithItems : 0;
     }

@@ -79,7 +79,12 @@ export const PANTRY = {
     /** 小料槽区域左右边界（容器槽右侧到屏幕右缘）。 */
     left: -205,
     right: 510,
-    /** 单页最多几个小料槽。 */
+    /**
+     * 单页最多几个小料槽，超出的分类拆成多页（页签切换）。
+     *
+     * 5 格时槽宽 133px、图标 52px，一行看得清；挤到 9 格槽宽只剩 72px，
+     * 图标和工序文字都得缩号，玩家反而点不准。所以小料（topping）9 项拆成 5 + 4 两页。
+     */
     maxSlots: 5,
     maxWidth: 168,
 } as const;
@@ -231,18 +236,27 @@ export function tabCenterX(): number {
     return (PANTRY.left + PANTRY.right) / 2;
 }
 
+/** 页签宽度：页数多时自动收窄（拆页后最多 5 个页签，150px 会顶出屏幕）。 */
+export function tabWidth(count: number): number {
+    const tabs = Math.max(1, count);
+    const rowWidth = PANTRY.right - PANTRY.left;
+    return Math.min(PANTRY.tabWidth, (rowWidth - (tabs - 1) * PANTRY.tabGap) / tabs);
+}
+
 /** 页签中心点，按数量等宽排列。 */
 export function tabCenter(index: number, count: number): Point {
-    const total = count * PANTRY.tabWidth + Math.max(0, count - 1) * PANTRY.tabGap;
+    const width = tabWidth(count);
+    const total = count * width + Math.max(0, count - 1) * PANTRY.tabGap;
     const left = tabCenterX() - total / 2;
-    return { x: left + PANTRY.tabWidth / 2 + index * (PANTRY.tabWidth + PANTRY.tabGap), y: PANTRY.tabY };
+    return { x: left + width / 2 + index * (width + PANTRY.tabGap), y: PANTRY.tabY };
 }
 
 /** 命中的页签下标，没有命中返回 -1。 */
 export function tabIndexAt(x: number, y: number, count: number): number {
+    const width = tabWidth(count);
     for (let i = 0; i < count; i++) {
         const c = tabCenter(i, count);
-        if (inRect(c.x, c.y, PANTRY.tabWidth, PANTRY.tabHeight, x, y, 4)) return i;
+        if (inRect(c.x, c.y, width, PANTRY.tabHeight, x, y, 4)) return i;
     }
     return -1;
 }

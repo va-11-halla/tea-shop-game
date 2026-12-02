@@ -24,6 +24,7 @@ import {
     powerUpIndexAt,
     tabCenter,
     tabIndexAt,
+    tabWidth,
 } from '../../assets/scripts/presentation/world/layout';
 import { PORT } from '../../assets/scripts/domain/conveyor/conveyor';
 
@@ -170,15 +171,29 @@ test('两只容器槽：碗在左、碟在右，都能命中且不与小料槽�
     }
 });
 
-test('小料槽宽度随数量收缩，5 个槽仍在一行内且不出屏', () => {
+test('小料槽宽度随数量收缩，单页 5 格仍在一行内且不出屏', () => {
     assert.ok(pantryButtonWidth(1) <= PANTRY.maxWidth);
-    const count = PANTRY.maxSlots;
-    assert.ok(
-        pantryButtonWidth(count) * count + (count - 1) * PANTRY.gap <= PANTRY.right - PANTRY.left + 1,
-        '5 个槽放得下',
-    );
-    const last = pantryCenter(count - 1, count);
-    assert.ok(last.x + pantryButtonWidth(count) / 2 <= 540, '最右一个槽在屏内');
+    // 单页上限 5 格（超出的分类拆页）：5 格也不能窄到看不清图标和工序文字。
+    for (let count = 1; count <= PANTRY.maxSlots; count++) {
+        assert.ok(
+            pantryButtonWidth(count) * count + (count - 1) * PANTRY.gap <= PANTRY.right - PANTRY.left + 1,
+            `${count} 个槽放得下`,
+        );
+        const last = pantryCenter(count - 1, count);
+        assert.ok(last.x + pantryButtonWidth(count) / 2 <= 540, `最右一个槽在屏内（${count} 个）`);
+    }
+    assert.ok(pantryButtonWidth(PANTRY.maxSlots) >= 120, `5 格时槽宽够放图标和文字（${pantryButtonWidth(5)}）`);
+});
+
+test('页签宽度随页数收缩，拆页后最多 5 个页签也不出屏', () => {
+    assert.ok(tabWidth(4) <= PANTRY.tabWidth);
+    for (let count = 1; count <= 6; count++) {
+        const width = tabWidth(count);
+        assert.ok(width * count + (count - 1) * PANTRY.tabGap <= PANTRY.right - PANTRY.left + 1, `${count} 个页签放得下`);
+        assert.ok(tabCenter(0, count).x - width / 2 >= PANTRY.left, `${count} 个页签不越过左边界`);
+        assert.ok(tabCenter(count - 1, count).x + width / 2 <= PANTRY.right, `${count} 个页签不越过右边界`);
+        assert.ok(width >= 110, `${count} 个页签仍够放「小料 1/2」（${width}）`);
+    }
 });
 
 test('底部区域自上而下不重叠：页签、篮子、道具与垃圾桶', () => {

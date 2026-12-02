@@ -1,7 +1,7 @@
 import { Color, Graphics, Label, Node, Sprite } from 'cc';
 import { artFrame } from '../art/ArtLibrary';
 import { CONTAINER_ITEMS, CONTAINER_KINDS, type ContainerKind } from '../../domain/config/types';
-import { PANTRY, POWERUP, PAUSE_BUTTON, containerCenter, pantryButtonWidth, pantryCenter, powerUpCenter, tabCenter } from './layout';
+import { PANTRY, POWERUP, PAUSE_BUTTON, containerCenter, pantryButtonWidth, pantryCenter, powerUpCenter, tabCenter, tabWidth } from './layout';
 import { createUiNode, labelAt, showSprite, spriteAt } from './widgets';
 import { ui } from '../i18n/ui';
 
@@ -15,18 +15,25 @@ export interface PantrySlot {
     usable: boolean;
 }
 
-/** 分类页签。count 为 0 表示本分类本关没有可用原料，页签置灰。 */
+/** 分类页签。count 为 0 表示本页本关没有可用原料。 */
 export interface PantryTab {
     id: string;
+    /** 所属分类（拆页时同分类的几页共用）。 */
+    category: string;
     name: string;
     /** 本关可用的原料数。 */
     count: number;
     /** 该分类下的槽位总数（含置灰的），用于决定页签要不要显示。 */
     total: number;
+    /** 该分类被拆页时，这是第几页（1 起）。不拆页时留空。 */
+    page?: number;
+    /** 该分类一共几页。> 1 时页签显示「第几页 / 共几页」而不是可用数。 */
+    pages?: number;
 }
 
 const SLOT_SPRITE_SIZE = 52;
 const CONTAINER_SPRITE_SIZE = 56;
+const TAB_TEXT_SIZE = 24;
 
 /** 篮子配色。底下是深色台面，槽位必须比台面亮一档才看得出「这里能点」。 */
 const COLORS = {
@@ -104,14 +111,7 @@ export class PantryBar {
             g.stroke();
 
             const sprite = spriteAt(this.host, this.sprites, i, 'PantrySprite');
-            const hasArt = showSprite(
-                sprite,
-                artFrame(slot.id),
-                SLOT_SPRITE_SIZE,
-                SLOT_SPRITE_SIZE,
-                center.x,
-                center.y + 30,
-            );
+            const hasArt = showSprite(sprite, artFrame(slot.id), SLOT_SPRITE_SIZE, SLOT_SPRITE_SIZE, center.x, center.y + 30);
             sprite.color = slot.usable ? Color.WHITE : new Color(110, 104, 96, 255);
 
             const name = labelAt(this.host, this.nameLabels, i, 'PantryLabel', 22);
@@ -148,29 +148,40 @@ export class PantryBar {
     }
 
     private renderTabs(g: Graphics, tabs: readonly PantryTab[], activeTab: number): void {
+        const width = tabWidth(tabs.length);
         tabs.forEach((tab, i) => {
             const c = tabCenter(i, tabs.length);
             const enabled = tab.total > 0;
             const active = i === activeTab && enabled;
             g.fillColor = !enabled ? COLORS.tabOffFill : active ? COLORS.tabActiveFill : COLORS.tabIdleFill;
-            g.roundRect(c.x - PANTRY.tabWidth / 2, c.y - PANTRY.tabHeight / 2, PANTRY.tabWidth, PANTRY.tabHeight, 23);
+            g.roundRect(c.x - width / 2, c.y - PANTRY.tabHeight / 2, width, PANTRY.tabHeight, 23);
             g.fill();
             if (!enabled) {
                 g.lineWidth = 1;
                 g.strokeColor = new Color(70, 62, 54, 255);
-                g.roundRect(c.x - PANTRY.tabWidth / 2, c.y - PANTRY.tabHeight / 2, PANTRY.tabWidth, PANTRY.tabHeight, 23);
+                g.roundRect(c.x - width / 2, c.y - PANTRY.tabHeight / 2, width, PANTRY.tabHeight, 23);
                 g.stroke();
             }
 
-            const label = labelAt(this.host, this.tabLabels, i, 'PantryTab', 24);
-            label.string = enabled ? `${tab.name} ${tab.count}` : tab.name;
-            label.fontSize = 24;
+            const label = labelAt(this.host, this.tabLabels, i, 'PantryTab', TAB_TEXT_SIZE);
+            label.string = enabled ? this.tabText(tab) : tab.name;
+            label.fontSize = TAB_TEXT_SIZE;
             label.lineHeight = 28;
             label.color = !enabled ? COLORS.tabOffText : active ? COLORS.tabActiveText : COLORS.tabIdleText;
             label.node.setPosition(c.x, c.y, 0);
             label.node.active = true;
         });
         for (let i = tabs.length; i < this.tabLabels.length; i++) this.tabLabels[i].node.active = false;
+    }
+
+    /**
+     * 页签文案：拆页的分类显示「小料 1/2」（页码比可用数更有用，同分类两页一眼区分），
+     * 没拆页的分类显示「底料 4」（本关可用数）。
+     */
+    private tabText(tab: PantryTab): string {
+        const pages = tab.pages ?? 1;
+        if (pages > 1) return `${tab.name} ${tab.page ?? 1}/${pages}`;
+        return `${tab.name} ${tab.count}`;
     }
 
     /** 两只容器槽：碗 / 碟。容器不限量，所以不显示数字，只显示「放上投料口」。 */

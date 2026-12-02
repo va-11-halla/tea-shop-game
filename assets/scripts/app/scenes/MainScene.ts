@@ -15,6 +15,8 @@ import {
 } from '../../domain/config/types';
 import { Hud } from '../../presentation/hud/Hud';
 import { preloadArt } from '../../presentation/art/ArtLibrary';
+import { PANTRY } from '../../presentation/world/layout';
+import { buildPantryPages, type PantryPage } from '../../presentation/world/pantryPages';
 import { ui } from '../../presentation/i18n/ui';
 
 const { ccclass, property } = _decorator;
@@ -22,15 +24,7 @@ const { ccclass, property } = _decorator;
 /** 加时道具的可用阈值：订单耐心低于该比例才补满。 */
 const TIMER_RESET_THRESHOLD = 0.5;
 
-/** 台面的分类页顺序，对应 ingredients.csv 的 category 列；other 只在真有原料时才出现。 */
-const PANTRY_CATEGORIES = ['base', 'topping', 'fruit', 'syrup', 'other'] as const;
-
-/** 小料台的一页：分类 + 该分类下的槽位（usable=false 表示本关菜单用不到，置灰）。 */
-export interface PantryPage {
-    id: string;
-    nameKey: string;
-    items: { id: string; usable: boolean }[];
-}
+export type { PantryPage };
 
 /** 切配产物 → 原始原料的反查。产物不在台面上，切配由工作台完成。 */
 function rawOf(list: readonly IngredientDef[], id: string): string | null {
@@ -256,25 +250,16 @@ export class MainScene extends Component {
     }
 
     /**
-     * 小料台的分类页：按 ingredients.csv 的 category 分组。
+     * 小料台的分类页：按 ingredients.csv 的 category 分组，超过一页容量（PANTRY.maxSlots）的分类
+     * 拆成多页 —— 小料现有 9 项，排成 5 + 4 两页，一页 5 格时槽宽才够看清楚。
      *
-     * 三个约定：
-     * - 每页列出**该分类下的全部原始原料**（本关菜单用不到的标记为 usable=false 并置灰），
-     *   这样底部台面能一眼看到店里有哪些小料，而不是只剩当前菜单那一两个。
-     * - 配方里写的是切配产物（如 ing_mango_cube）时，台面上给的是原始原料（ing_mango），
-     *   切配由工作台在备料台完成。
-     * - 容器（category=container）不进小料页，它们有自己固定的两个槽位。
+     * 分组与拆页规则在 presentation/world/pantryPages.ts（纯函数，有单测）；
+     * 这里只负责算出「本关哪些原料用得到」。
      */
     get pantryPages(): PantryPage[] {
         const services = this.services;
         const session = this.session;
         if (!services || !session) return [];
-
-        // 切配产物不是能直接投的料，从台面上去掉；配方引用它时映射回原始原料。
-        const produced = new Set<string>();
-        for (const ing of services.config.ingredients) {
-            if (ing.preparedResultId) produced.add(ing.preparedResultId);
-        }
 
         const usable = new Set<string>();
         for (const dishId of session.level.menu) {
@@ -285,13 +270,7 @@ export class MainScene extends Component {
             }
         }
 
-        return PANTRY_CATEGORIES.map((category) => ({
-            id: category,
-            nameKey: `ui.pantry.tab.${category}`,
-            items: services.config.ingredients
-                .filter((ing) => ing.category === category && !produced.has(ing.id))
-                .map((ing) => ({ id: ing.id, usable: usable.has(ing.id) })),
-        })).filter((page) => page.id !== 'other' || page.items.length > 0);
+        return buildPantryPages(services.config.ingredients, usable, PANTRY.maxSlots);
     }
 
     /** 小料台上可用的原料 id（本关菜单用得到的，按页签顺序展开）。 */
