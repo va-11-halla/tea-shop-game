@@ -91,6 +91,9 @@ Bootstrap.services.config  →  MainScene → LevelSession
 - `WorldView` 负责方形传送带（两个端口标注）、带上的小料与容器、垃圾桶、飘字、提示与点击分发；订单卡由 `OrderCards` 绘制，底部**台面**与道具按钮由 `PantryBar` 绘制，弹窗基座为 `popups/ModalPanel`。
 - 底部台面是一整行：左侧两个固定容器槽（碗 / 碟），右侧是当前分类页的小料；上方是分类页签（底料 / 小料 / 果料 / 浇头）。
   每页列出该分类下的全部原始原料，本关菜单用不到的置灰。
+  单页最多 5 个槽（`PANTRY.maxSlots`）：槽再密就只剩 72px 宽，图标和工序文字都得缩号、手指也点不准，
+  所以超过 5 项的**分类拆成多页**（小料 9 项 → `小料 1/2` 5 个 + `小料 2/2` 4 个）。
+  分组与拆页规则在 `world/pantryPages.ts`（纯函数，有单测），页签宽度随页数自适应（`layout.tabWidth`）。
 - 几何与命中判断集中在 `world/layout.ts`（纯 TS，可用 `node --test` 验证）；美术图由 `art/ArtLibrary` 按 `art_map.csv` 加载，缺失时回退到代码绘制。
 - 文案统一通过 `presentation/i18n/ui.ts` 按 `ui.*` key 取值；音效由 `audio/Sfx` 按事件名播放，素材缺失时静默。
 - `Workstations` 把四个工作台画在带子内侧的四个角上：每个工作区是一圈两段火候环（内圈 0→50 绿转橙、外圈 50→100 橙转红），
