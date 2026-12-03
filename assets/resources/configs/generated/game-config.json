@@ -101,16 +101,6 @@
       "preparedResultId": null
     },
     {
-      "id": "ing_fried_milk",
-      "nameKey": "ing.ing_fried_milk",
-      "category": "topping",
-      "requiresCooking": true,
-      "cookSeconds": 2.9,
-      "prepStep": "none",
-      "prepSeconds": 0,
-      "preparedResultId": null
-    },
-    {
       "id": "ing_sesame_ball",
       "nameKey": "ing.ing_sesame_ball",
       "category": "topping",
@@ -143,6 +133,26 @@
     {
       "id": "ing_cream",
       "nameKey": "ing.ing_cream",
+      "category": "syrup",
+      "requiresCooking": false,
+      "cookSeconds": 0,
+      "prepStep": "none",
+      "prepSeconds": 0,
+      "preparedResultId": null
+    },
+    {
+      "id": "ing_ginger_syrup",
+      "nameKey": "ing.ing_ginger_syrup",
+      "category": "syrup",
+      "requiresCooking": false,
+      "cookSeconds": 0,
+      "prepStep": "none",
+      "prepSeconds": 0,
+      "preparedResultId": null
+    },
+    {
+      "id": "ing_condensed_milk",
+      "nameKey": "ing.ing_condensed_milk",
       "category": "syrup",
       "requiresCooking": false,
       "cookSeconds": 0,
@@ -274,13 +284,14 @@
       "nameKey": "dish.dish_almond_dew",
       "sequence": [
         "ing_almond_tea",
+        "ing_ginger_syrup",
         "ing_osmanthus_syrup"
       ],
       "container": "bowl",
       "station": "boiler",
-      "minPrice": 46,
-      "maxPrice": 104,
-      "patienceSeconds": 58,
+      "minPrice": 52,
+      "maxPrice": 118,
+      "patienceSeconds": 64,
       "graceSeconds": 8
     },
     {
@@ -412,10 +423,11 @@
       "graceSeconds": 8
     },
     {
-      "id": "dish_fried_milk",
-      "nameKey": "dish.dish_fried_milk",
+      "id": "dish_crispy_taro",
+      "nameKey": "dish.dish_crispy_taro",
       "sequence": [
-        "ing_fried_milk"
+        "ing_taro_ball",
+        "ing_condensed_milk"
       ],
       "container": "plate",
       "station": "fryer",
@@ -527,7 +539,7 @@
       "rosterSize": 3,
       "menu": [
         "dish_taro_sago",
-        "dish_fried_milk",
+        "dish_crispy_taro",
         "dish_tremella_soup",
         "dish_mango_pomelo",
         "dish_sesame_ball",
@@ -535,7 +547,7 @@
         "dish_mango_sago_cake",
         "dish_taro_cream",
         "dish_osmanthus_pudding",
-        "dish_fried_milk",
+        "dish_crispy_taro",
         "dish_mango_pomelo",
         "dish_tremella_soup",
         "dish_taro_sago",
@@ -556,11 +568,12 @@
     "ing_lotus_seed": "art/sprites/ingredients/ing_lotus_seed.png",
     "ing_tremella": "art/sprites/ingredients/ing_tremella.png",
     "ing_red_date": "art/sprites/ingredients/ing_red_date.png",
-    "ing_fried_milk": "art/sprites/ingredients/ing_fried_milk.png",
     "ing_sesame_ball": "art/sprites/ingredients/ing_sesame_ball.png",
     "ing_taro_cake": "art/sprites/ingredients/ing_taro_cake.png",
     "ing_osmanthus_syrup": "art/sprites/ingredients/ing_osmanthus_syrup.png",
     "ing_cream": "art/sprites/ingredients/ing_cream.png",
+    "ing_ginger_syrup": "art/sprites/ingredients/ing_ginger_syrup.png",
+    "ing_condensed_milk": "art/sprites/ingredients/ing_condensed_milk.png",
     "ing_mango": "art/sprites/ingredients/ing_mango.png",
     "ing_mango_cube": "art/sprites/ingredients/ing_mango_cube.png",
     "ing_watermelon": "art/sprites/ingredients/ing_watermelon.png",
@@ -582,7 +595,7 @@
     "dish_lychee_plate": "art/sprites/dishes/dish_lychee_plate.png",
     "dish_pear_frost": "art/sprites/dishes/dish_pear_frost.png",
     "dish_mango_sago_cake": "art/sprites/dishes/dish_mango_sago_cake.png",
-    "dish_fried_milk": "art/sprites/dishes/dish_fried_milk.png",
+    "dish_crispy_taro": "art/sprites/dishes/dish_crispy_taro.png",
     "dish_sesame_ball": "art/sprites/dishes/dish_sesame_ball.png",
     "dish_taro_cake": "art/sprites/dishes/dish_taro_cake.png",
     "dish_taro_cream": "art/sprites/dishes/dish_taro_cream.png"
@@ -598,11 +611,12 @@
     "ing.ing_lotus_seed": "莲子",
     "ing.ing_tremella": "银耳",
     "ing.ing_red_date": "红枣",
-    "ing.ing_fried_milk": "炸鲜奶",
     "ing.ing_sesame_ball": "芝麻球",
     "ing.ing_taro_cake": "芋头糕",
     "ing.ing_osmanthus_syrup": "桂花蜜",
     "ing.ing_cream": "淡奶油",
+    "ing.ing_ginger_syrup": "姜汁",
+    "ing.ing_condensed_milk": "炼乳",
     "ing.ing_mango": "芒果",
     "ing.ing_mango_cube": "芒果粒",
     "ing.ing_watermelon": "西瓜",
@@ -614,7 +628,7 @@
     "ing.ctn_plate": "瓷碟",
     "dish.dish_red_bean_soup": "红豆沙",
     "dish.dish_double_skin": "双皮奶",
-    "dish.dish_almond_dew": "杏仁豆腐花",
+    "dish.dish_almond_dew": "姜汁杏仁茶",
     "dish.dish_osmanthus_pudding": "桂花双皮奶",
     "dish.dish_grass_jelly": "烧仙草",
     "dish.dish_taro_sago": "芋圆西米露",
@@ -624,7 +638,7 @@
     "dish.dish_lychee_plate": "荔枝蜜盏",
     "dish.dish_pear_frost": "雪梨冻",
     "dish.dish_mango_sago_cake": "芒果西米糕",
-    "dish.dish_fried_milk": "炸鲜奶",
+    "dish.dish_crispy_taro": "脆炸芋圆",
     "dish.dish_sesame_ball": "芝麻球",
     "dish.dish_taro_cake": "芋头糕",
     "dish.dish_taro_cream": "芋泥奶盏",

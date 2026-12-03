@@ -111,23 +111,36 @@ export class PantryBar {
             g.stroke();
 
             const sprite = spriteAt(this.host, this.sprites, i, 'PantrySprite');
-            const hasArt = showSprite(sprite, artFrame(slot.id), SLOT_SPRITE_SIZE, SLOT_SPRITE_SIZE, center.x, center.y + 30);
+            // 槽宽随单页格数收缩：8 格时只有 78.9px，图标与文字都要收号，
+            // 否则 52px 图标加上三字名会顶到相邻槽。
+            const compact = width < 100;
+            const spriteSize = Math.min(SLOT_SPRITE_SIZE, Math.round(width * 0.6));
+            const hasArt = showSprite(
+                sprite,
+                artFrame(slot.id),
+                spriteSize,
+                spriteSize,
+                center.x,
+                center.y + (compact ? 26 : 30),
+            );
             sprite.color = slot.usable ? Color.WHITE : new Color(110, 104, 96, 255);
 
-            const name = labelAt(this.host, this.nameLabels, i, 'PantryLabel', 22);
+            const nameSize = hasArt ? (compact ? 18 : 22) : compact ? 22 : 26;
+            const name = labelAt(this.host, this.nameLabels, i, 'PantryLabel', nameSize);
             name.string = slot.name;
-            name.fontSize = hasArt ? 22 : 26;
-            name.lineHeight = hasArt ? 26 : 30;
+            name.fontSize = nameSize;
+            name.lineHeight = nameSize + 4;
             name.color = slot.usable ? COLORS.slotName : COLORS.slotOffText;
-            name.node.setPosition(center.x, center.y + (hasArt ? 0 : 12), 0);
+            name.node.setPosition(center.x, center.y + (compact ? -20 : hasArt ? 0 : 12), 0);
             name.node.active = true;
 
-            const desc = labelAt(this.host, this.descLabels, i, 'PantryDesc', 16);
+            const descSize = compact ? 14 : 16;
+            const desc = labelAt(this.host, this.descLabels, i, 'PantryDesc', descSize);
             desc.string = slot.process;
-            desc.fontSize = 16;
-            desc.lineHeight = 20;
+            desc.fontSize = descSize;
+            desc.lineHeight = descSize + 4;
             desc.color = slot.usable ? COLORS.slotProcess : COLORS.slotOffText;
-            desc.node.setPosition(center.x, center.y + (hasArt ? -28 : -20), 0);
+            desc.node.setPosition(center.x, center.y + (compact ? -42 : hasArt ? -28 : -20), 0);
             desc.node.active = true;
         });
         for (let i = count; i < this.nameLabels.length; i++) this.nameLabels[i].node.active = false;

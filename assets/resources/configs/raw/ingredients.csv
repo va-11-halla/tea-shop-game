@@ -9,11 +9,12 @@ ing_grass_jelly,ing.ing_grass_jelly,topping,false,0,none,0,
 ing_lotus_seed,ing.ing_lotus_seed,topping,true,3.0,none,0,
 ing_tremella,ing.ing_tremella,topping,true,3.2,none,0,
 ing_red_date,ing.ing_red_date,topping,true,2.8,none,0,
-ing_fried_milk,ing.ing_fried_milk,topping,true,2.9,none,0,
 ing_sesame_ball,ing.ing_sesame_ball,topping,true,2.9,none,0,
 ing_taro_cake,ing.ing_taro_cake,topping,true,3.1,none,0,
 ing_osmanthus_syrup,ing.ing_osmanthus_syrup,syrup,false,0,none,0,
 ing_cream,ing.ing_cream,syrup,false,0,none,0,
+ing_ginger_syrup,ing.ing_ginger_syrup,syrup,false,0,none,0,
+ing_condensed_milk,ing.ing_condensed_milk,syrup,false,0,none,0,
 ing_mango,ing.ing_mango,fruit,false,0,chop,0.9,ing_mango_cube
 ing_mango_cube,ing.ing_mango_cube,fruit,false,0,none,0,
 ing_watermelon,ing.ing_watermelon,fruit,false,0,chop,0.9,ing_watermelon_cube
