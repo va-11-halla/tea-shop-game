@@ -2,92 +2,92 @@
   "version": 1,
   "docs": {
     "00_策划案总览与索引.md": {
-      "html": "8960c7810d42aee123f35fc0871d98aa27455c0b55a3158ff5fe8032c693c1eb",
-      "md": "8960c7810d42aee123f35fc0871d98aa27455c0b55a3158ff5fe8032c693c1eb",
-      "feishu": "fff88a52e05967226be8f1352ca89d39b9fbccf1d30e5a068f344e7ffc6f11c9",
+      "html": "4111b513cd52ee07de704158cd808fe200c94bf53e78dde86ac10e8eb45e65cd",
+      "md": "4111b513cd52ee07de704158cd808fe200c94bf53e78dde86ac10e8eb45e65cd",
+      "feishu": "2e6251ffc443ab190c741fb2ad560d6e9a4e53cf88917e170d4e7e18194700cb",
       "token": "GAURdQwQuogVwcxA4k1cDBpsnPc",
-      "synced_at": "2026-12-02 17:07:41",
+      "synced_at": "2026-12-03 15:11:23",
       "verify": "ok",
       "note": ""
     },
     "01_核心玩法循环与传送带.md": {
-      "html": "727ec14437c125427a994f8baa9819d9de836a3e94bcdee63a521ebabdcdf487",
-      "md": "727ec14437c125427a994f8baa9819d9de836a3e94bcdee63a521ebabdcdf487",
-      "feishu": "745286f8a7cae204304254f2fb49e202cbb437e7277f159e9725cd0ab1e398d4",
+      "html": "060b86b055e30933c0980b6014bac408d06c922c27faa51a9bd8bd90e3721ba2",
+      "md": "060b86b055e30933c0980b6014bac408d06c922c27faa51a9bd8bd90e3721ba2",
+      "feishu": "a52004a94702d6571f59161540a5197f15ef21c1c84e3202ab75ed891edc349b",
       "token": "NlZVdVRhio9AgfxfqtfcXJOAn8d",
-      "synced_at": "2026-12-02 17:02:41",
+      "synced_at": "2026-12-03 15:11:31",
       "verify": "ok",
       "note": ""
     },
     "02_四工作台与两圈火候.md": {
-      "html": "19b3bd0a8b1970e6b7d85482d1abfd024174883881b8ce83093f48539e591d0b",
-      "md": "19b3bd0a8b1970e6b7d85482d1abfd024174883881b8ce83093f48539e591d0b",
-      "feishu": "3e9a35709559b006de74d358596b0a93a67ed5a695018a9000f44852aa23b2d8",
+      "html": "ce3c3b3b0d89edcff7a07429f77b25a4888132cc019c3cf3d4d427268f999f39",
+      "md": "ce3c3b3b0d89edcff7a07429f77b25a4888132cc019c3cf3d4d427268f999f39",
+      "feishu": "1899004d59d99343b2e12526d0bc485848e90676231756b59561ab9e969961a1",
       "token": "SX0jdP5CKo5AKFx0bkBc5Dvwndg",
-      "synced_at": "2026-12-02 17:02:49",
+      "synced_at": "2026-12-03 15:11:38",
       "verify": "ok",
       "note": ""
     },
     "03_订单生成与顾客耐心.md": {
-      "html": "b39bb92ab44c05539d3bcfa84f438de352bcbf901fd22d4fe528f89ec9e138e5",
-      "md": "b39bb92ab44c05539d3bcfa84f438de352bcbf901fd22d4fe528f89ec9e138e5",
-      "feishu": "3698f3faca674e9e1da9bf1066605f208bd0df0cde82191380b5c7e34ecc876c",
+      "html": "d3178c318376221639e760b20b78b12635ca786ab214c4ed28da36e58bab2a35",
+      "md": "d3178c318376221639e760b20b78b12635ca786ab214c4ed28da36e58bab2a35",
+      "feishu": "42c7a7f26200224746b7c553b7c16a7b10e498f5ce28517d020196cf6e8f51ea",
       "token": "TwdpdSbrmoDGEjxFLcrcW7jhnFg",
-      "synced_at": "2026-12-02 17:02:58",
+      "synced_at": "2026-12-03 15:11:45",
       "verify": "ok",
       "note": ""
     },
     "04_容器投递与订单绑定.md": {
-      "html": "1ce89fe0b010ba7eaf58f1fbfa75e546ab36781af186e4800b7bd7557a8bce7a",
-      "md": "1ce89fe0b010ba7eaf58f1fbfa75e546ab36781af186e4800b7bd7557a8bce7a",
-      "feishu": "d4e4ad0ba21fe4913c38165b6ebfe3fd3768553145bd2a3d342aff9be889fd1e",
+      "html": "a59ee3fc5c66905d540f6be13d04ba4c7136b3b57f0b23c6d6807d18250ef839",
+      "md": "a59ee3fc5c66905d540f6be13d04ba4c7136b3b57f0b23c6d6807d18250ef839",
+      "feishu": "efa3bcfba1d48c5418dd754a49e69c74ce99aa32c6a48fab3df3e46bb2f509a1",
       "token": "PqwfdgLl9oZYS1xaUdWc8IYXned",
-      "synced_at": "2026-12-02 17:03:05",
+      "synced_at": "2026-12-03 15:11:51",
       "verify": "ok",
       "note": ""
     },
     "05_失败判定与复活.md": {
-      "html": "adaf7c4f9f61dcb6a2fcf24612224de11fe9e691fd492a894ee98aed64f40238",
-      "md": "adaf7c4f9f61dcb6a2fcf24612224de11fe9e691fd492a894ee98aed64f40238",
-      "feishu": "7e4aabdf05c75e8ce871843533f9ebfc6aa475f05b9fdc06ff39cf758486cd83",
+      "html": "8fe5fd949d053b9ebdd40a0635e371a676f12badb5ce2a76f6ba7551daf81b05",
+      "md": "8fe5fd949d053b9ebdd40a0635e371a676f12badb5ce2a76f6ba7551daf81b05",
+      "feishu": "ea33e6ef528e303b0be3a97599d5fd7e729a949abbd7732143d2805eb2ad96f5",
       "token": "PGTkdNxkYo3Vf3xMSklcZ9mhnmc",
-      "synced_at": "2026-12-02 17:03:11",
+      "synced_at": "2026-12-03 15:11:58",
       "verify": "ok",
       "note": ""
     },
     "06_局内道具与结算流程.md": {
-      "html": "e27841be371156a183b808c19b9614c9b5435cafacbd47e562d73befe3f7dc37",
-      "md": "e27841be371156a183b808c19b9614c9b5435cafacbd47e562d73befe3f7dc37",
-      "feishu": "2559f079fe77d9ee31e3e02c9f936085549c509131922b3003d59bbc811e164c",
+      "html": "2b6dc1b3f48ac33ebeb6e67a5410cc1df3397879044fac4b1574dcf24a5f19ff",
+      "md": "2b6dc1b3f48ac33ebeb6e67a5410cc1df3397879044fac4b1574dcf24a5f19ff",
+      "feishu": "600d09166b06d6410276ee272c381ca09a25ad8f09e99ff4798cf4c1300ed575",
       "token": "TloGdQ8BaoFppFxQppzceebEnJM",
-      "synced_at": "2026-12-02 17:03:19",
+      "synced_at": "2026-12-03 15:12:05",
       "verify": "ok",
       "note": ""
     },
     "07_新手教程与引导.md": {
-      "html": "0b9e99e941c9931db70d78e99af45e97a662580d6f868d5203046bc9f746d6cb",
-      "md": "0b9e99e941c9931db70d78e99af45e97a662580d6f868d5203046bc9f746d6cb",
+      "html": "20f6115bab679c72633475424d86af09800a2d9e0cfea6fa6a4f866d95f9d1c6",
+      "md": "20f6115bab679c72633475424d86af09800a2d9e0cfea6fa6a4f866d95f9d1c6",
       "feishu": "262f5ac2397867609c19cdc08886f85a12014023d5f4f0f002ba1b40af83d827",
       "token": "CUIqdd5w1oSdlIxpyRgcXHplnsc",
-      "synced_at": "2026-12-02 17:03:25",
+      "synced_at": "2026-12-03 15:12:10",
       "verify": "ok",
       "note": ""
     },
     "08_配置表设计与数据校验.md": {
-      "html": "f71c2de4c891b4693086feb3113c8f8004bd2c9c16c32068b7fec818523568eb",
-      "md": "f71c2de4c891b4693086feb3113c8f8004bd2c9c16c32068b7fec818523568eb",
-      "feishu": "47f046358da6d204c35e20a78367fdb55d40ecf8cc5e053d1981b867bc056e22",
+      "html": "eff1770ff0496c3a1767183fb169467d6986e87e1ce30ba3cd6321197d023257",
+      "md": "eff1770ff0496c3a1767183fb169467d6986e87e1ce30ba3cd6321197d023257",
+      "feishu": "4f7a388963a9fc72e3ad5e616fa2cc453514ea9d15aecc1fca5102c4d5b826c8",
       "token": "EdfUdvyRtooiSrxaSvOcPR6Bnjb",
-      "synced_at": "2026-12-02 17:03:32",
+      "synced_at": "2026-12-03 15:12:17",
       "verify": "ok",
       "note": ""
     },
     "09_国风甜品美术与音效资源需求.md": {
-      "html": "8d1cb5767d1e2aa1270bcde410b6ff162dfb55fe7bcd1107ea3186178a85a402",
-      "md": "8d1cb5767d1e2aa1270bcde410b6ff162dfb55fe7bcd1107ea3186178a85a402",
-      "feishu": "cbc70db8ca3acd8a41c13825b4182d398700875f3278117896725660d0706ac6",
+      "html": "0554972889ba3bd34fc43d23d88b87d8d066fa41f7698b81f75c5b8eb1909b12",
+      "md": "0554972889ba3bd34fc43d23d88b87d8d066fa41f7698b81f75c5b8eb1909b12",
+      "feishu": "6fbc1595f82406e7ae000230ab44035a42785c897315162b9db5e971aaf2e82c",
       "token": "VSXudGPWAoKkLqxe75Kc5MtenGc",
-      "synced_at": "2026-12-02 17:07:49",
+      "synced_at": "2026-12-03 15:12:23",
       "verify": "ok",
       "note": ""
     },
@@ -96,14 +96,14 @@
       "md": "d46d6d1f899bf14f90ebbf568d313167767c2dea5b0db023920634f73b3bccf3"
     },
     "10_多平台适配与横版布局.md": {
-      "html": "0f4883a8d74e6974be60718269c11669783a2a23420c8b7581d0593f9482218f",
-      "md": "0f4883a8d74e6974be60718269c11669783a2a23420c8b7581d0593f9482218f",
-      "feishu": "e50af8fde8595a6efb16af9868f80de7f71a458abc36b7f6564806399683179c",
+      "html": "024d2cbe5edc23b743f110f154e544b69bc5c291a20edccbc71d3e6755b79e96",
+      "md": "024d2cbe5edc23b743f110f154e544b69bc5c291a20edccbc71d3e6755b79e96",
+      "feishu": "f443d431e8459a6879100a3ed829c27cb8135acf5ffda3d36e462416377b74e4",
       "token": "PN5TdHnmNolyBHxb6kdcn7dAnVg",
-      "synced_at": "2026-12-02 17:07:58",
+      "synced_at": "2026-12-03 15:12:33",
       "verify": "ok",
       "note": ""
     }
   },
-  "updated_at": "2026-12-03 09:53:05"
+  "updated_at": "2026-12-03 15:54:07"
 }

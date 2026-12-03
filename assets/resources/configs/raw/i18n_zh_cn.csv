@@ -9,11 +9,12 @@ ing.ing_grass_jelly,仙草冻
 ing.ing_lotus_seed,莲子
 ing.ing_tremella,银耳
 ing.ing_red_date,红枣
-ing.ing_fried_milk,炸鲜奶
 ing.ing_sesame_ball,芝麻球
 ing.ing_taro_cake,芋头糕
 ing.ing_osmanthus_syrup,桂花蜜
 ing.ing_cream,淡奶油
+ing.ing_ginger_syrup,姜汁
+ing.ing_condensed_milk,炼乳
 ing.ing_mango,芒果
 ing.ing_mango_cube,芒果粒
 ing.ing_watermelon,西瓜
@@ -25,7 +26,7 @@ ing.ctn_bowl,甜品碗
 ing.ctn_plate,瓷碟
 dish.dish_red_bean_soup,红豆沙
 dish.dish_double_skin,双皮奶
-dish.dish_almond_dew,杏仁豆腐花
+dish.dish_almond_dew,姜汁杏仁茶
 dish.dish_osmanthus_pudding,桂花双皮奶
 dish.dish_grass_jelly,烧仙草
 dish.dish_taro_sago,芋圆西米露
@@ -35,7 +36,7 @@ dish.dish_watermelon_ice,西瓜冰盏
 dish.dish_lychee_plate,荔枝蜜盏
 dish.dish_pear_frost,雪梨冻
 dish.dish_mango_sago_cake,芒果西米糕
-dish.dish_fried_milk,炸鲜奶
+dish.dish_crispy_taro,脆炸芋圆
 dish.dish_sesame_ball,芝麻球
 dish.dish_taro_cake,芋头糕
 dish.dish_taro_cream,芋泥奶盏

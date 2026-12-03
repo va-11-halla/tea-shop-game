@@ -9,11 +9,12 @@ ing_grass_jelly,art/sprites/ingredients/ing_grass_jelly.png
 ing_lotus_seed,art/sprites/ingredients/ing_lotus_seed.png
 ing_tremella,art/sprites/ingredients/ing_tremella.png
 ing_red_date,art/sprites/ingredients/ing_red_date.png
-ing_fried_milk,art/sprites/ingredients/ing_fried_milk.png
 ing_sesame_ball,art/sprites/ingredients/ing_sesame_ball.png
 ing_taro_cake,art/sprites/ingredients/ing_taro_cake.png
 ing_osmanthus_syrup,art/sprites/ingredients/ing_osmanthus_syrup.png
 ing_cream,art/sprites/ingredients/ing_cream.png
+ing_ginger_syrup,art/sprites/ingredients/ing_ginger_syrup.png
+ing_condensed_milk,art/sprites/ingredients/ing_condensed_milk.png
 ing_mango,art/sprites/ingredients/ing_mango.png
 ing_mango_cube,art/sprites/ingredients/ing_mango_cube.png
 ing_watermelon,art/sprites/ingredients/ing_watermelon.png
@@ -35,7 +36,7 @@ dish_watermelon_ice,art/sprites/dishes/dish_watermelon_ice.png
 dish_lychee_plate,art/sprites/dishes/dish_lychee_plate.png
 dish_pear_frost,art/sprites/dishes/dish_pear_frost.png
 dish_mango_sago_cake,art/sprites/dishes/dish_mango_sago_cake.png
-dish_fried_milk,art/sprites/dishes/dish_fried_milk.png
+dish_crispy_taro,art/sprites/dishes/dish_crispy_taro.png
 dish_sesame_ball,art/sprites/dishes/dish_sesame_ball.png
 dish_taro_cake,art/sprites/dishes/dish_taro_cake.png
 dish_taro_cream,art/sprites/dishes/dish_taro_cream.png

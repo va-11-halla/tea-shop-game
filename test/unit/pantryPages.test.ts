@@ -17,7 +17,7 @@ function ing(id: string, category: string, preparedResultId: string | null = nul
     };
 }
 
-/** 小料 9 项 —— 就是触发拆页的那一类。 */
+/** 小料 8 项 —— 去掉炸鲜奶后正好一页装下，不再拆页。 */
 const TOPPINGS = [
     'ing_taro_ball',
     'ing_sago',
@@ -25,7 +25,6 @@ const TOPPINGS = [
     'ing_lotus_seed',
     'ing_tremella',
     'ing_red_date',
-    'ing_fried_milk',
     'ing_sesame_ball',
     'ing_taro_cake',
 ];
@@ -40,19 +39,17 @@ const INGREDIENTS: IngredientDef[] = [
     ing('ctn_bowl', 'container'),
 ];
 
-test('小料拆成两页：第一页 5 个，第二页 4 个', () => {
+test('小料 8 项一页放下，不再出现「小料 1/2」', () => {
     const pages = buildPantryPages(INGREDIENTS, new Set(TOPPINGS), PANTRY.maxSlots);
     const toppingPages = pages.filter((page) => page.category === 'topping');
 
-    assert.equal(toppingPages.length, 2, '小料拆两页');
-    assert.equal(toppingPages[0]?.items.length, 5, '第一页 5 个');
-    assert.equal(toppingPages[1]?.items.length, 4, '第二页 4 个');
+    assert.equal(toppingPages.length, 1, '小料只占一页');
+    assert.equal(toppingPages[0]?.items.length, 8, '一页 8 个');
     assert.deepEqual(
-        toppingPages[1]?.items.map((item) => item.id),
-        ['ing_red_date', 'ing_fried_milk', 'ing_sesame_ball', 'ing_taro_cake'],
-        '红枣、炸鲜奶、芝麻球、芋头糕落在第二页',
+        toppingPages[0]?.items.map((item) => item.id),
+        TOPPINGS,
+        '页内顺序与原料表一致',
     );
-    // 之前被吞掉的第 6~9 项，现在一页装得下，且每页都不超过单页容量。
     for (const page of pages) {
         assert.ok(page.items.length <= PANTRY.maxSlots, `${page.id} 不超过单页容量`);
     }
@@ -70,15 +67,22 @@ test('分类不跨页混排，页内顺序与原料表一致', () => {
     assert.equal(new Set(seen).size, seen.length, '没有重复槽位');
 });
 
-test('页 id 带页码，同分类多页可区分；单页分类沿用分类名', () => {
+test('页 id 单页分类沿用分类名；仍支持把超量分类拆页', () => {
     const pages = buildPantryPages(INGREDIENTS, new Set(), PANTRY.maxSlots);
     assert.deepEqual(
         pages.map((page) => page.id),
-        ['base', 'topping-1', 'topping-2', 'fruit', 'syrup'],
+        ['base', 'topping', 'fruit', 'syrup'],
     );
     assert.deepEqual(
         pages.map((page) => `${page.page}/${page.pages}`),
-        ['1/1', '1/2', '2/2', '1/1', '1/1'],
+        ['1/1', '1/1', '1/1', '1/1'],
+    );
+
+    // 单页容量调小后拆页逻辑仍在：小料 8 项按 3 个一页切成 3 页。
+    const split = buildPantryPages(INGREDIENTS, new Set(), 3).filter((page) => page.category === 'topping');
+    assert.deepEqual(
+        split.map((page) => `${page.id} ${page.page}/${page.pages}`),
+        ['topping-1 1/3', 'topping-2 2/3', 'topping-3 3/3'],
     );
 });
 
@@ -113,12 +117,12 @@ test('分类顺序固定：底料 → 小料 → 果料 → 浇头', () => {
 });
 
 test('页签下标只做范围收敛：玩家选哪页就停在哪页', () => {
-    const pages = buildPantryPages(INGREDIENTS, new Set(), PANTRY.maxSlots);
+    // 用小容量构造多页，验证「整页都是置灰料」时也停得住。
+    const pages = buildPantryPages(INGREDIENTS, new Set(), 3);
     const tabs = pages.map((page) => ({ id: page.id }));
 
-    // 关键回归：翻到「整页都是置灰料」的那一页也要停住，不能被弹回同分类另一页。
     const toppingPages = pages.filter((page) => page.category === 'topping');
-    assert.ok(toppingPages.length > 1, '小料应被拆成多页（前提）');
+    assert.ok(toppingPages.length > 1, '小料被拆成多页（前提）');
     const secondTopping = pages.findIndex((page) => page.category === 'topping' && page.page === 2);
     assert.equal(resolvePantryIndex(tabs, secondTopping), secondTopping);
 

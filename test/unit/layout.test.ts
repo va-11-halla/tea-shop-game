@@ -171,9 +171,9 @@ test('两只容器槽：碗在左、碟在右，都能命中且不与小料槽�
     }
 });
 
-test('小料槽宽度随数量收缩，单页 5 格仍在一行内且不出屏', () => {
+test('小料槽宽度随数量收缩，单页 8 格仍在一行内且不出屏', () => {
     assert.ok(pantryButtonWidth(1) <= PANTRY.maxWidth);
-    // 单页上限 5 格（超出的分类拆页）：5 格也不能窄到看不清图标和工序文字。
+    // 单页上限 8 格（小料 8 项正好一页）：8 格时图标与文字要缩号，但槽宽不能低于 76px。
     for (let count = 1; count <= PANTRY.maxSlots; count++) {
         assert.ok(
             pantryButtonWidth(count) * count + (count - 1) * PANTRY.gap <= PANTRY.right - PANTRY.left + 1,
@@ -182,7 +182,10 @@ test('小料槽宽度随数量收缩，单页 5 格仍在一行内且不出屏',
         const last = pantryCenter(count - 1, count);
         assert.ok(last.x + pantryButtonWidth(count) / 2 <= 540, `最右一个槽在屏内（${count} 个）`);
     }
-    assert.ok(pantryButtonWidth(PANTRY.maxSlots) >= 120, `5 格时槽宽够放图标和文字（${pantryButtonWidth(5)}）`);
+    assert.ok(
+        pantryButtonWidth(PANTRY.maxSlots) >= 76,
+        `8 格时槽宽仍能放下缩号图标（${pantryButtonWidth(PANTRY.maxSlots)}）`,
+    );
 });
 
 test('页签宽度随页数收缩，拆页后最多 5 个页签也不出屏', () => {

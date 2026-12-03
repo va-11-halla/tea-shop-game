@@ -251,7 +251,7 @@ export class MainScene extends Component {
 
     /**
      * 小料台的分类页：按 ingredients.csv 的 category 分组，超过一页容量（PANTRY.maxSlots）的分类
-     * 拆成多页 —— 小料现有 9 项，排成 5 + 4 两页，一页 5 格时槽宽才够看清楚。
+     * 拆成多页 —— 现有四类各 8 项以内，一页放得下；单页上限 8 格是为「每类不拆页」定的。
      *
      * 分组与拆页规则在 presentation/world/pantryPages.ts（纯函数，有单测）；
      * 这里只负责算出「本关哪些原料用得到」。
