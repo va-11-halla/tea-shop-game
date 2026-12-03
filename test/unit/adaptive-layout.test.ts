@@ -23,6 +23,7 @@ import {
     setLayoutMode,
     setViewport,
     setWorldScale,
+    stationCenterAt,
     stationPlacements,
     stationTitlePoint,
     stationSpritePos,
@@ -204,5 +205,31 @@ test('最外侧的台名会被收进屏内，不会切掉半个字', () => {
     // 够宽的时候不该挪动标注，否则台名会和台子对不齐。
     setViewport(1440);
     assert.equal(clampLabelX(300, 171), 300);
+    resetScale();
+});
+
+test('一个工序摆两台时，两台沿带边并排、都还在原来那一段带子上', () => {
+    setViewport(DESIGN_HEIGHT * (9 / 16));
+    const center = { x: 0, y: -120 };
+    const one = stationCenterAt('stove', 0, 1);
+    const left = stationCenterAt('stove', 0, 2);
+    const right = stationCenterAt('stove', 1, 2);
+
+    // 间距约等于一个立方体宽 —— 切边对齐才叫「拼在一起」。
+    // 不要断言「第二台在右边」：切向方向随所在的边而变，灶台这段边是从右上顶点往右下走，
+    // 所以 index 变大的那一台反而在屏幕左边。方向由带子决定，不是固定朝右。
+    const pitch = Math.hypot(right.x - left.x, right.y - left.y);
+    assert.ok(pitch > 150 && pitch < 260, `两台间距 ${pitch.toFixed(1)} 不像「拼在一起」的间距`);
+
+    // 两台都要留在原来那一段带子上：不能有一个被投到环的对面去。
+    // 注意**不能**用「到环心距离相等」来判断贴不贴带 —— 菱形边上这个距离本来就不是常数
+    // （顶点处大、边中点处小），拿它当标准反而会误判。
+    const mid = { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 };
+    assert.ok(Math.hypot(mid.x - one.x, mid.y - one.y) < 90, `两台的位置离单台太远：${mid.x.toFixed(1)}, ${mid.y.toFixed(1)}`);
+    const dirOne = { x: one.x - center.x, y: one.y - center.y };
+    for (const [name, p] of [['左', left], ['右', right]] as const) {
+        const dot = (p.x - center.x) * dirOne.x + (p.y - center.y) * dirOne.y;
+        assert.ok(dot > 0, `${name}台被投到了环心的另一侧`);
+    }
     resetScale();
 });
