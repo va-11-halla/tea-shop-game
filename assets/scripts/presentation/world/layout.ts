@@ -4,8 +4,13 @@
  */
 import { CONTACT_WINDOW_SLOTS, CONVEYOR_SLOT_COUNT, pointOnSquare, PORT } from '../../domain/conveyor/conveyor';
 import { STATION_CONTACTS, STATION_SLOT_CAPACITY, type StationRole } from '../../domain/station/workstation';
-import { BELT_CENTER } from './beltArt';
-import { BELT_SEAM_ROWS } from './beltSeams';
+import {
+    BELT_CENTER,
+    isoBeltArtPos as rawBeltArtPos,
+    isoBeltArtSize as rawBeltArtSize,
+} from './beltArt';
+import { BELT_OUTER_ROWS, BELT_SEAM_ROWS } from './beltSeams';
+import { STATION_ART } from './stationArt';
 
 /**
  * 传送带美术图的摆放参数与坐标换算，定义在 `beltArt.ts`。
@@ -14,7 +19,7 @@ import { BELT_SEAM_ROWS } from './beltSeams';
  * 一份，生成分格线表的工具读的也是同一份，不会出现「工具按 A 缩放、运行时按 B 缩放」
  * 这种分格线整体偏移、却看不出是哪一步错的情况。
  */
-export { ISO_BELT_ART, artToDesign, designToArt, isoBeltArtPos, isoBeltArtSize } from './beltArt';
+export { ISO_BELT_ART, artToDesign, designToArt } from './beltArt';
 
 /**
  * 布局模式。
@@ -58,12 +63,156 @@ export const ISO = {
 } as const;
 
 /**
- * 等距模式下工作台推到带子外沿之外时，额外让出的距离。
+ * 等距模式下，料理台的底面菱形与带子外沿之间留的空隙。
  *
- * 组成：带体侧壁厚度约 35px + 物品块半径 34px + 一点余量。
- * 少了这个余量，投在带上的料会被面板边缘切掉一半，看着像「料少了一块」。
+ * 台子是按「底面菱形刚好贴住带子」摆的，这个值就是那一点点缝：
+ * 完全贴死会在视觉上和带子的白色高光边糊在一起，留太多又像浮在半空。
+ * 16 ≈ 带子外沿高光带的宽度。
  */
-const ISO_STATION_GAP = 78;
+const ISO_STATION_GAP = 16;
+
+/**
+ * 世界内容（传送带 + 四张料理台）的整体缩放，1 = 不缩。
+ *
+ * 只开了 `fitHeight`：细长屏（19.5:9 / 21:9）左右会被裁。传送带本身半宽 366，
+ * 在 21:9 的可视半宽 411 内还有余量；但料理台要贴着带子往外站，最外侧会到 ±445，
+ * 19.5:9 刚好贴着边、21:9 就被切掉一个角。
+ *
+ * 所以窄屏上把「传送带 + 台子」当一个整体等比缩小：所有坐标本来就以环心为原点算的，
+ * 乘一个 k 之后带子、台子、物品、分格线仍然严丝合缝，只是整块小一点。
+ * 16:9 及更宽的屏 k = 1，画面和以前完全一样。
+ */
+let worldScale = 1;
+
+/**
+ * 世界内容需要的半宽（设计像素）：四张台子最外侧实测 443.2，再留 17px 余量。
+ *
+ * 余量不是随便给的：台子贴边太死，窄屏上第一个像素就顶在屏幕边上，读起来像「被裁了」。
+ * 留出 17px 后，21:9 上最外侧的台沿离屏幕还有十几像素。
+ */
+export const WORLD_HALF_WIDTH = 460;
+
+/** 当前的整体缩放。绘制层画线宽、贴图尺寸时也要乘它，否则线会比带子粗。 */
+export function worldScaleValue(): number {
+    return worldScale;
+}
+
+/** 当前可视半宽（设计像素）：台名之类的标注要按它避让屏幕边缘。 */
+let viewHalfWidth = 540;
+
+/**
+ * 当前可视区的半宽。
+ *
+ * 默认 540 = 16:9（1080 / 2），也就是「不缩放」时的可视半宽。
+ * 只有 `setViewport` 会更新它 —— 单测里直接调 `setWorldScale(k)` 时不改这个值，
+ * 于是「只验缩放、不管避让」的用例不会互相污染。
+ */
+export function visibleHalfWidth(): number {
+    return viewHalfWidth;
+}
+
+/**
+ * 按可视宽度同时定下「可视半宽」和「世界缩放」。
+ *
+ * 运行时每帧比一次可视宽度就够了；预览工具也调它，两边算出来的是同一套数。
+ */
+export function setViewport(visibleWidth: number): void {
+    viewHalfWidth = visibleWidth > 0 ? visibleWidth / 2 : 540;
+    setWorldScale(fitWorldScale(visibleWidth));
+}
+
+/**
+ * 由视口宽度决定缩不缩放。
+ *
+ * 下限 0.7 对应的可视宽度是 633 设计像素（≈ 1:3 的长宽比），比任何在售竖屏都窄：
+ * 低于它才可能真的切边。下限存在的意义是别让一个畸形窗口把画面缩成一粒豆子，
+ * 而不是「保证永远不裁」—— 真要保证，这个下限本身就会切掉 8px 的台角。
+ */
+export function setWorldScale(k: number): void {
+    worldScale = Math.max(0.7, Math.min(1, k));
+}
+
+/**
+ * 把一个标注的中点收进「可视区内、两侧各留 margin」的范围。
+ *
+ * 台名会比台子还宽（「灶台·本关不用」7 个字 ≈ 171px），窄屏上最边上的那个会顶出屏幕被切掉。
+ * 只挪标注、不挪台子 —— 台子必须贴着带子站，那是存取区和槽位判定的前提。
+ * 标注比可视区还宽时居中，至少不会一边被切成半个字。
+ */
+export function clampLabelX(x: number, width: number, margin = 10): number {
+    const half = viewHalfWidth;
+    const min = -half + width / 2 + margin;
+    const max = half - width / 2 - margin;
+    if (min > max) return 0;
+    return Math.min(Math.max(x, min), max);
+}
+
+/**
+ * 给定可视宽度（设计像素），算出世界内容需要缩到多少。
+ *
+ * 只开了 `fitHeight`（高永远 1920），可视宽度 = 1920 × 屏幕宽高比，于是**屏越窄可视宽度越小**：
+ * 16:9 → 1080（半宽 540，富余）、19.5:9 → 886（半宽 443，刚好贴住台子最外侧）、
+ * 21:9 → 823（半宽 411，切掉 30 多像素）、折叠屏外屏更糟。
+ *
+ * 所以 16:9 及更宽的屏 k = 1，画面与以前完全一致；只有更窄的屏才整块缩小。
+ * 纯函数，单测直接喂宽度验证。
+ */
+export function fitWorldScale(visibleWidth: number): number {
+    if (!(visibleWidth > 0)) return 1;
+    return Math.min(1, visibleWidth / 2 / WORLD_HALF_WIDTH);
+}
+
+/**
+ * 传送带精灵的显示尺寸（已按世界整体缩放）。
+ *
+ * 这里不再直接转发 `beltArt` 的原始值：带子贴图只创建一次，绘制层每次只是
+ * 「读这两个函数、摆一下节点」。如果它们返回原始尺寸，窄屏上就会出现
+ * 「台子和物品缩了、带子没缩」——两条坐标链分叉，看起来像台子陷进带子里。
+ */
+export function isoBeltArtSize(): { width: number; height: number } {
+    const size = rawBeltArtSize();
+    return { width: size.width * worldScale, height: size.height * worldScale };
+}
+
+/** 传送带精灵的位置（已按世界整体缩放，绕环心）。 */
+export function isoBeltArtPos(): { x: number; y: number } {
+    return scalePoint(rawBeltArtPos());
+}
+
+/** 绕环心等比缩放一个世界坐标点。 */
+function scalePoint(p: Point): Point {
+    if (worldScale === 1) return p;
+    return { x: p.x * worldScale, y: ISO.cy + (p.y - ISO.cy) * worldScale };
+}
+
+/**
+ * 把一个「未缩放的原始世界坐标」搬到屏幕上。
+ *
+ * 给绘制层摆「只创建一次、之后只改位置尺寸」的节点用（传送带贴图就是这种）：
+ * 它们的坐标不是每帧从 `beltPointAt` 之类的函数里拿的，得自己过一遍缩放，
+ * 否则窄屏下带子会留在原尺寸、台子和物品却缩了。
+ */
+export function scaleWorldPoint(p: Point): Point {
+    return scalePoint(p);
+}
+
+/**
+ * 每个工序在局内摆几个料理台。
+ *
+ * 关卡表还没有这一列（`levels.csv` 目前只有菜单和节奏参数），所以先集中在这里：
+ * 默认每个工序一台；调成 2 就会沿带子边缘并排放两台 —— 位置由
+ * `stationPlacements()` 算，切边对齐，直接拼在一起。
+ *
+ * 注意：玩法侧仍然是「每个 role 一个 Workstation」（`createWorkstations`），
+ * 所以多出来的副本目前只有美术，不带槽位。等关卡表能描述「多个料理区」之后，
+ * 再把槽位按副本分发，这里不用改。
+ */
+export const STATION_COUNTS: Readonly<Record<StationRole, number>> = {
+    prepare: 1,
+    stove: 1,
+    fryer: 1,
+    boiler: 1,
+};
 
 /**
  * 订单卡：除了菜名与耐心，还要画清「这道甜品要哪只容器 + 哪几味小料」，
@@ -211,6 +360,11 @@ function seamCursor(phase: number): { i0: number; i1: number; f: number } {
  * 缩放以环心 (0, ISO.cy) 为中心，所以不管哪个机型、哪张图，整圈都是等比放大缩小。
  */
 export function beltPointAt(phase: number, radius: number): Point {
+    return scalePoint(beltPointAtRaw(phase, radius));
+}
+
+/** 未套整体缩放的版本：内部几何计算用它，避免重复缩放。 */
+function beltPointAtRaw(phase: number, radius: number): Point {
     if (mode === 'iso') {
         const { i0, i1, f } = seamCursor(phase);
         const a = BELT_SEAM_ROWS[i0];
@@ -253,11 +407,13 @@ export function seamSegment(phase: number): SeamGeometry | null {
     const a = BELT_SEAM_ROWS[i0];
     const b = BELT_SEAM_ROWS[i1];
     const at = (index: number) => a[index] + (b[index] - a[index]) * f;
-    const inner = { x: at(2), y: at(3) };
-    const outer = { x: at(4), y: at(5) };
-    const dx = outer.x - inner.x;
-    const dy = outer.y - inner.y;
-    const length = Math.hypot(dx, dy) || 1;
+    const rawInner = { x: at(2), y: at(3) };
+    const rawOuter = { x: at(4), y: at(5) };
+    const inner = scalePoint(rawInner);
+    const outer = scalePoint(rawOuter);
+    const dx = rawOuter.x - rawInner.x;
+    const dy = rawOuter.y - rawInner.y;
+    const length = (Math.hypot(dx, dy) || 1) * worldScale;
     return {
         inner,
         outer,
@@ -268,33 +424,133 @@ export function seamSegment(phase: number): SeamGeometry | null {
 }
 
 /**
- * 工作台中心。
+ * 工作台中心 = **立方体底面菱形的中心**（不是图片中心，也不是方台中心）。
  *
  * - 原型：从接触点往方形内部收 `inset`，台面贴在带子内侧四角；
- * - 等距：从菱形边中点沿「远离中心」的方向外推到带子外沿之外。
+ * - 等距：从带子外沿沿径向往外推，推到「底面菱形刚好贴住带子」为止。
  *
- * 等距下必须推到带外，不能像原型那样贴在带子上：菱形内部是尖孔，塞不下方台；
- * 而贴在边上会把带面盖住 —— 带子每边只有 3.5 格，被面板压掉 1.5 格的话，
- * 14 个格位里有 6 个会在某一刻被挡住，玩家就看不见自己投的料走到哪了。
+ * 等距这一版的关键是**沿径向的菱形边界距离**，不是固定外推量：
+ * 立方体是等距画的，底面是个菱形，同一个中心往「左右」方向量到边是 `cubeW/2`，
+ * 往「前后」方向量只有 `footprintH/2`（约三分之一）。四个台子朝向不同，
+ * 用固定外推量必然有两个台子陷进带子、另外两个浮空 —— 上一版就是栽在这。
  *
- * 外推量 = 方台沿斜向的半投影 + 让开带体与物品的余量：
- * 轴对齐方台沿 32° 斜向的投影是 `size/2 × (cos32° + sin32°) ≈ size × 0.69`。
+ * 菱形沿单位方向 (ux, uy) 的边界距离解 `t·|ux|/a + t·|uy|/b = 1`：
+ * `t = 1 / (|ux|/a + |uy|/b)`。
  */
 export function stationCenter(role: StationRole): Point {
-    const contact = STATION_CONTACTS.find((c) => c.role === role);
-    const phase = contact ? contact.phase : 0.125;
-    // 以「带子外沿」（r = 1）为基准，而不是走道中心线：走道半径是为了让物品坐正，
-    // 台面位置已经按美术图校过，不该跟着一起往里挪。
-    const onBelt = beltPointAt(phase, ISO.outerRatio);
+    return stationCenterAt(role, 0, 1);
+}
+
+/**
+ * 第 index 个台（同一工序并排放 count 个时）的中心。
+ *
+ * 并排方向取「接触点处的切线」：沿带子边缘平移，台子之间的缝保持一致，
+ * 而且离带子的距离不变 —— 换到法线方向就会一个比一个远，看着像扇形散开。
+ */
+export function stationCenterAt(role: StationRole, index: number, count: number): Point {
+    const rawBase = stationBaseCenter(role);
+    if (count <= 1) return scalePoint(rawBase);
+
+    const frame = stationEdgeFrame(role);
+    const pitch = STATION_ART[role].cubeW * 1.04;
+    const shift = (index - (count - 1) / 2) * pitch;
+    // 粗定位在**未缩放**空间里做（轮廓表也是未缩放的），最后再统一缩放。
+    const wanted = { x: rawBase.x + frame.tangent.x * shift, y: rawBase.y + frame.tangent.y * shift };
+
+    // 带子在拐角处会转弯，沿切线直着平移会让第二台越走越离开带子。
+    // 所以把粗定位的结果**投回带子边缘**：找轮廓上离它最近的相位，再按那个相位的法线摆。
+    const phase = nearestOuterPhase(wanted);
+    return scalePoint(stationBaseAtPhase(role, phase));
+}
+
+/** 轮廓上离 target 最近的相位（粗采样，够用；只在多台并排时调用）。 */
+function nearestOuterPhase(target: Point): number {
+    let best = 0;
+    let bestDist = Infinity;
+    const steps = 112;
+    for (let i = 0; i < steps; i++) {
+        const phase = i / steps;
+        const p = beltOuterAt(phase).point;
+        const d = (p.x - target.x) ** 2 + (p.y - target.y) ** 2;
+        if (d < bestDist) {
+            bestDist = d;
+            best = phase;
+        }
+    }
+    return best;
+}
+
+/**
+ * 台子所在位置处的「带边坐标系」：轮廓点、边缘切向（指向相位增大方向）、向外法线。
+ *
+ * 轮廓与法线都查 `BELT_OUTER_ROWS`（从带子图的 alpha 边界量的），不是拿「走道中心线 × 1.06」估的：
+ * 带子是圆角菱形，还有一圈立面，那个比例在边中段偏小、拐角处偏大。
+ */
+function stationEdgeFrame(role: StationRole, overridePhase?: number): { point: Point; tangent: Point; normal: Point } {
+    const phase = overridePhase ?? contactPhase(role);
 
     if (mode === 'iso') {
-        const dx = onBelt.x;
-        const dy = onBelt.y - ISO.cy;
-        const len = Math.hypot(dx, dy);
-        if (len < 1e-6) return onBelt;
-        const halfDiagonal = STATION_BOX.size * 0.69;
-        const push = halfDiagonal + ISO_STATION_GAP;
-        return { x: onBelt.x + (dx / len) * push, y: onBelt.y + (dy / len) * push };
+        const edge = beltOuterAt(phase);
+        // 切向 = 法线转 90°，再按「相位增大方向」定正负。
+        let tx = edge.normal.y;
+        let ty = -edge.normal.x;
+        const ahead = beltOuterAt(phase + 0.01).point;
+        if (tx * (ahead.x - edge.point.x) + ty * (ahead.y - edge.point.y) < 0) {
+            tx = -tx;
+            ty = -ty;
+        }
+        return { point: edge.point, tangent: { x: tx, y: ty }, normal: edge.normal };
+    }
+
+    const point = beltPointAt(phase, ISO.outerRatio);
+    return { point, tangent: { x: 1, y: 0 }, normal: { x: 0, y: 1 } };
+}
+
+/** 带子外轮廓在相位 phase 处的位置与向外法线（查表插值）。 */
+export function beltOuterAt(phase: number): { point: Point; normal: Point } {
+    const u = (((phase % 1) + 1) % 1) * BELT_OUTER_ROWS.length;
+    const i0 = Math.floor(u) % BELT_OUTER_ROWS.length;
+    const i1 = (i0 + 1) % BELT_OUTER_ROWS.length;
+    const f = u - Math.floor(u);
+    const a = BELT_OUTER_ROWS[i0];
+    const b = BELT_OUTER_ROWS[i1];
+    const at = (index: number) => a[index] + (b[index] - a[index]) * f;
+    const nx = at(2);
+    const ny = at(3);
+    const len = Math.hypot(nx, ny) || 1;
+    return { point: { x: at(0), y: at(1) }, normal: { x: nx / len, y: ny / len } };
+}
+
+/**
+ * 单个台（不含并排偏移）的底面中心。
+ *
+ * 外推方向取**带子边缘的法线**，不是「从环心出发的径向」。
+ * 菱形带子的边是四条直线，径向只在四个顶点处才和法线重合；
+ * 用径向推，边中段会推过头（台子离带子老远）、拐角处又推不够（台子压上带面）——
+ * 上一版四个台子一高一低就是这么来的。
+ */
+function stationBaseCenter(role: StationRole): Point {
+    return stationBaseAtPhase(role, contactPhase(role));
+}
+
+/** 接触相位：每个工序和带子哪一段接触，是玩法规则，不是布局参数。 */
+function contactPhase(role: StationRole): number {
+    const contact = STATION_CONTACTS.find((c) => c.role === role);
+    return contact ? contact.phase : 0.125;
+}
+
+function stationBaseAtPhase(role: StationRole, phase: number): Point {
+    const frame = stationEdgeFrame(role, phase);
+    const onBelt = frame.point;
+
+    if (mode === 'iso') {
+        const art = STATION_ART[role];
+        const halfW = art.cubeW / 2;
+        const halfH = art.footprintH / 2;
+        // 菱形沿这个法线的边界距离：解 t·|nx|/a + t·|ny|/b = 1。
+        const reach = 1 / (Math.abs(frame.normal.x) / halfW + Math.abs(frame.normal.y) / halfH);
+        const push = reach + ISO_STATION_GAP;
+        return { x: onBelt.x + frame.normal.x * push, y: onBelt.y + frame.normal.y * push };
     }
 
     return {
@@ -303,18 +559,72 @@ export function stationCenter(role: StationRole): Point {
     };
 }
 
+/** 顶面中心：火候环画在这里。等距下是底面中心往上抬一个立方体侧壁高。 */
+export function stationTopCenter(role: StationRole): Point {
+    const base = stationCenter(role);
+    const lift = mode === 'iso' ? STATION_ART[role].bodyHeight : STATION_SLOT.liftY;
+    return { x: base.x, y: base.y + lift * worldScale };
+}
+
+/** 台名位置：等距下吊在立方体最高点上方，原型仍按台面内偏移。 */
+export function stationTitlePoint(role: StationRole): Point {
+    const base = stationCenter(role);
+    if (mode !== 'iso') return { x: base.x, y: base.y + STATION_SLOT.titleY * worldScale };
+    const art = STATION_ART[role];
+    const rise = (art.bodyHeight + art.footprintH / 2) * worldScale + 26;
+    return { x: base.x, y: base.y + rise };
+}
+
+/** 精灵节点该摆的位置：把「底面菱形中心」换算成 PNG 中心（锚点在正中）。 */
+export function stationSpritePos(role: StationRole, center: Point): Point {
+    const art = STATION_ART[role];
+    return {
+        x: center.x - (art.footX - art.width / 2) * worldScale,
+        y: center.y - (art.height / 2 - art.footCenterY) * worldScale,
+    };
+}
+
+/** 料理台精灵的绘制尺寸（已含整体缩放）。 */
+export function stationSpriteSize(role: StationRole): { width: number; height: number } {
+    const art = STATION_ART[role];
+    return { width: art.width * worldScale, height: art.height * worldScale };
+}
+
+/** 一个要画的台位。同一工序并排时 `count > 1`，`index` 从 0 开始。 */
+export interface StationPlacement {
+    role: StationRole;
+    index: number;
+    count: number;
+    /** 底面菱形中心。 */
+    center: Point;
+}
+
+/**
+ * 全部要画的台位。默认每个工序一台；`STATION_COUNTS` 调大后沿带子边缘并排。
+ */
+export function stationPlacements(): StationPlacement[] {
+    const out: StationPlacement[] = [];
+    for (const contact of STATION_CONTACTS) {
+        const count = Math.max(1, STATION_COUNTS[contact.role] ?? 1);
+        for (let index = 0; index < count; index++) {
+            out.push({ role: contact.role, index, count, center: stationCenterAt(contact.role, index, count) });
+        }
+    }
+    return out;
+}
+
 /** 工作台列表，按 STATION_CONTACTS 的顺序。 */
 export let STATION_LAYOUT: readonly { role: StationRole; center: Point }[] = STATION_CONTACTS.map((c) => ({
     role: c.role,
     center: stationCenter(c.role),
 }));
 
-/** 某个台的第 index 个工作区中心。单槽台就落在台面正中。 */
+/** 某个台的第 index 个工作区中心。单槽台就落在顶面正中；双槽台在顶面上左右分开。 */
 export function stationSlotCenter(role: StationRole, index: number, capacity?: number): Point {
-    const base = stationCenter(role);
+    const base = stationTopCenter(role);
     const count = capacity ?? STATION_SLOT_CAPACITY[role];
-    const dx = count <= 1 ? 0 : (index - (count - 1) / 2) * STATION_SLOT.offset * 2;
-    return { x: base.x + dx, y: base.y + STATION_SLOT.liftY };
+    const dx = count <= 1 ? 0 : (index - (count - 1) / 2) * STATION_SLOT.offset * 2 * worldScale;
+    return { x: base.x + dx, y: base.y };
 }
 
 /** 命中的工作区，没有命中返回 null。 */
@@ -325,19 +635,25 @@ export function stationSlotAt(x: number, y: number): { role: StationRole; index:
             const c = stationSlotCenter(layout.role, index, capacity);
             const dx = x - c.x;
             const dy = y - c.y;
-            if (dx * dx + dy * dy <= STATION_SLOT.hitRadius * STATION_SLOT.hitRadius) return { role: layout.role, index };
+            const hit = STATION_SLOT.hitRadius * worldScale;
+            if (dx * dx + dy * dy <= hit * hit) return { role: layout.role, index };
         }
     }
     return null;
 }
 
-/** 料槽里第 index 个格子的中心：count 个等宽排在台面下方正中。 */
+/** 料槽里第 index 个格子的中心：count 个等宽排在台面正中一条。 */
 export function stationStockCenter(role: StationRole, index: number, count: number): Point {
     const base = stationCenter(role);
     const total = count * STATION_STOCK.chipWidth + Math.max(0, count - 1) * STATION_STOCK.gap;
+    // 等距下贴在立方体正面上（台前），原型下仍在方台下方。
+    const y =
+        mode === 'iso'
+            ? base.y + STATION_ART[role].bodyHeight * 0.42 * worldScale
+            : base.y + STATION_STOCK.y * worldScale;
     return {
         x: base.x - total / 2 + STATION_STOCK.chipWidth / 2 + index * (STATION_STOCK.chipWidth + STATION_STOCK.gap),
-        y: base.y + STATION_STOCK.y,
+        y,
     };
 }
 
@@ -504,16 +820,19 @@ export function layoutMode(): LayoutMode {
 function applyLayoutMode(): void {
     if (mode === 'iso') {
         STATION_BOX = { size: 170, inset: 85, radius: 18 };
+        // 火候环画在立方体**顶面**（200×122 的菱形）上，必须按菱形收：
+        // 双槽时两个环在 ±33，环外径 25 —— 菱形在 |x|=33 处只剩 41 的半高，再大就压到台沿上了。
+        // 上一版沿用方台面板的 31，双槽直接甩出台面，看着像两个饼挂在台子外面。
         STATION_SLOT = {
-            lap1: { inner: 15, outer: 21 },
-            lap2: { inner: 25, outer: 31 },
-            offset: 37,
-            liftY: 4,
+            lap1: { inner: 14, outer: 18 },
+            lap2: { inner: 21, outer: 26 },
+            offset: 33,
+            liftY: 0,
             titleY: 64,
-            nameY: -44,
+            nameY: -40,
             hitRadius: 33,
         };
-        STATION_STOCK = { chipWidth: 32, chipHeight: 16, gap: 3, y: -66, max: 4 };
+        STATION_STOCK = { chipWidth: 30, chipHeight: 15, gap: 3, y: -66, max: 4 };
     } else {
         STATION_BOX = { size: 208, inset: 104, radius: 22 };
         STATION_SLOT = {

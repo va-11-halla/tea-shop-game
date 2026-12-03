@@ -20,7 +20,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-HTML = os.path.join(ROOT, "temp", "preview-iso.html")
+# preview-iso.ts 的文件名带可视宽度；成品图固定按 16:9（1080 宽）出。
+HTML = os.path.join(ROOT, "temp", "preview-iso-1080.html")
 SPEC = os.path.join(ROOT, "design", "art-spec")
 # Windows 上 npx 是 npx.cmd，subprocess 直接调会 FileNotFoundError。
 NPX = shutil.which("npx") or shutil.which("npx.cmd") or "npx"

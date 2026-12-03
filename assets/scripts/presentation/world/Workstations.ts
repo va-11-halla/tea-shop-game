@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Graphics, Label, Layers, Node, UITransform } from 'cc';
+import { _decorator, Color, Component, Graphics, Label, Layers, Node, Sprite, SpriteFrame, UITransform } from 'cc';
 import { Bootstrap } from '../../app/bootstrap/Bootstrap';
 import { ui } from '../i18n/ui';
 import {
@@ -9,7 +9,21 @@ import {
     type StationSlot,
     type Workstation,
 } from '../../domain/station/workstation';
-import { STATION_BOX, STATION_LAYOUT, STATION_SLOT, STATION_STOCK, layoutMode, stationSlotCenter, stationStockCenter } from './layout';
+import {
+    STATION_LAYOUT,
+    STATION_SLOT,
+    STATION_STOCK,
+    layoutMode,
+    stationPlacements,
+    stationSlotCenter,
+    stationSpritePos,
+    stationSpriteSize,
+    stationStockCenter,
+    clampLabelX,
+    stationTitlePoint,
+    worldScaleValue,
+} from './layout';
+import { BELT_CENTER } from './beltArt';
 
 const { ccclass } = _decorator;
 
@@ -81,13 +95,26 @@ function mix(from: Color, to: Color, t: number): Color {
 @ccclass('Workstations')
 export class Workstations extends Component {
     private graphics: Graphics | null = null;
+    private backHost: Node | null = null;
+    private frontHost: Node | null = null;
     private titleLabels: Label[] = [];
     private coreLabels: Label[] = [];
     private nameLabels: Label[] = [];
     private stockLabels: Label[] = [];
+    /** 立方体精灵池：一台一个，按 `stationPlacements()` 的顺序复用。 */
+    private sprites: Sprite[] = [];
+    private frames: Partial<Record<StationRole, SpriteFrame | null>> = {};
 
     init(): void {
         this.node.layer = Layers.Enum.UI_2D;
+
+        // 两套精灵容器：
+        // - back：位于带子**后面**的台子（画面靠上那两台），由 WorldView 插到
+        //   「背景之后、传送带贴图之前」，这样带子的栏杆会挡住台脚，读起来才是"在后面"；
+        // - front：位于带子前面、离镜头更近的台子，压在最上层。
+        // 只用一个容器的话，后排台子会整块盖在带子上，看起来像站在带面上。
+        this.backHost = this.makeHost('StationArtBack');
+        this.frontHost = this.makeHost('StationArtFront');
 
         const graphicsNode = new Node('WorkstationGraphics');
         graphicsNode.layer = Layers.Enum.UI_2D;
@@ -96,61 +123,156 @@ export class Workstations extends Component {
         this.graphics = graphicsNode.addComponent(Graphics);
     }
 
+    /** 把「后排台子」的容器挂进场景底图那一层（传送带之前），由 WorldView 调用。 */
+    mountBackHost(parent: Node, before: Node | null): void {
+        if (!this.backHost || !before) return;
+        this.backHost.removeFromParent();
+        const index = before.parent === parent ? before.getSiblingIndex() : parent.children.length;
+        parent.insertChild(this.backHost, index);
+    }
+
+    private makeHost(name: string): Node {
+        const node = new Node(name);
+        node.layer = Layers.Enum.UI_2D;
+        node.addComponent(UITransform);
+        this.node.addChild(node);
+        return node;
+    }
+
+    /** 由 WorldView 在贴图加载完后调用；缺图时自动退回旧的面板画法。 */
+    setStationArt(frames: Partial<Record<StationRole, SpriteFrame | null>>): void {
+        this.frames = frames;
+    }
+
+    /**
+     * 一个台位的一块立方体。
+     *
+     * 位置不是「台子中心」，而是由 `stationSpritePos` 从「底面菱形中心」反算出来的
+     * 图片中心 —— 立方体只有前脚那一小块真的落地，直接按图片中心摆会整台下沉半截。
+     */
+    private placeArt(placement: { role: StationRole; center: { x: number; y: number } }, index: number, active: boolean): boolean {
+        const frame = this.frames[placement.role] ?? null;
+        if (!frame) return false;
+
+        while (this.sprites.length <= index) {
+            const node = new Node(`StationArt_${this.sprites.length}`);
+            node.layer = Layers.Enum.UI_2D;
+            node.addComponent(UITransform);
+            const sprite = node.addComponent(Sprite);
+            sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+            this.sprites.push(sprite);
+        }
+        const sprite = this.sprites[index];
+        // 台心比环心高 = 在带子后面，挂到后排容器；否则挂前排。
+        const host = placement.center.y > BELT_CENTER.y ? this.backHost : this.frontHost;
+        if (host && sprite.node.parent !== host) {
+            sprite.node.removeFromParent();
+            host.addChild(sprite.node);
+        }
+
+        const size = stationSpriteSize(placement.role);
+        const pos = stationSpritePos(placement.role, placement.center);
+        sprite.node.active = true;
+        sprite.node.setPosition(pos.x, pos.y, 0);
+        const transform = sprite.node.getComponent(UITransform);
+        if (transform) transform.setContentSize(size.width, size.height);
+        sprite.spriteFrame = frame;
+        // 本关不用的工序整体压暗（乘色）。压到 150 还能看出是哪个台子，
+        // 再暗就成了一坨黑块，玩家分不清「不开」和「没加载出来」。
+        sprite.color = active ? Color.WHITE : new Color(150, 146, 140, 255);
+        return true;
+    }
+
+    private hideArtFrom(index: number): void {
+        for (let i = index; i < this.sprites.length; i++) this.sprites[i].node.active = false;
+    }
+
     /** 由 WorldView 每帧传入四个工作台与本关启用的工序。 */
     render(stations: readonly Workstation[], activeRoles: ReadonlySet<string>): void {
         const g = this.graphics;
         if (!g) return;
         g.clear();
 
+        const placements = stationPlacements();
+        const useArt = layoutMode() === 'iso';
+
         // 工作区的标签池下标要连续：四个台加起来 6 个槽，用 stationIndex*2+index 会在
         // 只有 1 个槽的台后面留出空号（5），那个标签被建出来后再没人写过，就带着
         // Label 的默认文字 "label" 停在带子正中。
         let slotLabelIndex = 0;
+        let slotLabelOwner = 0;
 
-        STATION_LAYOUT.forEach((layout, stationIndex) => {
-            const station = stations.find((s) => s.role === layout.role);
-            const active = activeRoles.has(layout.role);
-            const { x, y } = layout.center;
-            const half = STATION_BOX.size / 2;
-            const occupied = station ? station.usedSlots > 0 : false;
+        let artCount = 0;
+        placements.forEach((placement) => {
+            const station = stations.find((s) => s.role === placement.role);
+            const active = activeRoles.has(placement.role);
+            const { x, y } = placement.center;
 
-            g.fillColor = !active ? COLORS.offFill : occupied ? COLORS.activeFill : COLORS.idleFill;
-            g.roundRect(x - half, y - half, STATION_BOX.size, STATION_BOX.size, STATION_BOX.radius);
-            g.fill();
-            g.lineWidth = occupied ? 4 : 2;
-            g.strokeColor = !active ? COLORS.offStroke : occupied ? COLORS.activeStroke : COLORS.idleStroke;
-            g.roundRect(x - half, y - half, STATION_BOX.size, STATION_BOX.size, STATION_BOX.radius);
-            g.stroke();
+            if (useArt && this.placeArt(placement, artCount, active)) {
+                artCount++;
+            } else {
+                this.drawCard(g, placement.role, x, y, active, station ? station.usedSlots > 0 : false);
+            }
 
-            // 朝向带子的那条边加一条亮线，提示「这里是接触面」。
-            // 原型台在环内侧，接触面朝外；等距台被推到环外侧，接触面反过来朝内。
-            g.lineWidth = 8;
-            g.strokeColor = active ? COLORS.contact : COLORS.contactOff;
-            const inward = layoutMode() === 'iso';
-            const edgeX = inward ? (x < 0 ? x + half : x - half) : (x < 0 ? x - half : x + half);
-            const edgeY = inward ? (y < 0 ? y + half : y - half) : (y < 0 ? y - half : y + half);
-            g.moveTo(edgeX, y - half + 20);
-            g.lineTo(edgeX, y + half - 20);
-            g.moveTo(x - half + 20, edgeY);
-            g.lineTo(x + half - 20, edgeY);
-            g.stroke();
+            // 并排的副本只出美术：玩法侧每个工序仍只有一个 Workstation，
+            // 在副本上再画一套火候环会和本体重复、读起来自相矛盾。
+            if (placement.index !== 0) return;
 
-            const title = this.acquire(this.titleLabels, stationIndex, 'StationTitle', 20);
-            const name = STATION_KEYS[layout.role] ? ui(STATION_KEYS[layout.role]) : layout.role;
+            const titlePoint = stationTitlePoint(placement.role);
+            // 字号也跟着缩放：底板缩了、字没缩，字会从底板两侧溢出去。
+            // 台名是场景里的标注（不是 HUD），跟着整块世界变小才不会和台子的比例脱节。
+            const k = worldScaleValue();
+            const titleSize = Math.round(20 * k);
+            const title = this.acquire(this.titleLabels, slotLabelOwner, 'StationTitle', titleSize);
+            const name = STATION_KEYS[placement.role] ? ui(STATION_KEYS[placement.role]) : placement.role;
             title.string = active ? name : `${name}·${ui('ui.station.idle')}`;
+            title.fontSize = titleSize;
+            title.lineHeight = titleSize + 6;
             title.color = active ? COLORS.title : COLORS.titleOff;
-            title.node.setPosition(x, y + STATION_SLOT.titleY, 0);
-            title.node.active = true;
 
-            const capacity = STATION_SLOT_CAPACITY[layout.role];
+            // 台名下面垫一块半透明底：台名飘在带子/地板上方，浅色字直接压上去看不清。
+            // 宽度按字数估（中文字宽 ≈ 字号），差几个像素无所谓，只要不切字。
+            const chipW = (title.string.length * 21 + 24) * k;
+            // 台名可能比台子还宽（「灶台·本关不用」7 个字 = 171px），窄屏上最边上的那个
+            // 会顶出屏幕被切掉。这里把标注往内挪到安全区内：只动标注，不动台子 ——
+            // 台子必须贴着带子站，那是存取区和槽位判定的前提。
+            const titleX = clampLabelX(titlePoint.x, chipW);
+            g.fillColor = new Color(26, 22, 19, 170);
+            g.roundRect(titleX - chipW / 2, titlePoint.y - 16 * k, chipW, 32 * k, 10 * k);
+            g.fill();
+
+            title.node.setPosition(titleX, titlePoint.y, 0);
+            title.node.active = true;
+            slotLabelOwner++;
+
+            const capacity = STATION_SLOT_CAPACITY[placement.role];
             for (let index = 0; index < capacity; index++) {
                 const slot = station ? station.slotAt(index) : null;
-                const center = stationSlotCenter(layout.role, index, capacity);
+                const center = stationSlotCenter(placement.role, index, capacity);
                 this.drawSlot(g, center.x, center.y, slot, active, slotLabelIndex++);
             }
 
-            this.drawStock(g, layout.role, station, active, stationIndex);
+            this.drawStock(g, placement.role, station, active, slotLabelOwner - 1);
         });
+        this.hideArtFrom(artCount);
+    }
+
+    /** 旧的面板画法：只在原型模式、或美术图没加载出来时兜底。 */
+    private drawCard(g: Graphics, role: StationRole, x: number, y: number, active: boolean, occupied: boolean): void {
+        const layout = STATION_LAYOUT.find((item) => item.role === role);
+        if (!layout) return;
+        const k = worldScaleValue();
+        const size = (layoutMode() === 'iso' ? 170 : 208) * k;
+        const radius = (layoutMode() === 'iso' ? 18 : 22) * k;
+        const half = size / 2;
+
+        g.fillColor = !active ? COLORS.offFill : occupied ? COLORS.activeFill : COLORS.idleFill;
+        g.roundRect(x - half, y - half, size, size, radius);
+        g.fill();
+        g.lineWidth = (occupied ? 4 : 2) * worldScaleValue();
+        g.strokeColor = !active ? COLORS.offStroke : occupied ? COLORS.activeStroke : COLORS.idleStroke;
+        g.roundRect(x - half, y - half, size, size, radius);
+        g.stroke();
     }
 
     /**
@@ -167,7 +289,9 @@ export class Workstations extends Component {
         stationIndex: number,
     ): void {
         const ids = station ? station.stockIds.slice(0, STATION_STOCK.max) : [];
-        const { chipWidth, chipHeight } = STATION_STOCK;
+        const k = worldScaleValue();
+        const chipWidth = STATION_STOCK.chipWidth * k;
+        const chipHeight = STATION_STOCK.chipHeight * k;
 
         for (let i = 0; i < STATION_STOCK.max; i++) {
             const labelIndex = stationIndex * STATION_STOCK.max + i;
@@ -179,13 +303,13 @@ export class Workstations extends Component {
             }
             const c = stationStockCenter(role, i, ids.length);
             g.fillColor = active ? COLORS.stockFill : COLORS.stockOff;
-            g.roundRect(c.x - chipWidth / 2, c.y - chipHeight / 2, chipWidth, chipHeight, 7);
+            g.roundRect(c.x - chipWidth / 2, c.y - chipHeight / 2, chipWidth, chipHeight, 7 * k);
             g.fill();
-            g.lineWidth = 2;
+            g.lineWidth = 2 * k;
             g.strokeColor = active ? COLORS.stockStroke : COLORS.contactOff;
-            g.roundRect(c.x - chipWidth / 2, c.y - chipHeight / 2, chipWidth, chipHeight, 7);
+            g.roundRect(c.x - chipWidth / 2, c.y - chipHeight / 2, chipWidth, chipHeight, 7 * k);
             g.stroke();
-            this.setText(this.stockLabels, labelIndex, this.ingredientShortName(id), 15, COLORS.stockText, c.x, c.y);
+            this.setText(this.stockLabels, labelIndex, this.ingredientShortName(id), Math.round(15 * k), COLORS.stockText, c.x, c.y);
         }
     }
 
@@ -206,7 +330,11 @@ export class Workstations extends Component {
         active: boolean,
         labelIndex: number,
     ): void {
-        const { lap1, lap2 } = STATION_SLOT;
+        // 火候环画在立方体顶面上，必须跟着世界缩放一起缩，否则窄屏上环会溢出顶面。
+        const k = worldScaleValue();
+        const lap1 = { inner: STATION_SLOT.lap1.inner * k, outer: STATION_SLOT.lap1.outer * k };
+        const lap2 = { inner: STATION_SLOT.lap2.inner * k, outer: STATION_SLOT.lap2.outer * k };
+        const nameY = STATION_SLOT.nameY * k;
         const trackColor = active ? COLORS.track : COLORS.trackOff;
 
         // 两圈的底槽。
@@ -216,8 +344,11 @@ export class Workstations extends Component {
         if (!slot) {
             // 空格：只留一圈虚线感的提示环，让玩家知道这里能放容器。
             this.fillRing(g, x, y, lap1.inner, lap1.outer, 0, 1, COLORS.emptyRing);
-            this.setText(this.coreLabels, labelIndex, '', 18, COLORS.nameOff, x, y);
-            this.setText(this.nameLabels, labelIndex, active ? ui('ui.station.empty_slot') : '', 18, COLORS.nameOff, x, y + STATION_SLOT.nameY);
+            this.setText(this.coreLabels, labelIndex, '', Math.round(18 * k), COLORS.nameOff, x, y);
+            // 等距下台面是菱形，槽位下方就是台沿，「空槽」两个字会压在棱上被切掉，
+            // 索性不写：一圈空环已经足够表达「这里可以放容器」。
+            const emptyText = active && layoutMode() !== 'iso' ? ui('ui.station.empty_slot') : '';
+            this.setText(this.nameLabels, labelIndex, emptyText, Math.round(18 * k), COLORS.nameOff, x, y + nameY);
             return;
         }
 
@@ -241,12 +372,12 @@ export class Workstations extends Component {
         const ready = slot.state === 'ready';
         const burnt = slot.state === 'burnt';
         g.fillColor = burnt ? COLORS.coreBurnt : COLORS.core;
-        g.circle(x, y, lap1.inner - 2);
+        g.circle(x, y, lap1.inner - 2 * k);
         g.fill();
         if (ready) {
-            g.lineWidth = 3;
+            g.lineWidth = 3 * k;
             g.strokeColor = COLORS.readyRing;
-            g.circle(x, y, lap2.outer + 3);
+            g.circle(x, y, lap2.outer + 3 * k);
             g.stroke();
         }
 
@@ -262,11 +393,16 @@ export class Workstations extends Component {
               : overheat
                 ? COLORS.nameBurnt
                 : COLORS.coreText;
-        this.setText(this.coreLabels, labelIndex, core, ready || burnt ? 30 : overheat ? 15 : 19, coreColor, x, y);
+        // 中心文字必须按环的内径缩放：等距模式下环画在立方体顶面上，比原型小一圈，
+        // 还按原型的 30/19 写就会溢出圆盘。
+        const coreSize = Math.round(lap1.inner * 0.95);
+        const bigSize = Math.round(lap1.inner * 1.5);
+        const smallSize = Math.round(lap1.inner * 0.72);
+        this.setText(this.coreLabels, labelIndex, core, ready || burnt ? bigSize : overheat ? smallSize : coreSize, coreColor, x, y);
 
         const nameText = this.dishShortName(slot.dishId);
         const nameColor = ready ? COLORS.nameReady : burnt ? COLORS.nameBurnt : COLORS.name;
-        this.setText(this.nameLabels, labelIndex, nameText, 17, nameColor, x, y + STATION_SLOT.nameY);
+        this.setText(this.nameLabels, labelIndex, nameText, Math.round(17 * k), nameColor, x, y + nameY);
     }
 
     /**
