@@ -145,7 +145,8 @@ Bootstrap.services.config  →  MainScene → LevelSession
 - 版式自查：`npx tsx tools/dev/preview-iso.ts [秒] [可视宽度]` 用真几何生一张 1:1 预览页（背景 + 传送带 + 分格线 + 料理台 + 带上的物品）。
   秒数用来逐帧拍分格线在走的效果；可视宽度模拟机型（只开 `fitHeight` 时高固定 1920，宽 = 1920 × 宽高比：
   16:9 → 1080、19.5:9 → 886、21:9 → 823），窄屏会自动触发整体缩放。
-  成品图见 `design/art-spec/scene-iso-belt-preview.png` 与 `belt-seams-motion.gif`（按 1080 宽出）。
+  成品图见 `design/art-spec/scene-iso-belt-preview.png` 与 `belt-seams-motion.gif`（按 1080 宽出）；
+  多机型对照见 `scene-iso-multi-device.png`（同一套几何，只改可视宽度：16:9 / 19.5:9 / 21:9 / 极窄）。
 - **适配：整个世界等比缩放，不挪单个元素**：只开了 `fitHeight`，可视宽度 = 1920 × 宽高比，屏越窄可视越窄。
   传送带带体半宽 366 在 21:9 的 411 可视半宽内仍然完整，但贴着带子往外站的料理台最外侧到 ±443 ——
   19.5:9（可视半宽 443）刚好顶到边，21:9（411）会被切掉 32px 台角。
