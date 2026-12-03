@@ -36,25 +36,29 @@ setLayoutMode('iso');
 /** 设计高度（fitHeight 保证它不变）。 */
 const DESIGN_HEIGHT = 1920;
 
-/** 常见竖屏机型：名、宽高比。可视宽度由宽高比推出来。 */
+/**
+ * 常见竖屏机型：名、**宽 / 高**（竖屏所以都 < 1）。
+ *
+ * 这个方向很容易写反：写成高/宽会让可视宽度算出 3000+，所有用例都走 k = 1 空转，
+ * 看起来全绿、其实一条都没验到。
+ */
 const DEVICES: readonly { name: string; ratio: number }[] = [
-    { name: '16:9（老机型）', ratio: 16 / 9 },
-    { name: '18:9（全面屏）', ratio: 18 / 9 },
-    { name: '19.5:9（iPhone 14）', ratio: 19.5 / 9 },
-    { name: '20:9（小米 13）', ratio: 20 / 9 },
-    { name: '21:9（Xperia）', ratio: 21 / 9 },
-    { name: '4:3（iPad 竖屏）', ratio: 3 / 4 },
+    { name: '16:9（老机型）', ratio: 9 / 16 },
+    { name: '18:9（全面屏）', ratio: 9 / 18 },
+    { name: '19.5:9（iPhone 14）', ratio: 9 / 19.5 },
+    { name: '20:9（小米 13）', ratio: 9 / 20 },
+    { name: '21:9（Xperia）', ratio: 9 / 21 },
+    { name: '3:4（iPad 竖屏）', ratio: 3 / 4 },
 ];
 
 function visibleWidth(ratio: number): number {
-    // ratio 按「宽 / 高」给；4:3 竖屏写的是 3/4。
     return DESIGN_HEIGHT * ratio;
 }
 
 /** 恢复成不缩放，免得状态漏给下一个用例。 */
 function resetScale(): void {
     setWorldScale(1);
-    setViewport(DESIGN_HEIGHT * (16 / 9));
+    setViewport(DESIGN_HEIGHT * (9 / 16));
 }
 
 test('可视宽度越窄，缩放系数越小；宽屏不放大', () => {
@@ -76,6 +80,10 @@ test('缩放下限兜住畸形窗口，但不该低到让画面对不上', () =>
 });
 
 test('常见机型下四张料理台都完整落在屏内', () => {
+    // 先确认这批用例真的走到了缩放的路径：全是 k = 1 的话下面一条都验不到。
+    const scaled = DEVICES.filter((d) => fitWorldScale(visibleWidth(d.ratio)) < 1);
+    assert.ok(scaled.length >= 3, `这批机型里应该有多台需要缩放，实际只有 ${scaled.length} 台`);
+
     for (const device of DEVICES) {
         const width = visibleWidth(device.ratio);
         const half = width / 2;
