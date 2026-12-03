@@ -3,18 +3,26 @@ import assert from 'node:assert/strict';
 import {
     ISO,
     ISO_BELT_ART,
-    STATION_LAYOUT,
+    stationPlacements,
+    stationArtScale,
+    stationSpriteSize,
+    stationTopCenter,
+    beltOuterAt,
     beltPoint,
     beltPointAt,
     designToArt,
     isoBeltArtPos,
     isoBeltArtSize,
+    isoBeltPartLayout,
     layoutMode,
     seamSegment,
     setLayoutMode,
+    setViewport,
 } from '../../assets/scripts/presentation/world/layout';
-import { BELT_CENTER } from '../../assets/scripts/presentation/world/beltArt';
+import { BELT_CENTER, beltPartArtRect, beltSplitArtY } from '../../assets/scripts/presentation/world/beltArt';
 import { BELT_SEAM_ROWS } from '../../assets/scripts/presentation/world/beltSeams';
+import { STATION_ART } from '../../assets/scripts/presentation/world/stationArt';
+import { STATION_CONTACTS } from '../../assets/scripts/domain/station/workstation';
 
 /** 分格线取 14 条（= 槽位数），相位落在两格之间。 */
 const SEAM_COUNT = 14;
@@ -33,9 +41,14 @@ test('分格线数据表：28 条、都在环上、长度合理', () => {
         const [cx, cy, ix, iy, ox, oy] = row;
         // 中点不能跑到环心附近（那是洞）。
         assert.ok(Math.hypot(cx, cy - ISO.cy) > 120, `中点离环心太近：(${cx}, ${cy})`);
-        // 线长 = 带面宽度。
+        // 线长 = 带面宽度。带子美术按 `ISO_BELT_ART.scale` 缩放，判据跟着缩放走，
+        // 否则调一次带子大小（比如按参考图放大到 0.90）就会误报。
+        const bandScale = ISO_BELT_ART.scale / 0.72;
         const length = Math.hypot(ox - ix, oy - iy);
-        assert.ok(length > 26 && length < 56, `线长 ${length.toFixed(1)} 超出带面宽度范围`);
+        assert.ok(
+            length > 26 * bandScale && length < 56 * bandScale,
+            `线长 ${length.toFixed(1)} 超出带面宽度范围（缩放 ${bandScale.toFixed(2)}）`,
+        );
         // 端点连线必须穿过中点附近（PCA 端点略有不对称，给 2px 容差）。
         const midX = (ix + ox) / 2;
         const midY = (iy + oy) / 2;
@@ -84,7 +97,7 @@ test('等距模式：相位 0 在画面正下方（投料口最近）', () => {
     }
 });
 
-test('等距模式：走道比带子外沿更靠内，工作台再往外', () => {
+test('等距模式：四台设备按示意图摆在大玻璃环的四个位置', () => {
     setLayoutMode('iso');
     const center = { x: 0, y: ISO.cy };
     assert.ok(ISO.outerRatio > 1);
@@ -95,11 +108,80 @@ test('等距模式：走道比带子外沿更靠内，工作台再往外', () =>
         const outerDistance = Math.hypot(outer.x - center.x, outer.y - center.y);
         assert.ok(walkDistance < outerDistance, `相位 ${phase} 的走道应在外沿之内`);
     }
-    const walkRadius = Math.hypot(beltPoint(0.125).x - center.x, beltPoint(0.125).y - center.y);
-    for (const station of STATION_LAYOUT) {
-        const distance = Math.hypot(station.center.x - center.x, station.center.y - center.y);
-        assert.ok(distance > walkRadius, `${station.role} 应当落在走道之外`);
+
+    const placements = stationPlacements();
+    const count = (role: string) => placements.filter((p) => p.role === role).length;
+    assert.equal(count('stove'), 2, '示意图里灶台是两个炉口并排');
+    assert.equal(count('prepare'), 2, '示意图里备料台是两块案板并排');
+    assert.equal(count('fryer'), 1);
+    assert.equal(count('boiler'), 1);
+
+    // 位置和示意图的四宫格一致：左上双灶、右上蒸笼、洞内右炸炉、洞内左备料台。
+    for (const p of placements) {
+        const { x, y } = p.center;
+        if (p.role === 'stove') assert.ok(x < -100 && y > -150, `灶台应在左上：(${x.toFixed(0)}, ${y.toFixed(0)})`);
+        if (p.role === 'boiler') assert.ok(x > 0 && y > -150, `蒸笼应在右上：(${x.toFixed(0)}, ${y.toFixed(0)})`);
+        if (p.role === 'fryer') assert.ok(x > 0 && y < -200, `炸炉应在洞内右侧：(${x.toFixed(0)}, ${y.toFixed(0)})`);
+        if (p.role === 'prepare') assert.ok(x < 0 && y < -200, `备料台应在洞内左侧：(${x.toFixed(0)}, ${y.toFixed(0)})`);
+
+        // 全部贴着带子（台脚被栏杆挡住），不会飞到带子外沿之外。
+        const contact = STATION_CONTACTS.find((c) => c.role === p.role);
+        assert.ok(contact);
+        const outer = beltOuterAt(contact.phase).point;
+        const distance = Math.hypot(x - center.x, y - center.y);
+        const outerDistance = Math.hypot(outer.x - center.x, outer.y - center.y);
+        assert.ok(distance < outerDistance, `${p.role} 跑到带子外沿之外了`);
     }
+});
+
+test('等距模式：台子按示意图缩到实测比例，洞内台沉到带子下半部', () => {
+    setLayoutMode('iso');
+    for (const placement of stationPlacements()) {
+        const art = STATION_ART[placement.role];
+        const size = stationSpriteSize(placement.role);
+        const scale = stationArtScale(placement.role);
+        assert.ok(scale > 0 && scale <= 1, `${placement.role} 的缩放 ${scale} 应在 (0, 1]`);
+        assert.ok(
+            Math.abs(size.width - art.width * scale) < 1e-9,
+            `${placement.role} 的显示宽度不是 ${scale} 倍`,
+        );
+
+        // 洞内的两台（备料台 / 炸炉）整体沉到环心以下，台脚才能被前栏挡住；
+        // 环外的两台（灶台 / 蒸笼）在环心上方，下半截压在外侧带面上。
+        const inside = placement.role === 'prepare' || placement.role === 'fryer';
+        const centerY = ISO.cy;
+        if (inside) {
+            assert.ok(placement.center.y < centerY, `${placement.role} 应当沉到环心以下`);
+            assert.ok(stationTopCenter(placement.role).y > placement.center.y, `${placement.role} 的顶面应在台心上方`);
+        } else {
+            assert.ok(placement.center.y > centerY, `${placement.role} 应当在环心上方`);
+        }
+    }
+});
+
+test('传送带前后两片：切片拼回整图，位置一上一下', () => {
+    setLayoutMode('iso');
+    setViewport(1080);
+    const full = isoBeltArtSize();
+    const back = isoBeltPartLayout('back');
+    const front = isoBeltPartLayout('front');
+    const backRect = beltPartArtRect('back');
+    const frontRect = beltPartArtRect('front');
+
+    // 两片高度拼起来必须正好是整张图（不能切丢一行，否则接缝处会闪一条透明线）。
+    assert.equal(backRect.y + backRect.height, ISO_BELT_ART.srcH);
+    assert.equal(frontRect.y, 0);
+    assert.equal(backRect.height + frontRect.height, ISO_BELT_ART.srcH);
+    assert.ok(Math.abs(back.size.height + front.size.height - full.height) < 1e-9);
+
+    // 后片在上、前片在下，并且两片接缝落在同一处。
+    assert.ok(back.pos.y > front.pos.y, '后片应该在前片上方');
+    assert.ok(
+        Math.abs(back.pos.y - back.size.height / 2 - (front.pos.y + front.size.height / 2)) < 1e-9,
+        '两片的接缝没有对齐',
+    );
+    // 分界线落在画面下半部、带子前后之间。
+    assert.ok(beltSplitArtY() > 0 && beltSplitArtY() < ISO_BELT_ART.srcH);
 });
 
 test('等距模式：所有坐标都以环心等比缩放（换机型只是整体缩放）', () => {

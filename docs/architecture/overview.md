@@ -106,9 +106,13 @@ Bootstrap.services.config  →  MainScene → LevelSession
 - `layout.ts` 有一个模块级模式开关 `setLayoutMode('proto' | 'iso')`，只改「相位 → 屏幕坐标」这一层映射：
   - `proto`：`beltPoint` 返回正交方环坐标，工作台收在环内侧四角；
   - `iso`：相位在 `BELT_SEAM_ROWS`（美术图里 28 条分格线的中点/端点，见下）上插值，
-    但插值参数是**沿中心线的弧长**，不是缝序号（见下）,
-    工作台推到环**外侧**四角 —— 菱形内部是尖孔塞不下方台，而贴着边走会把带面盖住
-    （每边只有 3.5 格，压掉 1.5 格就有近一半格位在某一刻看不见）。
+    但插值参数是**沿中心线的弧长**，不是缝序号（见下）；
+    料理台用 `ISO_STATION_TARGETS` 的**绝对设计坐标**摆位（从示意图逐台量出来），
+    尺寸用 `STATION_ART_SCALE`（灶台/蒸笼 0.85、炸炉 0.97、备料台每块案板 0.65）。
+    炸炉与备料台在洞内、蒸笼与灶台在环外。传送带贴图按 `BELT_SPLIT_Y` 拆成前后两片：
+    环外的两台画在**后片之前**（被远端栏杆挡住台脚），环内的两台夹在**两片之间**
+    （台面压住侧带、台脚被前片挡住）。灶台（2 炉口）和备料台（2 案板）各画两台，
+    2 个火候环分别落在两台顶面上。
   切换时 `applyLayoutMode()` 重算 `STATION_BOX` / `STATION_SLOT` / `STATION_STOCK` / `STATION_LAYOUT` / `PORT_POINTS`
   这些派生常量；组件读的是 `export let` 的活绑定，所以不需要各自重算。
   `STATION_BOX` 现在只在 `proto` 模式和「料理台美术没加载出来」时兜底用。

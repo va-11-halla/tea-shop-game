@@ -60,18 +60,16 @@ test('配方写切配产物、料槽里是原始原料时也算能填上', () =>
 test('四个台固定存在，角色、相位与工作区数量一一对应', () => {
     const stations = createWorkstations(defs);
     assert.equal(stations.length, 4);
-    assert.deepEqual(
-        stations.map((s) => s.role),
-        ['prepare', 'stove', 'fryer', 'boiler'],
-    );
-    assert.deepEqual(
-        stations.map((s) => s.phase),
-        [0.125, 0.375, 0.625, 0.875],
-    );
+    const byRole = new Map(stations.map((s) => [s.role, s]));
+    // 相位按示意图的方位：炸炉洞内右、蒸笼右上、灶台左上、备料台洞内左。
+    assert.equal(byRole.get('fryer')?.phase, 0.125);
+    assert.equal(byRole.get('boiler')?.phase, 0.375);
+    assert.equal(byRole.get('stove')?.phase, 0.625);
+    assert.equal(byRole.get('prepare')?.phase, 0.875);
     assert.deepEqual(
         stations.map((s) => s.capacity),
-        [2, 2, 1, 1],
-        '备料台 / 灶台两口，炸炉 / 蒸笼一口',
+        [1, 1, 2, 2],
+        '炸炉 / 蒸笼一口，灶台 / 备料台两口',
     );
     assert.equal(STATION_SLOT_CAPACITY.stove, 2);
 });

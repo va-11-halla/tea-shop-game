@@ -313,12 +313,14 @@ test('容器只进自己那张台：别的台让它转过去', () => {
     s.tick(0.01);
     assert.equal(act(s, () => s.dispenseContainer('bowl')), true);
 
-    // 灶台就在半圈内，蒸笼在最后一段：中途不该被别的台截走。
-    run(s, 8);
+    // 蒸笼在 0.375，起点到它之间先经过炸炉（0.125）：别的台不该把碗截走。
+    run(s, 2);
+    assert.equal(stationOf(s, 'fryer').usedSlots, 0, '炸炉不该接蒸笼的碗');
     assert.equal(stationOf(s, 'stove').usedSlots, 0, '灶台不该接蒸笼的碗');
+    assert.equal(stationOf(s, 'prepare').usedSlots, 0, '备料台不该接蒸笼的碗');
     assert.equal(s.beltEntries.filter((e) => e.item.kind === 'container').length, 1, '容器还在带上');
 
-    assert.ok(waitFor(s, () => slotOf(s, 'dish_b') !== null, 25), '最终应当进蒸笼');
+    assert.ok(waitFor(s, () => slotOf(s, 'dish_b') !== null, 15), '最终应当进蒸笼');
     assert.equal(slotOf(s, 'dish_b')?.role, 'boiler');
 });
 

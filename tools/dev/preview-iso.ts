@@ -16,8 +16,10 @@ import { CONVEYOR_SLOT_COUNT } from '../../assets/scripts/domain/conveyor/convey
 import {
     PANTRY,
     PORT_POINTS,
+    STATION_BELT_LAYER,
     stationPlacements,
     stationSpritePos,
+    stationSpriteSize,
     stationTitlePoint,
     beltPoint,
     seamSegment,
@@ -30,8 +32,8 @@ import {
     worldScaleValue,
 } from '../../assets/scripts/presentation/world/layout';
 import { BELT_SEAM_STYLE } from '../../assets/scripts/presentation/world/beltStyle';
-import { STATION_ART, STATION_ART_PATH } from '../../assets/scripts/presentation/world/stationArt';
-import { BELT_CENTER } from '../../assets/scripts/presentation/world/beltArt';
+import { STATION_ART_PATH } from '../../assets/scripts/presentation/world/stationArt';
+import { beltSplitArtY } from '../../assets/scripts/presentation/world/beltArt';
 
 /**
  * 可视宽度（设计像素）。高固定 1920 —— 就是 `fitHeight` 的行为。
@@ -76,6 +78,9 @@ const SPEED = 0.07;
 const beltPos = isoBeltArtPos();
 const beltSize = isoBeltArtSize();
 
+/** 传送带前后分界线在画布上的 y（图内美术像素 → 画布像素）。 */
+const beltCutY = py(beltPos.y) - beltSize.height / 2 + (beltSplitArtY() / 768) * beltSize.height;
+
 /** 分格线：相位落在「两格之间」，与 WorldView.drawBeltSeams 完全同源。 */
 const seams = Array.from({ length: CONVEYOR_SLOT_COUNT }, (_, slot) => {
     const phase = slot / CONVEYOR_SLOT_COUNT + 0.5 / CONVEYOR_SLOT_COUNT + SPEED * CLOCK;
@@ -87,6 +92,8 @@ const data = {
     bgFloor: b64('assets/resources/art/scene/bg_floor.jpg', 'image/jpeg'),
     belt: b64('assets/resources/art/scene/belt_iso.png', 'image/png'),
     beltArt: { x: px(beltPos.x), y: py(beltPos.y), w: beltSize.width, h: beltSize.height },
+    /** 传送带前后分界线（画布 y）：后片画到这条线，前片从这条线往下画。 */
+    beltCutY,
     seams: seams.map((s) => ({
         x1: px(s.inner.x),
         y1: py(s.inner.y),
@@ -101,26 +108,37 @@ const data = {
         return { x: px(p.x), y: py(p.y), kind: item.kind };
     }),
     stations: stationPlacements().map((placement) => {
-        const art = STATION_ART[placement.role];
         const pos = stationSpritePos(placement.role, placement.center);
+        const size = stationSpriteSize(placement.role);
         const title = stationTitlePoint(placement.role);
         const label = STATION_TITLES[placement.role] ?? placement.role;
         // 和运行时一样按字数估底板宽度，再收进安全区。
         const chipW = (label.length * 21 + 24) * K;
         return {
             role: placement.role,
-            // 台心比环心高 = 在带子后面，先画；否则后画压在最上层。
-            behind: placement.center.y > BELT_CENTER.y,
+            // far = 压在整条带子后面；near = 夹在传送带前后两片之间。
+            layer: STATION_BELT_LAYER[placement.role],
             x: px(pos.x),
             y: py(pos.y),
-            w: art.width,
-            h: art.height,
+            w: size.width,
+            h: size.height,
             title: { x: px(clampTitle(title.x, chipW)), y: py(title.y) },
             label,
-            slots: Array.from({ length: STATION_SLOT_CAPACITY[placement.role] }, (_, index) => {
-                const c = stationSlotCenter(placement.role, index);
-                return { x: px(c.x), y: py(c.y) };
-            }),
+            slots: (() => {
+                const capacity = STATION_SLOT_CAPACITY[placement.role];
+                const paired = placement.count > 1 && capacity > 1 && placement.count === capacity;
+                const indexes = paired
+                    ? placement.index < capacity
+                        ? [placement.index]
+                        : []
+                    : placement.index === 0
+                      ? Array.from({ length: capacity }, (_, i) => i)
+                      : [];
+                return indexes.map((index) => {
+                    const c = stationSlotCenter(placement.role, index, capacity);
+                    return { x: px(c.x), y: py(c.y) };
+                });
+            })(),
         };
     }),
     stationArt: Object.fromEntries(
@@ -147,17 +165,26 @@ const g = document.getElementById('c').getContext('2d');
 function load(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src;});}
 Promise.all([load(D.bgWall),load(D.bgFloor),load(D.belt),...Object.values(D.stationArt).map(load)]).then(([wall,floor,belt])=>{
   const artImg = (role) => { const i = new Image(); i.src = D.stationArt[role]; return i; };
-  const drawStations = (behind) => {
+  const drawStations = (layer) => {
     for(const st of D.stations){
-      if(st.behind !== behind) continue;
+      if(st.layer !== layer) continue;
       const img = artImg(st.role);
       g.drawImage(img, st.x-st.w/2, st.y-st.h/2, st.w, st.h);
     }
   };
   g.drawImage(wall, 0, 0, 1080, 1200);
   g.drawImage(floor, 0, 1200, 1080, 1200);
-  drawStations(true);
-  g.drawImage(belt, D.beltArt.x-D.beltArt.w/2, D.beltArt.y-D.beltArt.h/2, D.beltArt.w, D.beltArt.h);
+
+  const bx = D.beltArt.x-D.beltArt.w/2, by = D.beltArt.y-D.beltArt.h/2;
+  // 环外台 → 传送带后片 → 环内台 → 传送带前片（与运行时同一套分层）。
+  drawStations('far');
+  g.save(); g.beginPath(); g.rect(0, 0, ${W}, D.beltCutY); g.clip();
+  g.drawImage(belt, bx, by, D.beltArt.w, D.beltArt.h);
+  g.restore();
+  drawStations('near');
+  g.save(); g.beginPath(); g.rect(0, D.beltCutY, ${W}, ${H}-D.beltCutY); g.clip();
+  g.drawImage(belt, bx, by, D.beltArt.w, D.beltArt.h);
+  g.restore();
 
   const port=(p,c)=>{g.fillStyle=c;g.beginPath();g.roundRect(p.x-52*D.k,p.y-15*D.k,104*D.k,30*D.k,12*D.k);g.fill();};
   port(D.ports.input,'rgb(120,200,140)');
@@ -185,7 +212,6 @@ Promise.all([load(D.bgWall),load(D.bgFloor),load(D.belt),...Object.values(D.stat
       g.lineWidth=3; g.strokeStyle='#b9b0a2'; g.stroke();
     }
   }
-  drawStations(false);
   for(const st of D.stations){
     g.fillStyle='#f6e8d0'; g.font='bold '+(21*D.k)+'px "Microsoft YaHei"'; g.textAlign='center';
     g.lineWidth=4; g.strokeStyle='rgba(40,30,22,0.75)';

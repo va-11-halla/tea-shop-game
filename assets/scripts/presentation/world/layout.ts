@@ -6,6 +6,9 @@ import { CONTACT_WINDOW_SLOTS, CONVEYOR_SLOT_COUNT, pointOnSquare, PORT } from '
 import { STATION_CONTACTS, STATION_SLOT_CAPACITY, type StationRole } from '../../domain/station/workstation';
 import {
     BELT_CENTER,
+    ISO_BELT_ART,
+    beltPartArtRect,
+    beltSplitArtY,
     isoBeltArtPos as rawBeltArtPos,
     isoBeltArtSize as rawBeltArtSize,
 } from './beltArt';
@@ -72,11 +75,63 @@ export const ISO = {
 const ISO_STATION_GAP = 16;
 
 /**
+ * 等距模式下料理台的显示缩放（相对 201px 宽的美术原图）。
+ *
+ * 每个工序单独量自示意图：灶台与蒸笼约 0.85；炸炉几乎占满原尺寸（柜体宽 162 / 191）；
+ * 备料台是两块案板并排，单块约 0.65，两台拼起来才是示意图里那张长桌。
+ * 之前一律按 1.0 摆，四张台子把带面压得只剩一条缝。
+ */
+const STATION_ART_SCALE: Readonly<Record<StationRole, number>> = {
+    prepare: 0.65,
+    stove: 0.85,
+    fryer: 0.97,
+    boiler: 0.85,
+};
+
+/**
+ * 等距模式下料理台的**绝对摆位**（设计坐标，未套机型整体缩放）。
+ *
+ * 数值来自示意图（941×1672）的实测：先量出每台设备顶面中心，再按
+ * `顶面中心 - bodyHeight × stationArtScale(role)` 反推底面菱形中心。
+ * 示意图里 2 个炉口的灶台、2 块案板的备料台都是两台并排，所以这两项各有 2 个位置。
+ *
+ * 顺序即副本 index；2 槽 + 2 台的工序会把火候环分别画在两台上（见 `stationSlotCenter`）。
+ */
+export const ISO_STATION_TARGETS: Readonly<Partial<Record<StationRole, readonly Point[]>>> = {
+    // 灶台：左上，两台一前一后，后一台 y 更高（设计坐标 y 向上）。
+    stove: [
+        { x: -255.4, y: -89.1 },
+        { x: -163.0, y: -40.3 },
+    ],
+    // 蒸笼：右上，贴着带子远端，下半截被栏杆挡住。
+    boiler: [{ x: 102.7, y: -55.6 }],
+    // 炸炉：洞内右侧，台脚被前栏挡住。
+    fryer: [{ x: 262.3, y: -320.8 }],
+    // 备料台：洞内左侧，两块案板 = 两台，一前一后。
+    prepare: [
+        { x: -270.0, y: -300.2 },
+        { x: -165.0, y: -350.2 },
+    ],
+};
+
+/**
+ * 每个工序在哪一层：
+ * - `far`：压在**整条带子**后面（环外的灶台 / 蒸笼，台脚被远端栏杆挡住）；
+ * - `near`：夹在传送带的**后片和前片之间**（环内的备料台 / 炸炉），
+ *   台面盖住侧带，台脚再被前片挡住。示意图就是这个层次。
+ */
+export const STATION_BELT_LAYER: Readonly<Record<StationRole, 'far' | 'near'>> = {
+    prepare: 'near',
+    fryer: 'near',
+    stove: 'far',
+    boiler: 'far',
+};
+
+/**
  * 世界内容（传送带 + 四张料理台）的整体缩放，1 = 不缩。
  *
- * 只开了 `fitHeight`：细长屏（19.5:9 / 21:9）左右会被裁。传送带本身半宽 366，
- * 在 21:9 的可视半宽 411 内还有余量；但料理台要贴着带子往外站，最外侧会到 ±445，
- * 19.5:9 刚好贴着边、21:9 就被切掉一个角。
+ * 只开了 `fitHeight`：细长屏（19.5:9 / 21:9）左右会被裁。带子放大到 0.96 后带体半宽 489，
+ * 16:9 的可视半宽 540 装得下；19.5:9 只有 443，21:9 只剩 411，会切到带边。
  *
  * 所以窄屏上把「传送带 + 台子」当一个整体等比缩小：所有坐标本来就以环心为原点算的，
  * 乘一个 k 之后带子、台子、物品、分格线仍然严丝合缝，只是整块小一点。
@@ -85,16 +140,15 @@ const ISO_STATION_GAP = 16;
 let worldScale = 1;
 
 /**
- * 世界内容需要的半宽（设计像素）：四张台子最外侧实测 426.5，再留 17px 余量。
+ * 世界内容需要的半宽（设计像素）。
  *
- * 余量不是随便给的：台子贴边太死，窄屏上第一个像素就顶在屏幕边上，读起来像「被裁了」。
- * 留出 17px 后，21:9 上最外侧的台沿离屏幕还有十几像素。
+ * 带子按 0.96 放大后，带体本身左右到 ±489 —— 这成了最宽的元素（四张台子最外沿约 ±393）。
+ * 留 15px 余量，窄屏不贴死屏幕边。
  *
- * 这个数会随台子位置变：把相位改成等弧长之后，四张台子整体往带子内侧收了约 17px
- * （接触相位 0.125 原来落在第 3.5 条美术缝上，偏外；现在精确落在边中点），
- * 实测外沿从 443 掉到 426，常量跟着收，否则每台机器都会白缩一圈。
+ * 这个数随带子缩放变：改 `ISO_BELT_ART.scale` 或 `BELT_CENTER` 之后，
+ * 先跑 `test/unit/adaptive-layout.test.ts` 看实测外沿，再把常量收进来。
  */
-export const WORLD_HALF_WIDTH = 444;
+export const WORLD_HALF_WIDTH = 504;
 
 /** 当前的整体缩放。绘制层画线宽、贴图尺寸时也要乘它，否则线会比带子粗。 */
 export function worldScaleValue(): number {
@@ -184,6 +238,28 @@ export function isoBeltArtPos(): { x: number; y: number } {
     return scalePoint(rawBeltArtPos());
 }
 
+/**
+ * 传送带拆成前后两片后，每一片的显示位置与尺寸。
+ *
+ * 两片共用同一张贴图、按 `beltPartArtRect` 切矩形；这里把「切片中心相对整图中心」
+ * 的偏移算出来，窄屏整体缩放时两片仍然严丝合缝地拼回一张图。
+ */
+export function isoBeltPartLayout(part: 'back' | 'front'): {
+    pos: Point;
+    size: { width: number; height: number };
+} {
+    const rect = beltPartArtRect(part);
+    const unit = ISO_BELT_ART.scale * worldScale;
+    const cut = Math.round(beltSplitArtY());
+    const centerArtY = part === 'back' ? cut / 2 : cut + rect.height / 2;
+    const offsetY = (ISO_BELT_ART.srcH / 2 - centerArtY) * unit;
+    const pos = isoBeltArtPos();
+    return {
+        pos: { x: pos.x, y: pos.y + offsetY },
+        size: { width: rect.width * unit, height: rect.height * unit },
+    };
+}
+
 /** 绕环心等比缩放一个世界坐标点。 */
 function scalePoint(p: Point): Point {
     if (worldScale === 1) return p;
@@ -204,17 +280,16 @@ export function scaleWorldPoint(p: Point): Point {
 /**
  * 每个工序在局内摆几个料理台。
  *
- * 关卡表还没有这一列（`levels.csv` 目前只有菜单和节奏参数），所以先集中在这里：
- * 默认每个工序一台；调成 2 就会沿带子边缘并排放两台 —— 位置由
- * `stationPlacements()` 算，切边对齐，直接拼在一起。
+ * 示意图里灶台（两个炉口）和备料台（两块案板）都是两台并排，所以这两项是 2；
+ * 炸炉、蒸笼各一台。等距模式的位置来自 `ISO_STATION_TARGETS` 的绝对摆位，
+ * 原型模式仍沿带边并排（见 `stationCenterAt`）。
  *
  * 注意：玩法侧仍然是「每个 role 一个 Workstation」（`createWorkstations`），
- * 所以多出来的副本目前只有美术，不带槽位。等关卡表能描述「多个料理区」之后，
- * 再把槽位按副本分发，这里不用改。
+ * 所以多出来的副本只有美术，不带槽位。
  */
 export const STATION_COUNTS: Readonly<Record<StationRole, number>> = {
-    prepare: 1,
-    stove: 1,
+    prepare: 2,
+    stove: 2,
     fryer: 1,
     boiler: 1,
 };
@@ -535,6 +610,13 @@ export function stationCenter(role: StationRole): Point {
  * 而且离带子的距离不变 —— 换到法线方向就会一个比一个远，看着像扇形散开。
  */
 export function stationCenterAt(role: StationRole, index: number, count: number): Point {
+    // 等距模式：按示意图量出来的绝对摆位，多台各有自己的坐标。
+    if (mode === 'iso') {
+        const targets = ISO_STATION_TARGETS[role];
+        const target = targets && (targets[index] ?? targets[targets.length - 1]);
+        if (target) return scalePoint(target);
+    }
+
     const rawBase = stationBaseCenter(role);
     if (count <= 1) return scalePoint(rawBase);
 
@@ -643,10 +725,23 @@ function stationBaseAtPhase(role: StationRole, phase: number): Point {
     };
 }
 
-/** 顶面中心：火候环画在这里。等距下是底面中心往上抬一个立方体侧壁高。 */
+/** 当前工序的料理台显示缩放：等距模式按示意图的实测值，原型仍 1:1。 */
+export function stationArtScale(role: StationRole): number {
+    return mode === 'iso' ? STATION_ART_SCALE[role] : 1;
+}
+
+/** 顶面中心：火候环画在这里。等距下是底面中心往上抬一个（缩放后的）立方体侧壁高。 */
 export function stationTopCenter(role: StationRole): Point {
     const base = stationCenter(role);
-    const lift = mode === 'iso' ? STATION_ART[role].bodyHeight : STATION_SLOT.liftY;
+    const lift = mode === 'iso' ? STATION_ART[role].bodyHeight * stationArtScale(role) : STATION_SLOT.liftY;
+    return { x: base.x, y: base.y + lift * worldScale };
+}
+
+/** 第 index 个副本的顶面中心：2 槽 + 2 台的工序会把一个火候环画在每一台上。 */
+export function stationTopCenterAt(role: StationRole, index: number): Point {
+    const count = Math.max(1, STATION_COUNTS[role] ?? 1);
+    const base = stationCenterAt(role, index, count);
+    const lift = mode === 'iso' ? STATION_ART[role].bodyHeight * stationArtScale(role) : STATION_SLOT.liftY;
     return { x: base.x, y: base.y + lift * worldScale };
 }
 
@@ -655,23 +750,32 @@ export function stationTitlePoint(role: StationRole): Point {
     const base = stationCenter(role);
     if (mode !== 'iso') return { x: base.x, y: base.y + STATION_SLOT.titleY * worldScale };
     const art = STATION_ART[role];
-    const rise = (art.bodyHeight + art.footprintH / 2) * worldScale + 26;
-    return { x: base.x, y: base.y + rise };
-}
-
-/** 精灵节点该摆的位置：把「底面菱形中心」换算成 PNG 中心（锚点在正中）。 */
-export function stationSpritePos(role: StationRole, center: Point): Point {
-    const art = STATION_ART[role];
+    const rise = (art.bodyHeight + art.footprintH / 2) * stationArtScale(role) * worldScale + 26;
+    const count = Math.max(1, STATION_COUNTS[role] ?? 1);
+    if (count <= 1) return { x: base.x, y: base.y + rise };
+    // 两台并排时台名挂在两台中间，别只压在其中一台上。
+    const peers = stationPlacements().filter((p) => p.role === role);
     return {
-        x: center.x - (art.footX - art.width / 2) * worldScale,
-        y: center.y - (art.height / 2 - art.footCenterY) * worldScale,
+        x: peers.reduce((sum, p) => sum + p.center.x, 0) / peers.length,
+        y: peers.reduce((sum, p) => sum + p.center.y, 0) / peers.length + rise,
     };
 }
 
-/** 料理台精灵的绘制尺寸（已含整体缩放）。 */
+/** 精灵节点该摆的位置：把「底面菱形中心」换算成 PNG 中心（锚点在正中，按台子缩放）。 */
+export function stationSpritePos(role: StationRole, center: Point): Point {
+    const art = STATION_ART[role];
+    const s = stationArtScale(role) * worldScale;
+    return {
+        x: center.x - (art.footX - art.width / 2) * s,
+        y: center.y - (art.height / 2 - art.footCenterY) * s,
+    };
+}
+
+/** 料理台精灵的绘制尺寸（已含台子缩放与机型整体缩放）。 */
 export function stationSpriteSize(role: StationRole): { width: number; height: number } {
     const art = STATION_ART[role];
-    return { width: art.width * worldScale, height: art.height * worldScale };
+    const s = stationArtScale(role) * worldScale;
+    return { width: art.width * s, height: art.height * s };
 }
 
 /** 一个要画的台位。同一工序并排时 `count > 1`，`index` 从 0 开始。 */
@@ -684,7 +788,8 @@ export interface StationPlacement {
 }
 
 /**
- * 全部要画的台位。默认每个工序一台；`STATION_COUNTS` 调大后沿带子边缘并排。
+ * 全部要画的台位。位置在等距模式下来自示意图的绝对摆位；
+ * 按 y 从高到低排（远的先画），两台并排时前排才会压住后排。
  */
 export function stationPlacements(): StationPlacement[] {
     const out: StationPlacement[] = [];
@@ -694,7 +799,7 @@ export function stationPlacements(): StationPlacement[] {
             out.push({ role: contact.role, index, count, center: stationCenterAt(contact.role, index, count) });
         }
     }
-    return out;
+    return out.sort((a, b) => b.center.y - a.center.y);
 }
 
 /** 工作台列表，按 STATION_CONTACTS 的顺序。 */
@@ -705,9 +810,14 @@ export let STATION_LAYOUT: readonly { role: StationRole; center: Point }[] = STA
 
 /** 某个台的第 index 个工作区中心。单槽台就落在顶面正中；双槽台在顶面上左右分开。 */
 export function stationSlotCenter(role: StationRole, index: number, capacity?: number): Point {
-    const base = stationTopCenter(role);
     const count = capacity ?? STATION_SLOT_CAPACITY[role];
-    const dx = count <= 1 ? 0 : (index - (count - 1) / 2) * STATION_SLOT.offset * 2 * worldScale;
+    const copies = Math.max(1, STATION_COUNTS[role] ?? 1);
+    // 2 槽 + 2 台：一个火候环画在每一台上（示意图里两块案板 / 两个炉口各占一台）。
+    if (mode === 'iso' && count > 1 && copies === count) return stationTopCenterAt(role, index);
+
+    const base = stationTopCenter(role);
+    const dx =
+        count <= 1 ? 0 : (index - (count - 1) / 2) * STATION_SLOT.offset * 2 * stationArtScale(role) * worldScale;
     return { x: base.x + dx, y: base.y };
 }
 
@@ -728,12 +838,18 @@ export function stationSlotAt(x: number, y: number): { role: StationRole; index:
 
 /** 料槽里第 index 个格子的中心：count 个等宽排在台面正中一条。 */
 export function stationStockCenter(role: StationRole, index: number, count: number): Point {
-    const base = stationCenter(role);
+    // 双台并排时料槽画在离镜头最近的那台上，否则会被前排台子挡住。
+    let base = stationCenter(role);
+    const copies = Math.max(1, STATION_COUNTS[role] ?? 1);
+    if (mode === 'iso' && copies > 1) {
+        const peers = stationPlacements().filter((p) => p.role === role);
+        base = peers.reduce((front, p) => (p.center.y < front.center.y ? p : front), peers[0]).center;
+    }
     const total = count * STATION_STOCK.chipWidth + Math.max(0, count - 1) * STATION_STOCK.gap;
     // 等距下贴在立方体正面上（台前），原型下仍在方台下方。
     const y =
         mode === 'iso'
-            ? base.y + STATION_ART[role].bodyHeight * 0.42 * worldScale
+            ? base.y + STATION_ART[role].bodyHeight * 0.42 * stationArtScale(role) * worldScale
             : base.y + STATION_STOCK.y * worldScale;
     return {
         x: base.x - total / 2 + STATION_STOCK.chipWidth / 2 + index * (STATION_STOCK.chipWidth + STATION_STOCK.gap),
