@@ -85,12 +85,16 @@ const ISO_STATION_GAP = 16;
 let worldScale = 1;
 
 /**
- * 世界内容需要的半宽（设计像素）：四张台子最外侧实测 443.2，再留 17px 余量。
+ * 世界内容需要的半宽（设计像素）：四张台子最外侧实测 426.5，再留 17px 余量。
  *
  * 余量不是随便给的：台子贴边太死，窄屏上第一个像素就顶在屏幕边上，读起来像「被裁了」。
  * 留出 17px 后，21:9 上最外侧的台沿离屏幕还有十几像素。
+ *
+ * 这个数会随台子位置变：把相位改成等弧长之后，四张台子整体往带子内侧收了约 17px
+ * （接触相位 0.125 原来落在第 3.5 条美术缝上，偏外；现在精确落在边中点），
+ * 实测外沿从 443 掉到 426，常量跟着收，否则每台机器都会白缩一圈。
  */
-export const WORLD_HALF_WIDTH = 460;
+export const WORLD_HALF_WIDTH = 444;
 
 /** 当前的整体缩放。绘制层画线宽、贴图尺寸时也要乘它，否则线会比带子粗。 */
 export function worldScaleValue(): number {
@@ -151,9 +155,9 @@ export function clampLabelX(x: number, width: number, margin = 10): number {
  * 给定可视宽度（设计像素），算出世界内容需要缩到多少。
  *
  * 只开了 `fitHeight`（高永远 1920），可视宽度 = 1920 × (屏宽/屏高)，于是**屏越窄可视宽度越小**：
- * 16:9 → 1080（半宽 540，富余）、18:9 → 960、19.5:9 → 886（半宽 443，台子 443.2 顶到边）、
- * 20:9 → 864、21:9 → 823（半宽 411，切掉 32px 台角）、折叠屏外屏更糟。
- * 按 `WORLD_HALF_WIDTH = 460` 算出来的 k 依次是 1 / 1 / 0.963 / 0.939 / 0.894。
+ * 16:9 → 1080（半宽 540，富余）、18:9 → 960、19.5:9 → 886（半宽 443，台子最外侧 426.5）、
+ * 20:9 → 864、21:9 → 823（半宽 411）、折叠屏外屏更糟。
+ * 按 `WORLD_HALF_WIDTH = 444` 算出来的 k 依次是 1 / 1 / 0.998 / 0.973 / 0.927。
  *
  * 所以 16:9 及更宽的屏 k = 1，画面与以前完全一致；只有更窄的屏才整块缩小。
  * 纯函数，单测直接喂宽度验证。
@@ -332,7 +336,8 @@ function inRect(cx: number, cy: number, width: number, height: number, x: number
 /**
  * 传送带相位对应的屏幕坐标（走道中心线，也就是物品实际待的那条线）。
  *
- * 等距模式下位置来自 `BELT_SEAM_ROWS`（美术图里 28 条分格线中点的插值）。
+ * 等距模式下位置来自 `BELT_SEAM_ROWS`（美术图里 28 条分格线中点）的插值，
+ * 但**插值参数是弧长不是缝序号**：相位 = 走过周长的比例，见 `arcCursor`。
  * 早期版本是「相位 → 正交方形 → 等距投影」的解析映射，但那张美术不是严格等距画的，
  * 解析结果和美术总有几像素偏差；换成查表后，物品、端口、存取区、分格线全部落在
  * 美术画的那条中轴上，而且天然跟着设计分辨率等比缩放。相位语义（谁在谁前面、
@@ -342,14 +347,51 @@ export function beltPoint(phase: number): Point {
     return beltPointAt(phase, 1);
 }
 
-/** 分格线条数（= 数据表长度，28 条）。 */
-const SEAM_COUNT = BELT_SEAM_ROWS.length;
+/**
+ * 中心线的累积弧长表。
+ *
+ * 这是「平均切分」的关键：美术画的 28 条缝**不是等距的** —— 四边各 7 条，
+ * 但顶点附近有两段只有 19~20 像素，长边上的段是 55~62。如果直接按「缝序号」
+ * 去插值相位，14 格就会跟着美术的疏密走：转角处挤成一小格、长边处拉成一大格。
+ * 上一版就是这样：14 条线的间距在 82~123 之间，看起来像「转角少了一格」。
+ *
+ * 改成按弧长取参数后，相位 = 走过周长的比例，14 格每格都是 total / 14 像素，
+ * 物品在屏幕上也是匀速的（原来在长边上走得快、转角处慢）。
+ */
+const ARC = (() => {
+    const count = BELT_SEAM_ROWS.length;
+    const cum: number[] = [0];
+    let total = 0;
+    for (let i = 0; i < count; i++) {
+        const a = BELT_SEAM_ROWS[i];
+        const b = BELT_SEAM_ROWS[(i + 1) % count];
+        total += Math.hypot(b[0] - a[0], b[1] - a[1]);
+        cum.push(total);
+    }
+    return { cum, total };
+})();
 
-/** 相位 → 表内的浮点下标。相位 0 对应画面正下方那条线（投料口），沿顺时针递增。 */
-function seamCursor(phase: number): { i0: number; i1: number; f: number } {
-    const u = (((phase % 1) + 1) % 1) * SEAM_COUNT;
-    const i0 = Math.floor(u) % SEAM_COUNT;
-    return { i0, i1: (i0 + 1) % SEAM_COUNT, f: u - Math.floor(u) };
+/** 传送带中心线的周长（设计像素）—— 14 格每格就是它的 1/14。 */
+export const BELT_CENTER_LENGTH = ARC.total;
+
+/**
+ * 相位（沿周长的比例）→ 表内的浮点下标。
+ *
+ * 用二分查累积弧长，再换算成段内比例。别用 `phase × 28`：那等于假设 28 条缝
+ * 在周长上均匀分布，而事实不是（顶点处两段 19px、长边 62px）。
+ */
+function arcCursor(phase: number): { i0: number; i1: number; f: number } {
+    const count = BELT_SEAM_ROWS.length;
+    const arc = (((phase % 1) + 1) % 1) * ARC.total;
+    let lo = 0;
+    let hi = count - 1;
+    while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (ARC.cum[mid] <= arc) lo = mid;
+        else hi = mid - 1;
+    }
+    const span = ARC.cum[lo + 1] - ARC.cum[lo] || 1;
+    return { i0: lo, i1: (lo + 1) % count, f: (arc - ARC.cum[lo]) / span };
 }
 
 /**
@@ -367,7 +409,7 @@ export function beltPointAt(phase: number, radius: number): Point {
 /** 未套整体缩放的版本：内部几何计算用它，避免重复缩放。 */
 function beltPointAtRaw(phase: number, radius: number): Point {
     if (mode === 'iso') {
-        const { i0, i1, f } = seamCursor(phase);
+        const { i0, i1, f } = arcCursor(phase);
         const a = BELT_SEAM_ROWS[i0];
         const b = BELT_SEAM_ROWS[i1];
         const x = a[0] + (b[0] - a[0]) * f;
@@ -381,9 +423,12 @@ function beltPointAtRaw(phase: number, radius: number): Point {
 /**
  * 一条分格线的屏幕几何。
  *
- * `inner` / `outer` 直接对美术图的 28 条线做插值：位置、方向、长度全部来自美术，
- * 所以线一定落在带面内。游戏是 14 格、美术是 28 条线，所以每条游戏线落在两条美术线
- * 之间 —— 间距均匀，观感是「每格一道缝」。
+ * 位置由**弧长**决定（见 `arcCursor`），方向取中心线在该处的切向，长度是把美术缝的
+ * inner / outer 端点**投影**到这个法向上量出来的 —— 三样都不直接插值端点坐标。
+ *
+ * 为什么不能直接插值：顶点处相邻两条美术缝的外沿可以差 90°（一条指向后、一条指向侧），
+ * 两个端点插值到中间会撞在一起，算出来的线只有 15px，画出来就是「半截线」。
+ * 投影到同一个法向上再插值，长度是标量，不会互相抵消。
  *
  * `normal` 是垂直于缝、指向带子外侧的单位向量（屏幕空间）。画「缝的高光」时必须沿它
  * 偏移：直接给端点减一个固定的 y 值会得到一条与缝不平行的幽灵线，看着就像「线画歪了」。
@@ -399,28 +444,69 @@ export interface SeamGeometry {
     length: number;
 }
 
+/** 求切向时在相位两侧各取多远（单位：圈，约 3 设计像素）。 */
+const SEAM_TANGENT_EPS = 0.002;
+
 /**
  * 相位处的一条分格线。原型模式没有分格线，返回 null。
  */
 export function seamSegment(phase: number): SeamGeometry | null {
     if (mode !== 'iso') return null;
-    const { i0, i1, f } = seamCursor(phase);
+    const { i0, i1, f } = arcCursor(phase);
     const a = BELT_SEAM_ROWS[i0];
     const b = BELT_SEAM_ROWS[i1];
-    const at = (index: number) => a[index] + (b[index] - a[index]) * f;
-    const rawInner = { x: at(2), y: at(3) };
-    const rawOuter = { x: at(4), y: at(5) };
-    const inner = scalePoint(rawInner);
-    const outer = scalePoint(rawOuter);
+    const center = {
+        x: a[0] + (b[0] - a[0]) * f,
+        y: a[1] + (b[1] - a[1]) * f,
+    };
+
+    // 方向：中心线在这一点上的切向，转 90° 得法向。顶点处切向会突变，
+    // 差分出来的是「角平分线」，正好是转角处那道缝该有的朝向。
+    const before = beltPointAtRaw(phase - SEAM_TANGENT_EPS, 1);
+    const after = beltPointAtRaw(phase + SEAM_TANGENT_EPS, 1);
+    const tx = after.x - before.x;
+    const ty = after.y - before.y;
+    const tLen = Math.hypot(tx, ty) || 1;
+    let nx = -ty / tLen;
+    let ny = tx / tLen;
+
+    // 长度：把美术缝的两个端点投影到法向上，取**区间**，再按 f 插值。
+    //
+    // 不区分 inner / outer：顶点附近美术那两条缝的命名会翻转（量测时按线段方向定的），
+    // 一旦按名字减，区间就变成负的，兜底压成 ±2，一条线只剩 4px。
+    // 空间位置上「一个端点在带面内、一个在带面外」总是成立的，取 min / max 不受命名影响。
+    const rangeOf = (row: readonly number[]) => {
+        const i = (row[2] - row[0]) * nx + (row[3] - row[1]) * ny;
+        const o = (row[4] - row[0]) * nx + (row[5] - row[1]) * ny;
+        return { lo: Math.min(i, o), hi: Math.max(i, o) };
+    };
+    let ra = rangeOf(a);
+    let rb = rangeOf(b);
+
+    // 法向的正负由切向旋向决定，是随机的 —— 统一成「外沿在正侧」，
+    // 否则两端点都在负侧，整条线会画到带面里面去。
+    if (ra.lo + rb.lo + ra.hi + rb.hi < 0) {
+        nx = -nx;
+        ny = -ny;
+        ra = { lo: -ra.hi, hi: -ra.lo };
+        rb = { lo: -rb.hi, hi: -rb.lo };
+    }
+    // 顶点处斜切会把某一端投影推过中心，兜一下，别让整条线漂到带面外。
+    const innerSpan = Math.min(ra.lo + (rb.lo - ra.lo) * f, -2);
+    const outerSpan = Math.max(ra.hi + (rb.hi - ra.hi) * f, 2);
+
+    const rawInner = { x: center.x + nx * innerSpan, y: center.y + ny * innerSpan };
+    const rawOuter = { x: center.x + nx * outerSpan, y: center.y + ny * outerSpan };
     const dx = rawOuter.x - rawInner.x;
     const dy = rawOuter.y - rawInner.y;
-    const length = (Math.hypot(dx, dy) || 1) * worldScale;
+    // 方向用**未缩放**长度归一化：length 乘了 worldScale，拿它当分母会让 dir 变成非常量长度。
+    const rawLen = Math.hypot(dx, dy) || 1;
     return {
-        inner,
-        outer,
-        dir: { x: dx / length, y: dy / length },
-        normal: { x: -dy / length, y: dx / length },
-        length,
+        inner: scalePoint(rawInner),
+        outer: scalePoint(rawOuter),
+        dir: { x: dx / rawLen, y: dy / rawLen },
+        normal: { x: -dy / rawLen, y: dx / rawLen },
+        length: rawLen * worldScale,
     };
 }
 
@@ -509,10 +595,7 @@ function stationEdgeFrame(role: StationRole, overridePhase?: number): { point: P
 
 /** 带子外轮廓在相位 phase 处的位置与向外法线（查表插值）。 */
 export function beltOuterAt(phase: number): { point: Point; normal: Point } {
-    const u = (((phase % 1) + 1) % 1) * BELT_OUTER_ROWS.length;
-    const i0 = Math.floor(u) % BELT_OUTER_ROWS.length;
-    const i1 = (i0 + 1) % BELT_OUTER_ROWS.length;
-    const f = u - Math.floor(u);
+    const { i0, i1, f } = arcCursor(phase);
     const a = BELT_OUTER_ROWS[i0];
     const b = BELT_OUTER_ROWS[i1];
     const at = (index: number) => a[index] + (b[index] - a[index]) * f;

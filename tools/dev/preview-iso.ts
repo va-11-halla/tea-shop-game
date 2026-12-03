@@ -12,6 +12,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { STATION_SLOT_CAPACITY, type StationRole } from '../../assets/scripts/domain/station/workstation';
+import { CONVEYOR_SLOT_COUNT } from '../../assets/scripts/domain/conveyor/conveyor';
 import {
     PANTRY,
     PORT_POINTS,
@@ -76,8 +77,8 @@ const beltPos = isoBeltArtPos();
 const beltSize = isoBeltArtSize();
 
 /** 分格线：相位落在「两格之间」，与 WorldView.drawBeltSeams 完全同源。 */
-const seams = Array.from({ length: 14 }, (_, slot) => {
-    const phase = slot / 14 + 0.5 / 14 + SPEED * CLOCK;
+const seams = Array.from({ length: CONVEYOR_SLOT_COUNT }, (_, slot) => {
+    const phase = slot / CONVEYOR_SLOT_COUNT + 0.5 / CONVEYOR_SLOT_COUNT + SPEED * CLOCK;
     return seamSegment(phase)!;
 });
 
@@ -96,7 +97,7 @@ const data = {
         ny: -s.normal.y,
     })),
     items: DEMO_ITEMS.map((item) => {
-        const p = beltPoint(item.slot / 14 + SPEED * CLOCK);
+        const p = beltPoint(item.slot / CONVEYOR_SLOT_COUNT + SPEED * CLOCK);
         return { x: px(p.x), y: py(p.y), kind: item.kind };
     }),
     stations: stationPlacements().map((placement) => {
@@ -158,7 +159,12 @@ Promise.all([load(D.bgWall),load(D.bgFloor),load(D.belt),...Object.values(D.stat
   drawStations(true);
   g.drawImage(belt, D.beltArt.x-D.beltArt.w/2, D.beltArt.y-D.beltArt.h/2, D.beltArt.w, D.beltArt.h);
 
+  const port=(p,c)=>{g.fillStyle=c;g.beginPath();g.roundRect(p.x-52*D.k,p.y-15*D.k,104*D.k,30*D.k,12*D.k);g.fill();};
+  port(D.ports.input,'rgb(120,200,140)');
+  port(D.ports.output,'rgb(232,176,92)');
+
   // 分格线样式与运行时同源（beltStyle.ts），这里只负责按参数画。
+  // 也跟运行时一样最后画：端口色块 / 存取区不该盖住刻痕。
   const S = D.seamStyle;
   const rgba = (c) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (c[3] / 255) + ')';
   for(const s of D.seams){
@@ -169,9 +175,6 @@ Promise.all([load(D.bgWall),load(D.bgFloor),load(D.belt),...Object.values(D.stat
     line(0, S.coreWidth, S.coreColor);
     line(S.rimOffset, S.rimWidth, S.rimColor);
   }
-  const port=(p,c)=>{g.fillStyle=c;g.beginPath();g.roundRect(p.x-52*D.k,p.y-15*D.k,104*D.k,30*D.k,12*D.k);g.fill();};
-  port(D.ports.input,'rgb(120,200,140)');
-  port(D.ports.output,'rgb(232,176,92)');
 
   for(const it of D.items){
     if(it.kind==='ingredient'){

@@ -976,11 +976,13 @@ export class WorldView extends Component {
 
         // 槽位底座（随带子转动）。正式场景改画「分格线」：整条带子是一个环，
         // 把贴图整体平移会在四个转角处错位，所以分格线按相位重画，天然跟着物品走。
+        //
+        // 顺序有讲究：存取区是 30px 宽的半透明暖色描边、端口是一块实心色块，
+        // 先画它们、最后画分格线。反过来画的话，一条 3.4px 的缝被 30px 半透明的
+        // 暖色压过去，对比度掉一半，看起来就是「线断成几截、格子数不对」。
         const session = this.session;
         if (session) {
-            if (formal) {
-                this.drawBeltSeams(g, session);
-            } else {
+            if (!formal) {
                 for (let slot = 0; slot < session.belt.slotCount; slot++) {
                     const point = beltPoint(session.belt.phaseOf(slot));
                     g.fillColor = new Color(64, 57, 51, 255);
@@ -994,6 +996,9 @@ export class WorldView extends Component {
         // 两个端口：投料口绿色，出餐口金色。
         this.drawPortMarker(g, PORT_POINTS.input, new Color(120, 200, 140, 255));
         this.drawPortMarker(g, PORT_POINTS.output, new Color(232, 176, 92, 255));
+
+        // 分格线最后画：它是带面上的一刀刻痕，不能被任何带面装饰盖住。
+        if (session && formal) this.drawBeltSeams(g, session);
 
         let spriteIndex = 0;
         let labelIndex = 0;
