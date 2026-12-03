@@ -4,6 +4,17 @@
  */
 import { CONTACT_WINDOW_SLOTS, CONVEYOR_SLOT_COUNT, pointOnSquare, PORT } from '../../domain/conveyor/conveyor';
 import { STATION_CONTACTS, STATION_SLOT_CAPACITY, type StationRole } from '../../domain/station/workstation';
+import { BELT_CENTER } from './beltArt';
+import { BELT_SEAM_ROWS } from './beltSeams';
+
+/**
+ * 传送带美术图的摆放参数与坐标换算，定义在 `beltArt.ts`。
+ *
+ * 这里只是再导出一次，让表现层继续从 `layout` 一个入口拿全部几何 —— 但真正的常量只有
+ * 一份，生成分格线表的工具读的也是同一份，不会出现「工具按 A 缩放、运行时按 B 缩放」
+ * 这种分格线整体偏移、却看不出是哪一步错的情况。
+ */
+export { ISO_BELT_ART, artToDesign, designToArt, isoBeltArtPos, isoBeltArtSize } from './beltArt';
 
 /**
  * 布局模式。
@@ -22,91 +33,29 @@ let mode: LayoutMode = 'proto';
 export const BELT = { cx: 0, cy: 0, half: 330, trackWidth: 90, slotRadius: 40 };
 
 /**
- * 等距传送带的几何：菱形「走道中心线」的半宽与半高，以及相位到菱形的旋转量。
+ * 等距传送带的几何。
  *
- * 走道半宽 380 / 半高 237 ≈ 1.60，与正式传送带图（外沿 1018×635）的菱形比例一致。
- * `phaseTurn = 0.625` 把相位 0（投料口）转到菱形下顶点 —— 也就是画面正下方、
- * 离玩家最近的位置；相位 0.5（出餐口）随之落到上顶点，靠墙那一侧。
- * 四个工作台因此落在菱形四条边的中点外侧，视觉上仍是「四角」。
+ * 走道中轴线的坐标不在这里 —— 它来自 `BELT_SEAM_ROWS`（从美术图自动提取的 28 条
+ * 分格线中点）。这里只剩下「环心在哪」和「带子外沿相对走道有多远」。
  *
- * 注意这两个数描述的是**表面菱形**（美术图里带子的外沿，r = 1）。
- * 东西真正待的那条走道在它内侧，见 ISO.walkRatio。
+ * 为什么不再用参数化模型：美术不是严格等距画的。把 28 条线的中点拟合成圆角菱形，
+ * 残差 RMS 有 4px（美术像素），无论怎么调 cornerRatio / walkRatio，画出来的线
+ * 总有一边偏内或偏外几像素。改用美术自己的坐标后，贴合是定义上成立的。
+ *
+ * `cy = -120` 是整个传送带的环心在画布上的高度（设计分辨率 1080×1920，原点在中心）。
  */
 export const ISO = {
-    halfW: 380,
-    halfH: 237,
-    cy: -120,
-    phaseTurn: 0.625,
+    /** 环心的屏幕高度（与美术图的走道中心线同源，见 `BELT_CENTER`）。 */
+    cy: BELT_CENTER.y,
     /**
-     * 走道中心线半径 / 表面菱形半径。
+     * 带子外沿半径 / 走道中心线半径。
      *
-     * 美术图里带面（能放东西的那圈浅灰走道）在外沿之内：贴着 1.0 走，物品会骑在
-     * 玻璃挡板上；0.88 时又偏到内侧洞口。0.94 是不会骑到挡板上的那一档。
-     *
-     * 它并不在带面正中，剩下的偏差由 walkShift 补（见下）。
+     * 工作台按这个半径定位：台面要落在带子之外，才压不住带面。
+     * 1.06 是从美术图量的（走道外沿比中心线多 6% 半径），
+     * 再往外还有 `ISO_STATION_GAP` 的余量，所以这个数不用很精确。
      */
-    walkRatio: 0.94,
-    /**
-     * 走道圈相对「严格等距」结果的整体偏移（屏幕像素，y 向上为正）。
-     *
-     * 美术图是照着等距投影画的，但不是严格的等距：把走道圈按「采样点落在浅灰走道上
-     * 的比例最高」去拟合美术图，整圈要往右上挪 (4, 12) 才最贴合（0.94 那一圈直接铺
-     * 上去只有 57% 的采样点在走道上，挪完 67%）。再加大只会把另一侧推出去，且检查过
-     * 旋转自由度（phaseTurn ±0.04）只多 1 个百分点，说明这是平移误差、不是转角误差。
-     *
-     * 只作用于走道圈（物品、分格线、存取区、端口）；工作台用的是 beltPointAt(r = 1)，
-     * 早已按台面单独校准过，不要跟着一起挪。
-     */
-    walkShift: { x: 4, y: 12 },
+    outerRatio: 1.06,
 } as const;
-
-/**
- * 走道带面沿法线的实际范围（以走道中心线为 0，正方向朝带子外侧）。
- *
- * 量法：在美术图 belt_iso.png 上沿走道法线每 3px 取一个颜色，找出「浅灰带面」这一段。
- * 直边处带面约 -33..+28（宽 60 上下），外侧 +30 之后是白色高光边、再往外是玻璃挡板立面；
- * 内侧 -35 以外就开始看到洞里的地面。四个转角因为带子在等距投影里被压得更开，带面能到 90 宽。
- *
- * 取值按**最窄的直边**定（-30..+26），这样任何相位都不会有半截线压到高光边或玻璃上；
- * 代价是转角处的线比带面略短一点，比「线戳出带子」好接受得多。
- *
- * 为什么不用半径比例：菱形四条边的半径方向和法线差 26°，同一相位的两个半径点连起来
- * 相对走道是斜的，必须用「法线方向偏移」画才真正垂直于走道；转角处法线取两侧切线的
- * 角平分线，正好落成圆角的径向。
- *
- * 早先按 ±20 只有 40px，两边各差 8~10px 没顶到边，看着像浮在带面上的短线；
- * 后来按 ±42 又长过头，两端戳到玻璃挡板上。这两个数字都是错的，别凭感觉改。
- */
-export const ISO_SEAM_SPAN = { inner: -30, outer: 26 } as const;
-
-/**
- * 等距模式下传送带图（含烘焙投影）的摆放。
- *
- * 图是 996×635，四周留了透明边给投影，真正的带体是中间 880×549。
- * 摆放时要把这圈留白扣掉，让「带体中心」正好落在 (centerX, centerY)。
- */
-export const ISO_BELT_ART = {
-    /** 整张图（含投影留白）的尺寸。 */
-    width: 996,
-    height: 635,
-    /** 带体本身的尺寸。 */
-    contentW: 880,
-    contentH: 549,
-    /** 图内左侧 / 上侧的透明留白（烘焙投影占用），摆放时要扣掉。 */
-    padLeft: 49,
-    padTop: 29,
-    centerX: 0,
-    centerY: ISO.cy,
-} as const;
-
-/** 把 ISO_BELT_ART 换算成「精灵节点该摆在哪」：整图中心相对带体中心的偏移。 */
-export function isoBeltArtPos(): { x: number; y: number } {
-    const a = ISO_BELT_ART;
-    return {
-        x: a.centerX + a.width / 2 - (a.padLeft + a.contentW / 2),
-        y: a.centerY - a.height / 2 + (a.padTop + a.contentH / 2),
-    };
-}
 
 /**
  * 等距模式下工作台推到带子外沿之外时，额外让出的距离。
@@ -233,57 +182,88 @@ function inRect(cx: number, cy: number, width: number, height: number, x: number
 /**
  * 传送带相位对应的屏幕坐标（走道中心线，也就是物品实际待的那条线）。
  *
- * 等距模式下先给相位加 `phaseTurn`，再把正交方形坐标投影成菱形：
- * `x = (u - v) × halfW / 2`，`y = cy - (u + v) × halfH / 2`。
- * 这是一个整体旋转 + 压扁，不改变沿带子的先后顺序，所以相位逻辑（谁在谁前面、
- * 接触窗口差几格）全部保持原样。
+ * 等距模式下位置来自 `BELT_SEAM_ROWS`（美术图里 28 条分格线中点的插值）。
+ * 早期版本是「相位 → 正交方形 → 等距投影」的解析映射，但那张美术不是严格等距画的，
+ * 解析结果和美术总有几像素偏差；换成查表后，物品、端口、存取区、分格线全部落在
+ * 美术画的那条中轴上，而且天然跟着设计分辨率等比缩放。相位语义（谁在谁前面、
+ * 接触窗口差几格）没有变，变的只是「相位 → 屏幕坐标」这一步。
  */
 export function beltPoint(phase: number): Point {
-    const p = beltPointAt(phase, ISO.walkRatio);
-    // 加 walkShift：把这一圈对齐到美术图实际画出来的走道上（见 ISO.walkShift 的注释）。
-    // 原型模式是纯代码画的正交方形，没有这个偏差。
-    if (mode !== 'iso') return p;
-    return { x: p.x + ISO.walkShift.x, y: p.y + ISO.walkShift.y };
+    return beltPointAt(phase, 1);
+}
+
+/** 分格线条数（= 数据表长度，28 条）。 */
+const SEAM_COUNT = BELT_SEAM_ROWS.length;
+
+/** 相位 → 表内的浮点下标。相位 0 对应画面正下方那条线（投料口），沿顺时针递增。 */
+function seamCursor(phase: number): { i0: number; i1: number; f: number } {
+    const u = (((phase % 1) + 1) % 1) * SEAM_COUNT;
+    const i0 = Math.floor(u) % SEAM_COUNT;
+    return { i0, i1: (i0 + 1) % SEAM_COUNT, f: u - Math.floor(u) };
 }
 
 /**
- * 同一条相位、不同半径上的点。radius 以「表面菱形」为 1：
- * - 1.0 是美术图里带子的外沿（工作台按它定位，走道半径变了台面也不挪）；
- * - ISO.walkRatio 是走道中心线（物品、端口、存取区）；
- * - 再往外 / 往里就是分格线的两个端点。
+ * 同一条相位、不同半径上的点。radius 以「走道中心线」为 1：
+ * - 1.0 是走道中心线（物品、端口、存取区、分格线中点）；
+ * - ISO.outerRatio 是带子外沿（工作台按它定位）；
+ * - 更小就是往洞里缩。
+ *
+ * 缩放以环心 (0, ISO.cy) 为中心，所以不管哪个机型、哪张图，整圈都是等比放大缩小。
  */
 export function beltPointAt(phase: number, radius: number): Point {
     if (mode === 'iso') {
-        const p = pointOnSquare(phase + ISO.phaseTurn, 1);
-        return {
-            x: ((p.x - p.y) * ISO.halfW * radius) / 2,
-            y: ISO.cy - ((p.x + p.y) * ISO.halfH * radius) / 2,
-        };
+        const { i0, i1, f } = seamCursor(phase);
+        const a = BELT_SEAM_ROWS[i0];
+        const b = BELT_SEAM_ROWS[i1];
+        const x = a[0] + (b[0] - a[0]) * f;
+        const y = a[1] + (b[1] - a[1]) * f;
+        return { x: x * radius, y: ISO.cy + (y - ISO.cy) * radius };
     }
     const p = pointOnSquare(phase, BELT.half);
     return { x: BELT.cx + p.x, y: BELT.cy + p.y };
 }
 
 /**
- * 一条分格线的两个端点：以走道中心线上该相位的点为基准，沿法线各撑开一段。
+ * 一条分格线的屏幕几何。
  *
- * 法线由相邻两个相位的连线（切线）旋转 90° 得到，所以线永远垂直于走道，
- * 在菱形边上是横线、在转角上是径向线。原型模式没有分格线，返回 null。
+ * `inner` / `outer` 直接对美术图的 28 条线做插值：位置、方向、长度全部来自美术，
+ * 所以线一定落在带面内。游戏是 14 格、美术是 28 条线，所以每条游戏线落在两条美术线
+ * 之间 —— 间距均匀，观感是「每格一道缝」。
+ *
+ * `normal` 是垂直于缝、指向带子外侧的单位向量（屏幕空间）。画「缝的高光」时必须沿它
+ * 偏移：直接给端点减一个固定的 y 值会得到一条与缝不平行的幽灵线，看着就像「线画歪了」。
  */
-export function seamSegment(phase: number): { inner: Point; outer: Point } | null {
+export interface SeamGeometry {
+    inner: Point;
+    outer: Point;
+    /** 内端 → 外端的单位向量。 */
+    dir: Point;
+    /** 垂直于 `dir` 的单位向量。 */
+    normal: Point;
+    /** 两端点之间的距离（设计像素，约 37~52）。 */
+    length: number;
+}
+
+/**
+ * 相位处的一条分格线。原型模式没有分格线，返回 null。
+ */
+export function seamSegment(phase: number): SeamGeometry | null {
     if (mode !== 'iso') return null;
-    const center = beltPoint(phase);
-    const before = beltPoint(phase - 0.004);
-    const after = beltPoint(phase + 0.004);
-    let nx = -(after.y - before.y);
-    let ny = after.x - before.x;
-    const length = Math.hypot(nx, ny);
-    if (length < 1e-6) return null;
-    nx /= length;
-    ny /= length;
+    const { i0, i1, f } = seamCursor(phase);
+    const a = BELT_SEAM_ROWS[i0];
+    const b = BELT_SEAM_ROWS[i1];
+    const at = (index: number) => a[index] + (b[index] - a[index]) * f;
+    const inner = { x: at(2), y: at(3) };
+    const outer = { x: at(4), y: at(5) };
+    const dx = outer.x - inner.x;
+    const dy = outer.y - inner.y;
+    const length = Math.hypot(dx, dy) || 1;
     return {
-        inner: { x: center.x + nx * ISO_SEAM_SPAN.inner, y: center.y + ny * ISO_SEAM_SPAN.inner },
-        outer: { x: center.x + nx * ISO_SEAM_SPAN.outer, y: center.y + ny * ISO_SEAM_SPAN.outer },
+        inner,
+        outer,
+        dir: { x: dx / length, y: dy / length },
+        normal: { x: -dy / length, y: dx / length },
+        length,
     };
 }
 
@@ -305,7 +285,7 @@ export function stationCenter(role: StationRole): Point {
     const phase = contact ? contact.phase : 0.125;
     // 以「带子外沿」（r = 1）为基准，而不是走道中心线：走道半径是为了让物品坐正，
     // 台面位置已经按美术图校过，不该跟着一起往里挪。
-    const onBelt = beltPointAt(phase, 1);
+    const onBelt = beltPointAt(phase, ISO.outerRatio);
 
     if (mode === 'iso') {
         const dx = onBelt.x;
