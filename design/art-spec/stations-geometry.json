@@ -1,0 +1,138 @@
+{
+  "stove": {
+    "bbox": [
+      182,
+      170,
+      851,
+      887
+    ],
+    "width": 670,
+    "height": 718,
+    "apexY": 170,
+    "bottomY": 887,
+    "footX": 516,
+    "footprintH": 408.7,
+    "footCenterY": 682.65,
+    "crop": [
+      180,
+      168
+    ],
+    "cropSize": [
+      674,
+      729
+    ],
+    "out": {
+      "width": 201,
+      "height": 218,
+      "scale": 0.2985,
+      "cubeW": 200,
+      "apexY": 0.6,
+      "bottomY": 214.63,
+      "footCenterY": 153.63,
+      "footX": 100.3,
+      "footprintH": 122.0
+    }
+  },
+  "prepare": {
+    "bbox": [
+      181,
+      169,
+      849,
+      887
+    ],
+    "width": 669,
+    "height": 719,
+    "apexY": 169,
+    "bottomY": 887,
+    "footX": 515,
+    "footprintH": 408.09,
+    "footCenterY": 682.96,
+    "crop": [
+      179,
+      167
+    ],
+    "cropSize": [
+      673,
+      730
+    ],
+    "out": {
+      "width": 201,
+      "height": 218,
+      "scale": 0.299,
+      "cubeW": 200,
+      "apexY": 0.6,
+      "bottomY": 215.25,
+      "footCenterY": 154.25,
+      "footX": 100.45,
+      "footprintH": 122.0
+    }
+  },
+  "fryer": {
+    "bbox": [
+      182,
+      170,
+      851,
+      925
+    ],
+    "width": 670,
+    "height": 756,
+    "apexY": 170,
+    "bottomY": 925,
+    "footX": 516,
+    "footprintH": 408.7,
+    "footCenterY": 720.65,
+    "crop": [
+      180,
+      168
+    ],
+    "cropSize": [
+      674,
+      766
+    ],
+    "out": {
+      "width": 201,
+      "height": 229,
+      "scale": 0.2985,
+      "cubeW": 200,
+      "apexY": 0.6,
+      "bottomY": 225.97,
+      "footCenterY": 164.97,
+      "footX": 100.3,
+      "footprintH": 122.0
+    }
+  },
+  "boiler": {
+    "bbox": [
+      180,
+      131,
+      839,
+      932
+    ],
+    "width": 660,
+    "height": 802,
+    "apexY": 131,
+    "bottomY": 932,
+    "footX": 510,
+    "footprintH": 402.6,
+    "footCenterY": 730.7,
+    "crop": [
+      178,
+      129
+    ],
+    "cropSize": [
+      664,
+      811
+    ],
+    "out": {
+      "width": 201,
+      "height": 246,
+      "scale": 0.303,
+      "cubeW": 200,
+      "apexY": 0.61,
+      "bottomY": 243.33,
+      "footCenterY": 182.33,
+      "footX": 100.61,
+      "footprintH": 122.0
+    }
+  }
+}

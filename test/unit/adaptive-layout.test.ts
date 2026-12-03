@@ -1,0 +1,200 @@
+/**
+ * 多机型适配：世界整体缩放。
+ *
+ * 只开了 `fitHeight`，所以高永远是 1920 设计像素，可视宽度 = 1920 × 屏幕宽高比。
+ * 屏越窄，可视宽度越小；而贴着传送带往外站的料理台最外侧到 ±443 ——
+ * 19.5:9 刚好卡住，21:9 就会被左右切掉台角。
+ *
+ * 这里的测试守两件事：
+ * 1. 常见机型下四张台子都完整落在屏内（切边是最刺眼的适配事故）；
+ * 2. 缩放是「整块等比」的：带子、台子、物品之间的相对关系一个像素都没变，
+ *    否则会出现「台子缩了、带子没缩」这种怎么看都不对、又很难定位的画面。
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    ISO_BELT_ART,
+    WORLD_HALF_WIDTH,
+    clampLabelX,
+    fitWorldScale,
+    isoBeltArtPos,
+    isoBeltArtSize,
+    seamSegment,
+    setLayoutMode,
+    setViewport,
+    setWorldScale,
+    stationPlacements,
+    stationTitlePoint,
+    stationSpritePos,
+    stationSpriteSize,
+    worldScaleValue,
+} from '../../assets/scripts/presentation/world/layout';
+import { STATION_ART } from '../../assets/scripts/presentation/world/stationArt';
+
+setLayoutMode('iso');
+
+/** 设计高度（fitHeight 保证它不变）。 */
+const DESIGN_HEIGHT = 1920;
+
+/** 常见竖屏机型：名、宽高比。可视宽度由宽高比推出来。 */
+const DEVICES: readonly { name: string; ratio: number }[] = [
+    { name: '16:9（老机型）', ratio: 16 / 9 },
+    { name: '18:9（全面屏）', ratio: 18 / 9 },
+    { name: '19.5:9（iPhone 14）', ratio: 19.5 / 9 },
+    { name: '20:9（小米 13）', ratio: 20 / 9 },
+    { name: '21:9（Xperia）', ratio: 21 / 9 },
+    { name: '4:3（iPad 竖屏）', ratio: 3 / 4 },
+];
+
+function visibleWidth(ratio: number): number {
+    // ratio 按「宽 / 高」给；4:3 竖屏写的是 3/4。
+    return DESIGN_HEIGHT * ratio;
+}
+
+/** 恢复成不缩放，免得状态漏给下一个用例。 */
+function resetScale(): void {
+    setWorldScale(1);
+    setViewport(DESIGN_HEIGHT * (16 / 9));
+}
+
+test('可视宽度越窄，缩放系数越小；宽屏不放大', () => {
+    assert.equal(fitWorldScale(1080), 1, '16:9 应该完全不缩');
+    assert.equal(fitWorldScale(1440), 1, '4:3 更宽，也不该放大');
+    assert.ok(fitWorldScale(886) < 1, '19.5:9 需要缩一点');
+    assert.ok(fitWorldScale(823) < fitWorldScale(886), '21:9 应该比 19.5:9 缩得更多');
+    // 非法输入不能把整块世界干掉。
+    assert.equal(fitWorldScale(0), 1);
+    assert.equal(fitWorldScale(Number.NaN), 1);
+});
+
+test('缩放下限兜住畸形窗口，但不该低到让画面对不上', () => {
+    setWorldScale(0.1);
+    assert.equal(worldScaleValue(), 0.7);
+    setWorldScale(3);
+    assert.equal(worldScaleValue(), 1, '再宽的屏也不放大，否则台子会糊');
+    resetScale();
+});
+
+test('常见机型下四张料理台都完整落在屏内', () => {
+    for (const device of DEVICES) {
+        const width = visibleWidth(device.ratio);
+        const half = width / 2;
+        setWorldScale(fitWorldScale(width));
+
+        for (const placement of stationPlacements()) {
+            const center = stationSpritePos(placement.role, placement.center);
+            const size = stationSpriteSize(placement.role);
+            const left = center.x - size.width / 2;
+            const right = center.x + size.width / 2;
+            assert.ok(left >= -half, `${device.name} ${placement.role} 左沿 ${left.toFixed(1)} 超出 ${-half}`);
+            assert.ok(right <= half, `${device.name} ${placement.role} 右沿 ${right.toFixed(1)} 超出 ${half}`);
+        }
+        resetScale();
+    }
+});
+
+test('台子外沿需要的半宽就是 WORLD_HALF_WIDTH 的依据', () => {
+    setWorldScale(1);
+    let extent = 0;
+    for (const placement of stationPlacements()) {
+        const center = stationSpritePos(placement.role, placement.center);
+        const size = stationSpriteSize(placement.role);
+        extent = Math.max(extent, Math.abs(center.x - size.width / 2), Math.abs(center.x + size.width / 2));
+    }
+    // 常量比实测略大一点留余量；但大太多说明有人改了台子却没同步，窄屏会白缩一圈。
+    assert.ok(extent <= WORLD_HALF_WIDTH, `实测外沿 ${extent.toFixed(1)} 超过常量 ${WORLD_HALF_WIDTH}`);
+    assert.ok(WORLD_HALF_WIDTH - extent < 20, `余量 ${(WORLD_HALF_WIDTH - extent).toFixed(1)} 偏大，常量该更新了`);
+    resetScale();
+});
+
+test('分格线端点始终落在传送带贴图范围内（任何缩放）', () => {
+    for (const k of [1, 0.91, 0.8, 0.7]) {
+        setWorldScale(k);
+        const pos = isoBeltArtPos();
+        const size = isoBeltArtSize();
+        const left = pos.x - size.width / 2;
+        const right = pos.x + size.width / 2;
+        const bottom = pos.y - size.height / 2;
+        const top = pos.y + size.height / 2;
+
+        for (let slot = 0; slot < 14; slot++) {
+            const seam = seamSegment(slot / 14 + 0.5 / 14);
+            assert.ok(seam);
+            for (const point of [seam.inner, seam.outer]) {
+                assert.ok(
+                    point.x >= left && point.x <= right && point.y >= bottom && point.y <= top,
+                    `k=${k} 第 ${slot} 条分格线跑出了贴图：(${point.x.toFixed(1)}, ${point.y.toFixed(1)})`,
+                );
+            }
+        }
+        resetScale();
+    }
+});
+
+test('带子贴图与台子同比例缩放，不会出现「台子缩了带子没缩」', () => {
+    setWorldScale(1);
+    const fullSize = isoBeltArtSize();
+    const fullPos = isoBeltArtPos();
+
+    setWorldScale(0.8);
+    const smallSize = isoBeltArtSize();
+    const smallPos = isoBeltArtPos();
+
+    assert.ok(Math.abs(smallSize.width / fullSize.width - 0.8) < 1e-9);
+    assert.ok(Math.abs(smallSize.height / fullSize.height - 0.8) < 1e-9);
+    // 位置绕环心缩：环心自己不动，其余按比例靠近环心。
+    assert.ok(Math.abs(smallPos.x - fullPos.x * 0.8) < 1e-6);
+    resetScale();
+});
+
+test('缩放不动「台子相对带子的位置关系」', () => {
+    setWorldScale(1);
+    const origin = stationPlacements().map((p) => ({ role: p.role, ...p.center }));
+
+    setWorldScale(0.75);
+    const scaled = stationPlacements().map((p) => ({ role: p.role, ...p.center }));
+
+    assert.equal(origin.length, scaled.length);
+    for (let i = 0; i < origin.length; i += 1) {
+        assert.equal(origin[i].role, scaled[i].role);
+        // 台心绕环心等比缩到 0.75（环心的 y 见 STATION_ART 的测量基准）。
+        const expectedX = origin[i].x * 0.75;
+        assert.ok(Math.abs(scaled[i].x - expectedX) < 1e-6, `${origin[i].role} 的 x 没按比例缩`);
+    }
+    resetScale();
+});
+
+test('四张台子的美术宽度一致，并排时才能真的拼在一起', () => {
+    const widths = Object.values(STATION_ART).map((art) => art.cubeW);
+    assert.equal(new Set(widths).size, 1, `四张台的 cubeW 不一致：${widths.join(' / ')}`);
+    assert.ok(Math.abs(ISO_BELT_ART.scale - 0.72) < 1e-9, '带子图的缩放变了，分格线表要重新生成');
+});
+
+test('最外侧的台名会被收进屏内，不会切掉半个字', () => {
+    // 最长的一种台名是「备料台·本关不用」7 个字 = 7 × 21 + 24 的底板（见 Workstations）。
+    const longNameChip = 7 * 21 + 24;
+    for (const device of DEVICES) {
+        const width = visibleWidth(device.ratio);
+        setViewport(width);
+        const half = width / 2;
+        const chip = longNameChip * worldScaleValue();
+
+        for (const placement of stationPlacements()) {
+            const title = stationTitlePoint(placement.role);
+            const x = clampLabelX(title.x, chip);
+            assert.ok(
+                x - chip / 2 >= -half - 1e-6,
+                `${device.name} ${placement.role} 的台名左边被切：${(x - chip / 2).toFixed(1)} < ${(-half).toFixed(0)}`,
+            );
+            assert.ok(
+                x + chip / 2 <= half + 1e-6,
+                `${device.name} ${placement.role} 的台名右边被切：${(x + chip / 2).toFixed(1)} > ${half.toFixed(0)}`,
+            );
+        }
+        resetScale();
+    }
+    // 够宽的时候不该挪动标注，否则台名会和台子对不齐。
+    setViewport(1440);
+    assert.equal(clampLabelX(300, 171), 300);
+    resetScale();
+});

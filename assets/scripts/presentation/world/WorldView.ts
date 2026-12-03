@@ -14,6 +14,7 @@ import {
     UITransform,
     Vec3,
     input,
+    view,
 } from 'cc';
 import { MainScene } from '../../app/scenes/MainScene';
 import type { ConveyorEntry } from '../../domain/conveyor/belt';
@@ -33,6 +34,7 @@ import {
     BELT_ITEM_HIT_RADIUS,
     BIN,
     CARD,
+    setWorldScale,
     isoBeltArtSize,
     PORT_POINTS,
     beltPoint,
@@ -46,10 +48,15 @@ import {
     powerUpIndexAt,
     seamSegment,
     setLayoutMode,
+    setViewport,
     stationSlotAt,
     stationZonePoints,
     tabIndexAt,
+    worldScaleValue,
 } from './layout';
+import { BELT_SEAM_STYLE } from './beltStyle';
+import { STATION_ART_PATH } from './stationArt';
+import type { StationRole } from '../../domain/station/workstation';
 import { createLabel, createUiNode, labelAt, showSprite, spriteAt } from './widgets';
 
 const { ccclass, property } = _decorator;
@@ -125,15 +132,17 @@ const REVIVE_FAIL_KEYS = {
 function portLabelPos(): { input: { x: number; y: number }; output: { x: number; y: number } } {
     const input = PORT_POINTS.input;
     const output = PORT_POINTS.output;
+    // 端口标注跟着带子一起缩放：带子缩小后标注还按老距离外推，会飘到台子上。
+    const k = worldScaleValue();
     if (layoutMode() === 'iso') {
         return {
-            input: { x: input.x, y: input.y - 56 },
-            output: { x: output.x, y: output.y + 56 },
+            input: { x: input.x, y: input.y - 56 * k },
+            output: { x: output.x, y: output.y + 56 * k },
         };
     }
     return {
-        input: { x: input.x, y: input.y + 78 },
-        output: { x: output.x, y: output.y - 78 },
+        input: { x: input.x, y: input.y + 78 * k },
+        output: { x: output.x, y: output.y - 78 * k },
     };
 }
 
@@ -177,6 +186,7 @@ export class WorldView extends Component {
     private bgWallSprite: Sprite | null = null;
     private bgFloorSprite: Sprite | null = null;
     private beltArtSprite: Sprite | null = null;
+    private sceneArtHost: Node | null = null;
 
     private beltGraphics: Graphics | null = null;
     private flashGraphics: Graphics | null = null;
@@ -231,6 +241,10 @@ export class WorldView extends Component {
         // 显式写两种模式：编辑器里来回切场景时，模块级状态会被上一次预览污染。
         setLayoutMode(this.formalArt ? 'iso' : 'proto');
 
+        // 缩放也要在任何几何落位之前定下来：带子贴图的尺寸、端口标注的外推距离
+        // 都在创建节点那一刻读它，晚一步就得再把所有节点重摆一遍。
+        this.syncWorldScale();
+
         // 节点创建顺序即绘制顺序：背景 → 带子图形 → 精灵 → 文字 → 弹窗。
         if (this.formalArt) this.createSceneArt();
 
@@ -266,6 +280,11 @@ export class WorldView extends Component {
 
         this.workstations = this.node.getComponent(Workstations) ?? this.node.addComponent(Workstations);
         this.workstations.init();
+        // 后排台子要塞进场景底图里、传送带贴图之前，才会被带子的栏杆挡住。
+        if (this.sceneArtHost) {
+            this.workstations.mountBackHost(this.sceneArtHost, this.beltArtSprite?.node ?? null);
+        }
+        this.loadStationArt();
 
         this.resultOverlay = this.node.getComponent(ResultOverlay) ?? this.node.addComponent(ResultOverlay);
         this.resultOverlay.init();
@@ -307,6 +326,41 @@ export class WorldView extends Component {
         this.node.layer = Layers.Enum.UI_2D;
     }
 
+    /** 上一次同步时的可视宽度，用来发现「换机型 / 转屏 / 拉窗口」。 */
+    private lastViewWidth = 0;
+
+    /**
+     * 按屏幕比例决定「传送带 + 四张台子 + 带上的物品」这一整块的缩放。
+     *
+     * 只开了 `fitHeight`，所以高永远 1920，可视宽度 = 1920 × 宽高比：
+     * 16:9 是 1080（半宽 540，富余），19.5:9 掉到 886（半宽 443，正好贴住台子最外侧 443），
+     * 21:9 只剩 823（半宽 411，切掉 30 多像素），折叠屏外屏更糟。
+     *
+     * 处理办法**不是**把台子往带子上塞 —— 台子必须贴着带子站，这是存取区、
+     * 接触相位、槽位判定共同依赖的关系，挪近了画面对、玩法就不对了。
+     * 正确做法是把整个世界当一个整体等比缩小：所有坐标本来就以环心为原点算的，
+     * 乘一个 k 之后带子、台子、物品、分格线的相对位置一个像素都没变。
+     *
+     * 原型场景（`proto`）强制 k = 1，一个像素都不动。
+     *
+     * 注意编辑器预览拿不到真实机型比例：它的画布固定按设计分辨率 1080×1920 出图，
+     * `getVisibleSize()` 永远报 1080，所以预览里 k 恒为 1。窄屏效果要看
+     * `npx tsx tools/dev/preview-iso.ts [秒] [可视宽度]` 出的对照图，或者装到真机上验。
+     */
+    private syncWorldScale(): void {
+        const width = view.getVisibleSize().width;
+        if (Math.abs(width - this.lastViewWidth) < 0.5) return;
+        this.lastViewWidth = width;
+        const before = worldScaleValue();
+        // proto 场景固定 k = 1：那是原型，一个像素都不该动。
+        if (layoutMode() === 'iso') setViewport(width);
+        else setWorldScale(1);
+        if (worldScaleValue() === before) return;
+        // 只创建一次的节点不会自己跟着缩放重摆，必须显式再来一遍。
+        this.layoutBeltArt();
+        this.layoutPortLabels();
+    }
+
     /**
      * 正式美术层：背景两片 + 传送带图。
      *
@@ -317,6 +371,7 @@ export class WorldView extends Component {
      */
     private createSceneArt(): void {
         const host = createUiNode(this.node, 'SceneArt');
+        this.sceneArtHost = host;
 
         const make = (name: string, x: number, y: number, w: number, h: number): Sprite => {
             const node = createUiNode(host, name, x, y);
@@ -332,11 +387,37 @@ export class WorldView extends Component {
         this.bgFloorSprite = make('BgFloor', 0, L.bgFloorY, L.bgWidth, L.bgHeight);
 
         // 传送带图带一圈投影留白，位置要按「带体中心」倒算，不能直接摆在带心。
-        const beltPos = isoBeltArtPos();
+        // 具体位置/尺寸交给 layoutBeltArt：窄屏整体缩放后还要再摆一次。
         const beltSize = isoBeltArtSize();
-        this.beltArtSprite = make('BeltArt', beltPos.x, beltPos.y, beltSize.width, beltSize.height);
+        this.beltArtSprite = make('BeltArt', 0, 0, beltSize.width, beltSize.height);
+        this.layoutBeltArt();
 
         this.loadSceneArt();
+    }
+
+    /**
+     * 摆传送带贴图：让图内的走道中心线落在环心上，并按当前整体缩放改尺寸。
+     *
+     * 这个节点只创建一次，之后就不再经过 layout 里的坐标函数了 —— 所以窄屏缩放时
+     * 必须显式重摆。漏了它的表现是「带子还是原来大小、台子和物品缩了」，
+     * 看起来像台子陷进带子里，其实只是两套坐标没同步。
+     */
+    private layoutBeltArt(): void {
+        const sprite = this.beltArtSprite;
+        if (!sprite) return;
+        // 位置和尺寸都已经是缩放后的值（`layout.isoBeltArtPos/Size` 里套过了），这里不要再乘。
+        const pos = isoBeltArtPos();
+        const size = isoBeltArtSize();
+        sprite.node.setPosition(pos.x, pos.y, 0);
+        const transform = sprite.node.getComponent(UITransform);
+        if (transform) transform.setContentSize(size.width, size.height);
+    }
+
+    /** 端口标注同理：位置由 `portLabelPos` 算，缩放变了要重摆。 */
+    private layoutPortLabels(): void {
+        const pos = portLabelPos();
+        this.portLabels[0]?.node.setPosition(pos.input.x, pos.input.y, 0);
+        this.portLabels[1]?.node.setPosition(pos.output.x, pos.output.y, 0);
     }
 
     private loadSceneArt(): void {
@@ -355,6 +436,25 @@ export class WorldView extends Component {
         apply(SCENE_ART.belt, this.beltArtSprite);
     }
 
+    /**
+     * 四张料理台美术。和场景底图一样直接走 `resources.load`：
+     * 它们是场景道具、不是 `art_map.csv` 里的内容图。
+     *
+     * 每张图到了就立刻推给 Workstations，不用等四张齐 —— 否则某一张 404 会让
+     * 四个台子一起变回旧面板，很难看出是哪张图的问题。
+     */
+    private loadStationArt(): void {
+        const roles: StationRole[] = ['prepare', 'stove', 'fryer', 'boiler'];
+        const frames: Partial<Record<StationRole, SpriteFrame | null>> = {};
+        for (const role of roles) {
+            resources.load(`${STATION_ART_PATH[role]}/spriteFrame`, SpriteFrame, (err, frame) => {
+                if (err || !frame) console.warn(`[WorldView] 料理台美术加载失败：${role}`, err);
+                frames[role] = err || !frame ? null : frame;
+                this.workstations?.setStationArt({ ...frames });
+            });
+        }
+    }
+
     override onDestroy(): void {
         input.off(Input.EventType.TOUCH_START, this.onTouchStart, this);
         input.off(Input.EventType.TOUCH_MOVE, this.onTouchMove, this);
@@ -365,6 +465,9 @@ export class WorldView extends Component {
     override update(deltaSeconds: number): void {
         const dt = Math.min(deltaSeconds, 0.05);
         const scene = this.mainScene;
+
+        // 转屏 / 换机型 / 拖窗口都会改可视宽度；读的是缓存值，只比较一个浮点数。
+        this.syncWorldScale();
 
         this.updateFloats(dt);
         this.updateToast(dt);
@@ -506,7 +609,8 @@ export class WorldView extends Component {
         const session = this.session;
         if (!session) return null;
         let best: ConveyorEntry<BeltItem> | null = null;
-        let bestDistance = BELT_ITEM_HIT_RADIUS;
+        // 命中圈跟着缩：物品在窄屏上只有 68×0.8 大，还按 46 判定会「点空白也能拖到东西」。
+        let bestDistance = BELT_ITEM_HIT_RADIUS * worldScaleValue();
         for (const entry of session.beltEntries) {
             const point = beltPoint(entry.phase);
             const distance = Math.hypot(x - point.x, y - point.y);
@@ -893,6 +997,8 @@ export class WorldView extends Component {
 
         let spriteIndex = 0;
         let labelIndex = 0;
+        // 带上的物品跟着整块世界一起缩，否则窄屏下会「带子小了、货还是那么大」。
+        const k = worldScaleValue();
         if (session) {
             for (const entry of session.beltEntries) {
                 // 被拖着的那一件改由 DragGhost 画在手指下面，带子上就不再画它。
@@ -902,8 +1008,8 @@ export class WorldView extends Component {
                     const drawn = this.placeSprite(
                         spriteIndex++,
                         artFrame(entry.item.ingredientId),
-                        INGREDIENT_BLOCK,
-                        INGREDIENT_BLOCK,
+                        INGREDIENT_BLOCK * k,
+                        INGREDIENT_BLOCK * k,
                         point.x,
                         point.y,
                     );
@@ -914,7 +1020,7 @@ export class WorldView extends Component {
                         this.ingredientShortName(entry.item.ingredientId),
                         22,
                         new Color(40, 30, 22, 255),
-                        point.y + 30,
+                        point.y + 30 * k,
                     );
                 } else {
                     this.drawBeltContainer(g, point, entry, spriteIndex++, labelIndex++);
@@ -945,33 +1051,37 @@ export class WorldView extends Component {
     private drawBeltSeams(g: Graphics, session: LevelSession): void {
         const count = session.belt.slotCount;
         const halfCell = 0.5 / count;
+        // 线宽和法线偏移都是「设计像素」，整块世界缩小时要一起缩，
+        // 否则窄屏上会看到一条比带子还宽的粗缝。
+        const k = worldScaleValue();
         for (let slot = 0; slot < count; slot++) {
             const seg = seamSegment(session.belt.phaseOf(slot) + halfCell);
             if (!seg) continue;
 
-            // 缝本身：一道深色实线。宽度按美术原线折算（原图约 2.7px × 0.72 ≈ 2），
-            // 太粗会糊成一片脏印，太细在小屏上看不清「一格」。
-            g.lineWidth = 2;
-            g.strokeColor = new Color(74, 68, 60, 205);
-            g.moveTo(seg.inner.x, seg.inner.y);
-            g.lineTo(seg.outer.x, seg.outer.y);
-            g.stroke();
+            // 分两段画：深色缝芯 + 一侧的沟沿高光。样式集中在 `beltStyle.ts`，
+            // 预览工具读的是同一份数字。
+            const style = BELT_SEAM_STYLE;
+            const drawLine = (dx: number, width: number, color: readonly [number, number, number, number]) => {
+                g.lineWidth = width * k;
+                g.strokeColor = new Color(color[0], color[1], color[2], color[3]);
+                g.moveTo(seg.inner.x + seg.normal.x * dx * k, seg.inner.y + seg.normal.y * dx * k);
+                g.lineTo(seg.outer.x + seg.normal.x * dx * k, seg.outer.y + seg.normal.y * dx * k);
+                g.stroke();
+            };
 
-            // 缝的一侧补一条细高光：玻璃带面被划开一道沟，边缘会反光。
-            // 必须沿**法线**偏移，不能直接给端点减一个固定的 y —— 那样高光和缝不平行，
-            // 看上去就是两条错开的线，反而更像「线画歪了」。
-            const off = 1.4;
-            g.lineWidth = 1;
-            g.strokeColor = new Color(255, 250, 240, 120);
-            g.moveTo(seg.inner.x + seg.normal.x * off, seg.inner.y + seg.normal.y * off);
-            g.lineTo(seg.outer.x + seg.normal.x * off, seg.outer.y + seg.normal.y * off);
-            g.stroke();
+            drawLine(0, style.coreWidth, style.coreColor);
+
+            // 沟沿高光必须沿**法线**偏移，不能直接给端点减一个固定的 y ——
+            // 那样高光和缝不平行，看上去就是两条错开的线，反而更像「线画歪了」。
+            drawLine(style.rimOffset, style.rimWidth, style.rimColor);
         }
     }
 
     private drawPortMarker(g: Graphics, point: { x: number; y: number }, color: Color): void {
+        // 端口标记坐在带面上，尺寸跟着整块世界缩，否则窄屏上会盖住半个走道。
+        const k = worldScaleValue();
         g.fillColor = color;
-        g.roundRect(point.x - 52, point.y - 15, 104, 30, 12);
+        g.roundRect(point.x - 52 * k, point.y - 15 * k, 104 * k, 30 * k, 12 * k);
         g.fill();
     }
 
@@ -984,7 +1094,7 @@ export class WorldView extends Component {
     private drawStationZones(g: Graphics, session: LevelSession): void {
         const activeRoles = session.activeRoles;
         // 等距的走道只有 40 来像素宽，按原型的 82 铺色会溢到玻璃挡板上。
-        g.lineWidth = layoutMode() === 'iso' ? 30 : BELT.trackWidth - 8;
+        g.lineWidth = layoutMode() === 'iso' ? 30 * worldScaleValue() : BELT.trackWidth - 8;
         g.strokeColor = new Color(206, 158, 92, 52);
         for (const station of session.stationList) {
             if (!activeRoles.has(station.role)) continue;
@@ -998,12 +1108,13 @@ export class WorldView extends Component {
     }
 
     private drawIngredientBlock(g: Graphics, x: number, y: number): void {
+        const k = worldScaleValue();
         g.fillColor = new Color(214, 176, 108, 255);
-        g.roundRect(x - 34, y - 34, 68, 68, 14);
+        g.roundRect(x - 34 * k, y - 34 * k, 68 * k, 68 * k, 14 * k);
         g.fill();
-        g.lineWidth = 2;
+        g.lineWidth = 2 * k;
         g.strokeColor = new Color(150, 116, 68, 255);
-        g.roundRect(x - 34, y - 34, 68, 68, 14);
+        g.roundRect(x - 34 * k, y - 34 * k, 68 * k, 68 * k, 14 * k);
         g.stroke();
     }
 
@@ -1021,11 +1132,12 @@ export class WorldView extends Component {
         const item = entry.item;
         if (item.kind !== 'container') return;
         const done = item.complete;
+        const k = worldScaleValue();
 
         if (done) {
-            g.lineWidth = 5;
+            g.lineWidth = 5 * k;
             g.strokeColor = new Color(150, 216, 160, 255);
-            g.circle(point.x, point.y, 54);
+            g.circle(point.x, point.y, 54 * k);
             g.stroke();
         }
 
@@ -1033,18 +1145,25 @@ export class WorldView extends Component {
         const drawn = this.placeSprite(
             spriteIndex,
             artFrame(artKey),
-            CONTAINER_SIZE.width * BELT_ITEM_SCALE,
-            CONTAINER_SIZE.height * BELT_ITEM_SCALE,
+            CONTAINER_SIZE.width * BELT_ITEM_SCALE * k,
+            CONTAINER_SIZE.height * BELT_ITEM_SCALE * k,
             point.x,
             point.y,
         );
         if (!drawn) {
-            this.drawContainer(g, point.x, point.y, item.containerKind, done ? item.dishId : null, BELT_ITEM_SCALE);
+            this.drawContainer(g, point.x, point.y, item.containerKind, done ? item.dishId : null, BELT_ITEM_SCALE * k);
         }
 
         // 成品用亮绿、半成品用浅灰，玩家一眼能分出「这碗可以出餐了」和「这碗还在路上」。
         const labelColor = done ? new Color(150, 216, 160, 255) : new Color(228, 220, 204, 255);
-        this.setItemLabel(labelIndex, point, this.ingredientShortNameOfDish(item.dishId), 20, labelColor, point.y + 34);
+        this.setItemLabel(
+            labelIndex,
+            point,
+            this.ingredientShortNameOfDish(item.dishId),
+            20,
+            labelColor,
+            point.y + 34 * k,
+        );
     }
 
     /** 甜品名取前两字，画在带上的成品旁边。 */
@@ -1153,21 +1272,29 @@ export class WorldView extends Component {
         }
 
         const overBin = isBinDropHit(point.x, point.y);
+        const k = worldScaleValue();
         g.fillColor = new Color(0, 0, 0, 60);
-        g.circle(point.x, point.y + 6, 54);
+        g.circle(point.x, point.y + 6 * k, 54 * k);
         g.fill();
 
         if (item.kind === 'ingredient') {
             g.fillColor = new Color(214, 176, 108, 240);
-            g.roundRect(point.x - 34, point.y - 34, 68, 68, 14);
+            g.roundRect(point.x - 34 * k, point.y - 34 * k, 68 * k, 68 * k, 14 * k);
             g.fill();
         } else {
-            this.drawContainer(g, point.x, point.y, item.containerKind, item.complete ? item.dishId : null, BELT_ITEM_SCALE);
+            this.drawContainer(
+                g,
+                point.x,
+                point.y,
+                item.containerKind,
+                item.complete ? item.dishId : null,
+                BELT_ITEM_SCALE * k,
+            );
         }
 
-        g.lineWidth = overBin ? 5 : 3;
+        g.lineWidth = (overBin ? 5 : 3) * k;
         g.strokeColor = overBin ? new Color(246, 210, 128, 255) : new Color(255, 250, 240, 200);
-        g.circle(point.x, point.y, 52);
+        g.circle(point.x, point.y, 52 * k);
         g.stroke();
     }
 

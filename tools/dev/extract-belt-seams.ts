@@ -16,8 +16,10 @@ import { execFileSync } from 'node:child_process';
 import { artToDesign, BELT_CENTER } from '../../assets/scripts/presentation/world/beltArt';
 
 const ART = 'design/art-spec/generated-concepts/chinese_boba_line/isolated_belt_lines_only.png';
+const BELT_ART = 'assets/resources/art/scene/belt_iso.png';
 
 // 用 python 提取线段（PIL + numpy），比在 TS 里读像素省事。
+// 顺便沿每条线的方向往外射线，取带子 alpha 的最后一点当外轮廓。
 const py = `
 import json
 from PIL import Image
@@ -51,10 +53,46 @@ for y in range(H):
                 out.append([mx, my,
                             mx + d[0] * t.min(), my + d[1] * t.min(),
                             mx + d[0] * t.max(), my + d[1] * t.max()])
+
+# 带子 alpha（已经是抠好的透明底 PNG）
+belt = np.array(Image.open(${JSON.stringify(BELT_ART)}).convert('RGBA'))[..., 3]
+BH, BW = belt.shape
+
+def raycast(mx, my, dx, dy):
+    """从带面中点沿外法线走，返回最后一个不透明像素。"""
+    last = (mx, my)
+    t = 0.0
+    while t < 420:
+        x, y = mx + dx * t, my + dy * t
+        xi, yi = int(round(x)), int(round(y))
+        if xi < 0 or yi < 0 or xi >= BW or yi >= BH:
+            break
+        if belt[yi, xi] < 40:
+            break
+        last = (x, y)
+        t += 0.5
+    return last
+
+for s in out:
+    dx = s[4] - s[2]
+    dy = s[5] - s[3]
+    n = (dx * dx + dy * dy) ** 0.5 or 1.0
+    dx, dy = dx / n, dy / n
+    # 主轴的符号是任意的，射线方向必须显式挑「背离环心」的那一头，
+    # 否则往洞里走，一出门就撞到内洞的透明区，测出来的「外沿」其实是洞口边。
+    # 只影响射线，不改 s[2..5] —— 表里的内/外端点顺序还管着分格线的高光朝向。
+    ox, oy = (dx, dy)
+    if dx * (s[0] - 695.7) + dy * (s[1] - 355.9) < 0:
+        ox, oy = -dx, -dy
+    bx, by = raycast(s[0], s[1], ox, oy)
+    # 一并带上「向外的单位法线」= 射线的方向，省得运行时再从点序推一次。
+    s.extend([bx, by, ox, oy])
+
 print(json.dumps(out))
 `;
 const raw = execFileSync('python', ['-c', py], { encoding: 'utf8', maxBuffer: 1 << 26 });
-const segs: [number, number, number, number, number, number][] = JSON.parse(raw);
+type Seg = [number, number, number, number, number, number, number, number, number, number];
+const segs: Seg[] = JSON.parse(raw);
 
 /** 用「从环心出发的角度」排序即可 —— 环是凸的，角度顺序就是沿环顺序。 */
 const withAngle = segs.map((s) => {
@@ -81,6 +119,17 @@ const rows = ordered.map(({ s }) => {
     const outer = artToDesign(s[4], s[5]);
     const mid = artToDesign(s[0], s[1]);
     return [mid.x, mid.y, inner.x, inner.y, outer.x, outer.y].map((v) => Number(v.toFixed(2)));
+});
+
+/**
+ * 外轮廓点：射线的落点 + 该处向外的单位法线。
+ * 法线直接取「内端点 → 外端点」的方向，换算到设计坐标时 y 要取反（美术像素 y 向下）。
+ */
+const outerRows = ordered.map(({ s }) => {
+    const p = artToDesign(s[6], s[7]);
+    // 法线是「射线方向」而不是「内端点→外端点」：表里内/外端点的先后由 PCA 主轴决定，
+    // 有一半的行是反的，拿来当法线会出现朝内的高光。美术像素 y 向下，换算要取反。
+    return [p.x, p.y, s[8], -s[9]].map((v) => Number(v.toFixed(3)));
 });
 
 const body = `/**
@@ -112,6 +161,19 @@ export interface BeltSeam {
 /** 每项依次是 cx, cy, ix, iy, ox, oy（紧凑存，减少文件体积）。 */
 export const BELT_SEAM_ROWS: readonly (readonly number[])[] = [
 ${rows.map((r) => `    [${r.join(', ')}],`).join('\n')}
+];
+
+/**
+ * 带子的**外轮廓**：沿每条分格线方向（内→外）射一条线，取遇到透明前的最后一点。
+ *
+ * 料理台要贴着带子摆，就必须知道带子真正的边在哪。早期用「走道中心线半径 × 1.06」估，
+ * 但带子是圆角菱形、外沿还有一圈立面和挡板，那个比例在边中段偏小、拐角处偏大，
+ * 结果四个台子两个压进带子、两个飘在半空。这里直接量美术的 alpha 边界，就没有估的了。
+ *
+ * 每项依次是 x, y, nx, ny：轮廓点（设计坐标）+ 该处向外的单位法线。
+ */
+export const BELT_OUTER_ROWS: readonly (readonly number[])[] = [
+${outerRows.map((r) => `    [${r.join(', ')}],`).join('\n')}
 ];
 `;
 writeFileSync('assets/scripts/presentation/world/beltSeams.ts', body, 'utf8');
