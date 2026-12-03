@@ -12,6 +12,8 @@ domain/         纯玩法逻辑              -> 不依赖 cc，不依赖 present
 
 **硬规则**：`domain/` 中禁止 `import 'cc'`。违反后，玩法逻辑将无法用 `node --test` 直接验证。
 
+**平台适配（V1.1，分期见 V1.2）**：`infra/` 按 `platforms.csv` 的一行装载形态、画布、倍率、输入、变现、语言。**domain / presentation 不允许直接判断平台 id**，只允许读被注入的布局描述与 `source` 参数。本期只启用 `wxs` / `dys`（P0）；`h5` 为 P1；`steam` 行在配置里登记但 `phase=P2`、不加载，本期不写任何 Steam 分支。规则见 `design/gdd/10_多平台适配与横版布局.md` 5.8 节。
+
 ## 玩法循环（domain 层）
 
 一次开局由 `domain/level/levelSession.ts` 的 `LevelSession` 统一驱动：
@@ -87,7 +89,10 @@ Bootstrap.services.config  →  MainScene → LevelSession
 
 ## 表现层与场景
 
-- `Main` 场景：`Bootstrap`（根）、`Canvas`（World / Hud / Popups / WorldView）、`MainCamera`（挂 `MainScene`）。
+- 两个场景共用同一套节点骨架：`Bootstrap`（根）、`Canvas`（World / Hud / Popups / WorldView）、`MainCamera`（挂 `MainScene`）。
+  - `Main.scene`：原型，`WorldView.formalArt = false`，正交方形环 + 全代码色块；
+  - `MainFormal.scene`：正式，`formalArt = true`，等距菱形环 + 背景/传送带美术图。
+  两者挂同一个组件类，差别只有这一个开关，玩法与命中判定完全共用。
 - `WorldView` 负责方形传送带（两个端口标注）、带上的小料与容器、垃圾桶、飘字、提示与点击分发；订单卡由 `OrderCards` 绘制，底部**台面**与道具按钮由 `PantryBar` 绘制，弹窗基座为 `popups/ModalPanel`。
 - 底部台面是一整行：左侧两个固定容器槽（碗 / 碟），右侧是当前分类页的小料；上方是分类页签（底料 / 小料 / 果料 / 浇头）。
   每页列出该分类下的全部原始原料，本关菜单用不到的置灰。
@@ -95,6 +100,15 @@ Bootstrap.services.config  →  MainScene → LevelSession
   所以超过 5 项的**分类拆成多页**（小料 9 项 → `小料 1/2` 5 个 + `小料 2/2` 4 个）。
   分组与拆页规则在 `world/pantryPages.ts`（纯函数，有单测），页签宽度随页数自适应（`layout.tabWidth`）。
 - 几何与命中判断集中在 `world/layout.ts`（纯 TS，可用 `node --test` 验证）；美术图由 `art/ArtLibrary` 按 `art_map.csv` 加载，缺失时回退到代码绘制。
+- `layout.ts` 有一个模块级模式开关 `setLayoutMode('proto' | 'iso')`，只改「相位 → 屏幕坐标」这一层映射：
+  - `proto`：`beltPoint` 返回正交方环坐标，工作台收在环内侧四角；
+  - `iso`：先把相位整体旋转 `ISO.phaseTurn`，再投影成菱形（`x = (u−v)·halfW/2`，`y = cy − (u+v)·halfH/2`），
+    工作台推到环**外侧**四角 —— 菱形内部是尖孔塞不下方台，而贴着边走会把带面盖住
+    （每边只有 3.5 格，压掉 1.5 格就有近一半格位在某一刻看不见）。
+  切换时 `applyLayoutMode()` 重算 `STATION_BOX` / `STATION_SLOT` / `STATION_STOCK` / `STATION_LAYOUT` / `PORT_POINTS`
+  这些派生常量；组件读的是 `export let` 的活绑定，所以不需要各自重算。
+- 正式场景的三张图（`art/scene/bg_wall` / `bg_floor` / `belt_iso`）走 `resources.load` 而不是 `art_map.csv`：
+  它们是场景底图，不属于内容图。背景切成上下两片 1080×1200，因为单片 1080×2400 超过默认 2048 纹理上限会被压成半分辨率。
 - 文案统一通过 `presentation/i18n/ui.ts` 按 `ui.*` key 取值；音效由 `audio/Sfx` 按事件名播放，素材缺失时静默。
 - `Workstations` 把四个工作台画在带子内侧的四个角上：每个工作区是一圈两段火候环（内圈 0→50 绿转橙、外圈 50→100 橙转红），
   圆心显示 `已加/共几味`、`√`（做好了）或「焦」；环下是两字甜品名，本关用不到的台画成「本关不用」。`Hud` 显示收入、目标、容器提示与倒计时。

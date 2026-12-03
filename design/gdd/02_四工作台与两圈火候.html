@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【TC】四工作台与两圈火候</title>
+<style>
+:root{
+  --ink:#1f2329; --sub:#646a73; --hint:#8f959e;
+  --line:#dee0e3; --line-soft:#eff0f1; --head:#f2f3f5;
+  --blue:#3370ff; --red:#e33d3d; --bg:#f2f3f5;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.page{
+  max-width:940px; margin:28px auto 80px; background:#fff;
+  border-radius:8px; padding:56px 72px 72px;
+  box-shadow:0 1px 4px rgba(31,35,41,.08);
+}
+h1.title{font-size:28px; line-height:1.45; font-weight:700; margin:0 0 10px; letter-spacing:.2px}
+.meta{font-size:13px; color:var(--hint); margin:0 0 34px; padding-bottom:18px; border-bottom:1px solid var(--line-soft)}
+.meta span+span::before{content:" ｜ "; color:#c9cdd4}
+h2{font-size:22px; font-weight:700; line-height:1.5; margin:38px 0 14px; scroll-margin-top:24px}
+h3{font-size:17px; font-weight:700; line-height:1.6; margin:26px 0 10px; scroll-margin-top:24px}
+h4{font-size:15px; font-weight:700; line-height:1.6; margin:20px 0 8px}
+p{margin:10px 0}
+ul.bul{margin:8px 0; padding:0; list-style:none}
+ul.bul li{position:relative; padding-left:1.05em; margin:4px 0}
+ul.bul li::before{content:"·"; position:absolute; left:.25em; color:var(--ink); font-weight:700}
+ul.bul ul.bul li::before{content:"·"; color:var(--sub)}
+ul.bul ul.bul{margin:2px 0 2px 1.05em}
+.nums{margin:8px 0}
+.num{position:relative; padding-left:1.15em; margin:5px 0}
+.num>.no{position:absolute; left:0; color:var(--ink)}
+.num.sub{color:var(--ink)}
+.num.sub>.no{color:var(--sub)}
+.note{color:var(--hint); font-size:13.5px; margin:8px 0; padding-left:2px}
+hr{border:0; border-top:1px solid var(--line-soft); margin:22px 0}
+strong{font-weight:600}
+.hl{color:var(--red)!important; font-weight:600}
+mark.yhl{
+  background:#fff3a8; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+mark.rhl{
+  background:#ffd5d5; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+del{color:#8f959e; text-decoration:line-through; text-decoration-thickness:1px}
+code{
+  background:#f5f6f7; border-radius:3px; padding:1px 5px; font-size:13px;
+  overflow-wrap:anywhere; word-break:break-all;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+a{color:var(--blue); text-decoration:none}
+a:hover{text-decoration:underline}
+.cb{color:#8f959e; font-size:15px}
+.cb.on{color:var(--blue)}
+table{width:100%; border-collapse:collapse; margin:12px 0 22px; font-size:14px; table-layout:auto}
+th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; line-height:1.7; overflow-wrap:anywhere; word-break:break-word}
+th{background:var(--head); font-weight:600; color:var(--ink); white-space:nowrap}
+tbody tr:hover{background:#fafbfc}
+.table-wrap{overflow-x:auto; margin:12px 0 22px; padding-bottom:2px}
+.table-wrap table{margin:0}
+table.wide{font-size:13.5px}
+table.wide th{white-space:normal; line-height:1.5}
+table.wide th,table.wide td{padding:8px 10px}
+.cl{display:block}
+.ind1{display:block; padding-left:1.2em}
+.end{
+  margin-top:26px; padding-top:12px; border-top:2px solid var(--red);
+  color:var(--red); font-weight:700; letter-spacing:.4px;
+}
+.fig{margin:20px 0 6px; padding:4px 0; overflow-x:auto}
+.fig svg{width:100%; height:auto; display:block}
+.figcap{color:var(--hint); font-size:13px; margin:0 0 20px; text-align:center}
+pre.code{
+  background:#f5f6f7; border-radius:4px; padding:12px 14px; overflow-x:auto;
+  font-size:13px; line-height:1.6; margin:12px 0 18px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+.toc{
+  position:fixed; top:96px; right:max(20px, calc((100vw - 940px)/2 - 186px));
+  width:170px; font-size:13px; color:var(--hint);
+}
+.toc .t{font-weight:600; color:var(--sub); margin-bottom:8px}
+.toc a{display:block; color:var(--sub); padding:3px 0 3px 10px; border-left:2px solid var(--line); line-height:1.5}
+.toc a:hover{color:var(--blue); border-color:var(--blue); text-decoration:none}
+.toc a.active{color:var(--blue); border-color:var(--blue); font-weight:600}
+@media (max-width:1360px){.toc{display:none}}
+@media (max-width:720px){
+  .page{margin:0; border-radius:0; padding:28px 20px 56px}
+  h1.title{font-size:23px} h2{font-size:19px} h3{font-size:16px}
+  table{font-size:13px} th,td{padding:7px 8px}
+}
+@media print{
+  body{background:#fff}
+  .page{box-shadow:none; margin:0; max-width:none; padding:0}
+  .toc{display:none}
+  h2,h3{break-after:avoid}
+  table,tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<nav class="toc"><div class="t">目录</div><a href="#sec1" data-id="sec1">1.变更记录</a><a href="#sec2" data-id="sec2">2.项目背景</a><a href="#sec3" data-id="sec3">3.方案概述</a><a href="#sec4" data-id="sec4">4.功能流程设计</a><a href="#sec5" data-id="sec5">5.规则定义</a><a href="#sec6" data-id="sec6">6.交互与体验设计</a><a href="#sec7" data-id="sec7">7.异常与边界处理</a><a href="#sec8" data-id="sec8">8.关联系统</a><a href="#sec9" data-id="sec9">9.配置</a><a href="#sec10" data-id="sec10">10.GM工具</a><a href="#sec11" data-id="sec11">11.资源需求</a><a href="#sec12" data-id="sec12">12.打点需求</a><a href="#sec13" data-id="sec13">13.多端适配</a></nav>
+<article class="page">
+<h1 class="title">【TC】四工作台与两圈火候</h1>
+<div class="meta"><span>嘻嘻</span><span>2026年12月02日 创建</span></div>
+<div class="note">本文依据当前工程实现（commit <code>c601b28</code>）重写，数值以 <code>domain/station/workstation.ts</code> 为准。</div>
+<h2 id="sec1">1.变更记录</h2>
+<table><thead><tr><th><span class="cl">版本</span></th><th><span class="cl">作者</span></th><th><span class="cl">日期</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">V1.0</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">创建文档，规范四工作台、料槽与两圈火候</span></td></tr><tr><td><span class="cl">V1.1</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">增加多端适配：平台矩阵、横版布局与按平台分支的规则（见 10）</span></td></tr><tr><td><span class="cl">V1.2</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">明确平台分期：本期仅竖屏两端，海外 H5 为下一期，Steam 规范冻结不排期</span></td></tr></tbody></table>
+<h2 id="sec2">2.项目背景</h2>
+<p><strong>模块/系统</strong>：主玩法_工作台与火候。</p>
+<p><strong>当前现状</strong>：</p>
+<ul class="bul"><li>带内侧四角各一张台：备料台（相位 0.125，2 个工作区）、灶台（0.375，2 个）、炸炉（0.625，1 个）、蒸笼（0.875，1 个）。</li><li>一道甜品由 <code>dishes.csv</code> 的 <code>station</code> 列固定在一张台从头做到尾，不在台间搬家。</li><li>每张台有一个容量 4 的料槽，每份料记录 <code>StockEntry { ingredientId, dishId }</code>，即「为哪道甜品备的」。</li><li>加料必须按 <code>sequence</code> 顺序；每加一味，火候从 50 往回退 <code>6 + 该料工时 × 2.5</code>（上限 46）。</li><li>火候 5 度/秒：第一圈 0→50 为制作中，料齐且回到 50 转 <code>ready</code>（显示 √）；第二圈 50→100 为无人领取，满 100 转 <code>burnt</code>（显示「焦」）。</li></ul>
+<p><strong>问题/机会点</strong>：</p>
+<ul class="bul"><li>炸炉与蒸笼只有 1 个工作区，成品不点走就做不了下一道；第 3 关机器人出现 1 次焦，真人更容易卡在这一格。</li><li>火候第一圈在「第一味料下锅前不升温」，新玩家看到空碗停在 0 度会误以为台子没工作。</li><li>料槽画在台面下方一排小格，只显示数量不显示「为哪道菜备的」；同台两道菜共用一味料时（红豆做红豆沙与双皮奶），玩家无法判断料被谁吃掉。</li></ul>
+<p><strong>目标</strong>：</p>
+<ul class="bul"><li>体验目标：让玩家看懂「容器先上台—逐味下锅—火候回到中线—点走成品」这条四拍节奏。</li><li>数据目标：观察单局焦掉份数、成品停留时长、工作区闲置率、第 3 关流失率。</li></ul>
+<h2 id="sec3">3.方案概述</h2>
+<h3>3.1核心思路</h3>
+<p>容器进入工作区时开启一个工作槽，按配方顺序逐味下锅并以火候回退表现进度；料齐且火候回到 50 即完成，完成后 10 秒内不领取则焦掉。本次不改火候数值，只补齐料槽归属、空碗状态与焦掉前 3 秒的预警表现。</p>
+<table><thead><tr><th><span class="cl">什么功能</span></th><th><span class="cl">干了什么</span></th><th><span class="cl">具体内容</span></th></tr></thead><tbody><tr><td><span class="cl">主玩法_工作台</span></td><td><span class="cl">规则_槽位与归属</span></td><td><span class="cl">2/2/1/1 个工作区；料槽 4 份，按 <code>dishId</code> 区分归属</span></td></tr><tr><td><span class="cl">主玩法_加料</span></td><td><span class="cl">规则_顺序与火候</span></td><td><span class="cl">严格按 <code>sequence</code>；每味退 <code>6 + 工时 × 2.5</code>，上限 46</span></td></tr><tr><td><span class="cl">主玩法_火候</span></td><td><span class="cl">规则_两圈判定</span></td><td><span class="cl">0→50 制作，50→100 糊化，100 焦掉必须点击清理</span></td></tr><tr><td><span class="cl">主玩法_成品</span></td><td><span class="cl">交互_点回带子</span></td><td><span class="cl">点击成品落回本台存取区 ±1 格，不直接交付</span></td></tr></tbody></table>
+<h3>3.2基线版本</h3>
+<p>当前实现即底板：四台固定相位、2/2/1/1 槽位、料槽 4、火候 5 度/秒、两圈判定、成品与焦品都要玩家点击。</p>
+<h3>3.3方案分组</h3>
+<table><thead><tr><th><span class="cl">分组</span></th><th><span class="cl">实验ID</span></th><th><span class="cl">方案</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">—</span></td><td><span class="cl">料槽仅显示数量，火候环无分段预警</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td><td><span class="cl"><strong class="hl">料槽显示归属甜品＋空碗待料态＋焦掉前 3 秒红闪预警，数值不变</strong></span></td></tr></tbody></table>
+<h3>3.4应用范围</h3>
+<table><thead><tr><th colspan="2"><span class="cl">用户类型</span></th><th colspan="2"><span class="cl">平台</span></th></tr></thead><tbody><tr><td><span class="cl"><span class="cb on">☑</span> 新增用户</span></td><td><span class="cl"><span class="cb on">☑</span> 活跃用户</span></td><td><span class="cl"><span class="cb on">☑</span> 微信小游戏（P0）</span></td><td><span class="cl"><span class="cb on">☑</span> 抖音小游戏（P0）</span></td></tr><tr><td><span class="cl"><span class="cb on">☑</span> 回流用户</span></td><td>&nbsp;</td><td><span class="cl"><span class="cb on">☑</span> 海外 H5（P1）</span></td><td><span class="cl">◐ Steam（P2）</span></td></tr></tbody></table>
+<div class="note"><span class="cb on">☑</span> = 已排期（P0 本期 / P1 下一期）；◐ = 规范已定义、不排研发排期（P2）。期次定义见 10 号文档 5.8 节。</div>
+<h2 id="sec4">4.功能流程设计</h2>
+<h3>4.1流程描述</h3>
+<p><strong>入口条件</strong>：容器已绑定的甜品属于本台，且本台至少有一个空工作区。</p>
+<p><strong>核心流程</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>容器转进本台存取区，<code>placeContainer</code> 占用一个空槽，火候置 0。</div><div class="num"><span class="no">2.</span>立即执行一次 <code>autofill</code>：把料槽里为这道甜品备好的料按顺序倒入，每倒一味退一次火候。</div><div class="num"><span class="no">3.</span>后续小料转进存取区时，若某槽正等这一味则直接下锅；否则若本台在制甜品后面还要这一味，则进料槽。</div><div class="num"><span class="no">4.</span>每次加料后 <code>heat = 50 - knock</code>，火候继续以 5 度/秒升温。</div><div class="num"><span class="no">5.</span>料齐且 <code>heat ≥ 50</code> 时转 <code>ready</code>；玩家点击后成品落回存取区，槽位清空。</div><div class="num"><span class="no">6.</span>若一直不领取，火候继续升到 100 转 <code>burnt</code>；玩家点击清槽后才能接新容器。</div></div>
+<p><strong>结束/结算流程</strong>：</p>
+<ul class="bul"><li>关卡结算时所有工作区停止推进，未领取成品不折算收入。</li><li>复活时清空全部槽位与料槽，不保留半成品。</li><li>焦掉的甜品不产生任何收入，也不返还原料。</li></ul>
+<p><strong>退出与中断</strong>：</p>
+<ul class="bul"><li>切后台时暂停火候与带子，恢复后从原 <code>heat</code> 继续。</li><li>退出关卡时槽位状态丢弃，不写入存档。</li><li>强退重进从本关开头重来。</li></ul>
+<h3>4.2流程图</h3>
+<div class="fig"><svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ah2" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#8f959e"/>
+    </marker>
+  </defs>
+  <rect x="20" y="60" width="150" height="52" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="95" y="83" text-anchor="middle" font-size="13" fill="#1f2329">容器进槽</text>
+  <text x="95" y="100" text-anchor="middle" font-size="12" fill="#646a73">heat = 0</text>
+  <line x1="170" y1="86" x2="218" y2="86" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah2)"/>
+  <rect x="218" y="60" width="160" height="52" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="298" y="83" text-anchor="middle" font-size="13" fill="#1f2329">倒料槽 + 逐味下锅</text>
+  <text x="298" y="100" text-anchor="middle" font-size="12" fill="#646a73">heat = 50 - knock</text>
+  <line x1="378" y1="86" x2="426" y2="86" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah2)"/>
+  <polygon points="500,52 574,86 500,120 426,86" fill="#fff" stroke="#3370ff"/>
+  <text x="500" y="82" text-anchor="middle" font-size="12" fill="#1f2329">料齐且</text>
+  <text x="500" y="97" text-anchor="middle" font-size="12" fill="#1f2329">heat ≥ 50</text>
+  <line x1="574" y1="70" x2="632" y2="52" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah2)"/>
+  <text x="600" y="48" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">是</text>
+  <rect x="632" y="26" width="220" height="52" rx="9" fill="#f2f7ff" stroke="#a9c4ff"/>
+  <text x="742" y="49" text-anchor="middle" font-size="13" fill="#1f2329">ready（√）</text>
+  <text x="742" y="66" text-anchor="middle" font-size="12" fill="#646a73">10 秒内点击领取</text>
+  <line x1="574" y1="102" x2="632" y2="120" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah2)"/>
+  <text x="600" y="128" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">否</text>
+  <rect x="632" y="104" width="220" height="52" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="742" y="127" text-anchor="middle" font-size="13" fill="#1f2329">继续升温</text>
+  <text x="742" y="144" text-anchor="middle" font-size="12" fill="#646a73">50 → 100 第二圈</text>
+  <path d="M742 156 L742 200" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah2)"/>
+  <rect x="632" y="200" width="220" height="52" rx="9" fill="#fff5f5" stroke="#eeb4b4"/>
+  <text x="742" y="223" text-anchor="middle" font-size="13" fill="#1f2329">burnt（焦）</text>
+  <text x="742" y="240" text-anchor="middle" font-size="12" fill="#646a73">必须点击清槽</text>
+  <path d="M632 226 L560 226" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah2)"/>
+  <text x="596" y="219" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">点击</text>
+  <rect x="384" y="200" width="176" height="52" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="472" y="223" text-anchor="middle" font-size="13" fill="#1f2329">槽位清空</text>
+  <text x="472" y="240" text-anchor="middle" font-size="12" fill="#646a73">可接新容器</text>
+</svg></div>
+<div class="figcap">图 4-1　单个工作区的状态流转</div>
+<h2 id="sec5">5.规则定义</h2>
+<h3>5.1工作区与容器上台</h3>
+<p><strong>【工作区】</strong>：定义：一张台可同时容纳的容器数，每个工作区独立记录容器、配方进度与火候。备料台与灶台各 2 个，炸炉与蒸笼各 1 个。</p>
+<ul class="bul"><li>算什么：容器所属甜品 <code>station</code> 与本台一致，且本台 <code>freeSlots &gt; 0</code>。</li><li>不算什么：容器属于别的台、本台槽位被成品或焦品占满、容器已 <code>complete</code>。</li></ul>
+<p><strong>关键状态</strong>：<code>slots[capacity]</code>、每槽 <code>containerId / dishId / build / heat / state</code>。随本局保存，结算、复活、退出时清空。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>空槽且甜品属于本台 → 收上台，<code>state=cooking</code>，<code>heat=0</code>。</div><div class="num"><span class="no">2.</span>无空槽 → 容器继续随带子转，不排队、不暂存。</div><div class="num"><span class="no">3.</span>容器带 <code>complete=true</code> → 不接收，直接放行到出餐口。</div></div>
+<h3>5.2料槽与备料</h3>
+<p><strong>【料槽】</strong>：定义：每台容量 4 的备料缓冲，每份记 <code>ingredientId</code> 与 <code>dishId</code>；只收「本台在制甜品后面还缺这一味」的料。</p>
+<ul class="bul"><li>算什么：台上有 <code>cooking</code> 容器；该甜品剩余配方包含这一味；同一道甜品的同一味不重复备；料槽未满。</li><li>不算什么：台上无容器、成品已 ready、槽是 burnt、该甜品已不需要这一味、料槽已满。</li></ul>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>料进入存取区时先看 <code>hasWorkingContainer</code>；为假一律不收，料继续转。</div><div class="num"><span class="no">2.</span>为真时先找正等这一味的槽（<code>slotExpecting</code>）：有则直接下锅。</div><div class="num"><span class="no">3.</span>没有槽等它时，查 <code>dishWaitingFor</code>：有则进料槽；无则不收。</div><div class="num"><span class="no">4.</span>同一份料可填「原始原料」或「其切配产物」两种配方格（<code>stockFills</code>），例：芒果可填芒果粒。</div></div>
+<h3>5.3火候与完成</h3>
+<p><strong>【火候】</strong>：定义：0～100 的连续值，5 度/秒升温；0→50 为第一圈，50→100 为第二圈。</p>
+<p><strong>【退火量】</strong>：定义：每加一味料把火候从 50 往回退的数值，<code>knock = min(46, 6 + 该料工时 × 2.5)</code>；工时为切配时长或烹饪时长，直接可用的料为 0。</p>
+<table><thead><tr><th><span class="cl">原料</span></th><th><span class="cl">工时（秒）</span></th><th><span class="cl">退火量</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">红豆</span></td><td><span class="cl">3.6（煮）</span></td><td><span class="cl">15.0</span></td><td><span class="cl">退到 35，需再走 3 秒回中线</span></td></tr><tr><td><span class="cl">西米</span></td><td><span class="cl">2.5（煮）</span></td><td><span class="cl">12.3</span></td><td><span class="cl">小数进一位</span></td></tr><tr><td><span class="cl">仙草冻</span></td><td><span class="cl">0</span></td><td><span class="cl">6.0</span></td><td><span class="cl">直接可用，退得最少</span></td></tr><tr><td><span class="cl">芒果粒</span></td><td><span class="cl">0.9（切配产物按 0 计）</span></td><td><span class="cl">6.0</span></td><td><span class="cl">配方写产物，退火按产物计</span></td></tr><tr><td><span class="cl">炸鲜奶</span></td><td><span class="cl">2.9（炸）</span></td><td><span class="cl">13.3</span></td><td><span class="cl">—</span></td></tr></tbody></table>
+<p><strong>关键状态</strong>：<code>slot.heat</code>、<code>slot.state</code>、<code>build.placedIngredientIds</code>、<code>build.isComplete</code>。随本局保存。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>第一味料下锅前不升温，空碗可无限等待。</div><div class="num"><span class="no">2.</span>加料后 <code>heat = 50 - knock</code>，低于 50；料未齐时继续升温，但不会转 <code>ready</code>。</div><div class="num"><span class="no">3.</span>料齐且 <code>heat ≥ 50</code> → <code>ready</code>；料齐但 <code>heat &lt; 50</code> → 继续 <code>cooking</code>。</div><div class="num"><span class="no">4.</span><code>heat ≥ 100</code> → <code>burnt</code>，优先级高于 <code>ready</code>。</div><div class="num"><span class="no">5.</span><code>ready</code> 后仍继续升温，10 秒后到 100 变焦。</div></div>
+<h3>5.4领取与清槽</h3>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>点击 <code>ready</code> 槽：<code>takeReady</code> 返回槽数据，成品落回本台存取区；落点无空位时成品留在台上，不消失。</div><div class="num"><span class="no">2.</span>点击 <code>cooking</code> 槽：无响应，不打断制作。</div><div class="num"><span class="no">3.</span>点击 <code>burnt</code> 槽：<code>clearBurnt</code> 清空槽位，无收入、无返还。</div><div class="num"><span class="no">4.</span>点击空槽：无响应。</div></div>
+<h2 id="sec6">6.交互与体验设计</h2>
+<p><strong>视觉改动</strong>：</p>
+<ul class="bul"><li>每个工作区画两段同心环：内圈 0→50 绿转橙，外圈 50→100 橙转红；圆心显示「已加/共几味」，完成后显示 √，焦掉显示「焦」。</li><li>环下方写两字甜品名；本关用不到的台整台置灰并写「本关不用」。</li><li>料槽画在台面下方一排 4 个小格，格内显示原料图标与数量角标；目标版本在角标旁加 2 字甜品前缀，区分归属。</li><li>火候进入 80 以上时外圈红环以 1 秒周期轻微呼吸，强度不高于订单卡的红色警告。</li><li>加料时圆心飘一次「-12」式退火数字，200 毫秒淡出；不附加发光或扫光。</li></ul>
+<p><strong>交互改动</strong>：</p>
+<ul class="bul"><li>点击成品即领取，不做长按或拖拽；点击焦品即清理，不弹二次确认。</li><li>领取与清理共用同一命中区（整个工作区圆形），避免两个小按钮误触。</li><li>领取后若带子无空位，成品留在台上并给一次抖动，不丢失。</li></ul>
+<p><strong>反馈机制</strong>：</p>
+<p><span class="cb on">☑</span>动效：容器上台、逐味下锅、退火数字、ready 环收束、焦掉红闪。</p>
+<p><span class="cb on">☑</span>音效：上台、下锅、完成、焦掉、清理，遵循项目音效开关。</p>
+<p><span class="cb">☐</span>震动</p>
+<p><span class="cb on">☑</span>高亮提示：可领取 √ 高亮、焦品红环、料槽满格角标。</p>
+<h2 id="sec7">7.异常与边界处理</h2>
+<p><strong>网络异常</strong>：工作台为纯本地逻辑，断网不影响制作与领取；不依赖任何服务端计时。</p>
+<p><strong>功能异常</strong>：台面美术缺失时回退为代码绘制的圆环与色块，火候与槽位状态照常；音效缺失时静默，保留视觉。</p>
+<p><strong>极端操作</strong>：同一帧连续点击成品与焦品时，按槽位状态逐个判定，已领取的槽不再响应；成品领取时整条带满则留在台上，不重复领取、不叠加、不丢失。</p>
+<p><strong>降级策略</strong>：<code>STATION_SLOT_CAPACITY</code> 配置异常时按 2/2/1/1 兜底；配方引用了不存在的原料时校验层直接阻断导出，运行时不加载该关；任何表现异常不阻断制作与出餐。</p>
+<h2 id="sec8">8.关联系统</h2>
+<ul class="bul"><li>传送带与存取区（01）</li><li>容器与订单绑定（04）</li><li>订单与耐心（03）</li><li>配置表与校验（08）</li></ul>
+<h2 id="sec9">9.配置</h2>
+<table><thead><tr><th><span class="cl">实验序号</span></th><th><span class="cl">实验内容</span></th><th><span class="cl">配置项1：工作区数</span></th><th><span class="cl">配置项2：料槽容量</span></th><th><span class="cl">配置项3：升温速度（度/秒）</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">2/2/1/1</span></td><td><span class="cl">备料 2、灶 2、炸 1、蒸 1</span></td><td><span class="cl">4</span></td><td><span class="cl">5</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">仅表现补充</span></td><td><span class="cl">同上</span></td><td><span class="cl">4</span></td><td><span class="cl">5</span></td></tr><tr><td><span class="cl">备选方案</span></td><td><span class="cl">放宽炸炉/蒸笼</span></td><td><span class="cl">炸 2、蒸 2</span></td><td><span class="cl">4</span></td><td><span class="cl">5</span></td></tr></tbody></table>
+<p>共用配置：<code>COOK_READY=50</code>、<code>COOK_BURN=100</code>、<code>KNOCK_MIN=6</code>、<code>KNOCK_PER_SECOND=2.5</code>、<code>KNOCK_MAX=46</code>；配方顺序由 <code>dishes.csv</code> 的 <code>sequence</code> 决定。</p>
+<h2 id="sec10">10.GM工具</h2>
+<ul class="bul"><li>工作台状态：查看四台槽位、火候、料槽明细与归属甜品；强制把指定槽设为 <code>ready</code> 或 <code>burnt</code>。</li><li>加料测试：向指定台注入指定原料，验证顺序拒绝、切配产物填格与料槽归属。</li><li>火候调速：临时把升温速度设为 1×／5×／20×，验证两圈时序与焦掉。</li><li>槽位扩容：临时把炸炉/蒸笼改为 2 格，验证界面自动排两槽。</li><li>清台：清空指定台的槽位与料槽，用于重复验证。</li></ul>
+<h2 id="sec11">11.资源需求</h2>
+<table><thead><tr><th><span class="cl">类别</span></th><th><span class="cl">需求量</span></th><th><span class="cl">备注</span></th></tr></thead><tbody><tr><td><span class="cl">多语言</span></td><td><span class="cl">8 条</span></td><td><span class="cl">四台名称、本关不用、空台待料、料 n、焦了</span></td></tr><tr><td><span class="cl">原画</span></td><td><span class="cl">0</span></td><td><span class="cl">台面由程序绘制，正式版见 09</span></td></tr><tr><td><span class="cl">3D</span></td><td><span class="cl">0</span></td><td><span class="cl">2D 项目</span></td></tr><tr><td><span class="cl">UI</span></td><td><span class="cl">4</span></td><td><span class="cl">火候环两段、料槽格、数量角标、甜品名条</span></td></tr><tr><td><span class="cl">特效</span></td><td><span class="cl">4</span></td><td><span class="cl">上台、下锅、退火数字、焦掉红闪</span></td></tr><tr><td><span class="cl">音效</span></td><td><span class="cl">5</span></td><td><span class="cl">上台、下锅、完成、焦掉、清理</span></td></tr><tr><td><span class="cl">UE</span></td><td><span class="cl">1</span></td><td><span class="cl">工作台走查稿</span></td></tr></tbody></table>
+<h3>11.1动效需求</h3>
+<p><strong>通用要求</strong>：</p>
+<ul class="bul"><li>完整流程：入场（渐显）→一次性主体表现→退场（淡出）→资源回收，不循环播放。</li><li>入场时机：容器上台与带子到位同帧；下锅反馈延后不超过 2 帧。</li><li>时长与强度：退火数字 200 毫秒、ready 收束 300 毫秒、焦掉红闪 600 毫秒，强度接近。</li><li>展示与操作：全部限制在工作台圆形范围内，不遮挡相邻台与带子。</li><li>连续触发：同帧多味下锅时退火数字合并显示一次，不叠加、不排队。</li><li>中断兜底：结算或复活时淡出回收，不硬切。</li><li>资源回收：退场完成或中断后统一回收。</li></ul>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:7.08%"><col style="width:11.50%"><col style="width:11.50%"><col style="width:14.16%"><col style="width:23.01%"><col style="width:7.08%"><col style="width:11.50%"><col style="width:7.08%"><col style="width:7.08%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">动效分类</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">动效需求具体数量</span></th><th><span class="cl">流程</span></th><th><span class="cl">适用实验组</span></th><th><span class="cl">完成录屏</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">状态类</span></td><td><span class="cl">容器上台</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：容器缩小落入槽心。主体：环从 0 起亮。退场：无。</span></td><td><span class="cl">×1</span></td><td><span class="cl">容器被收上台时播放</span></td><td><span class="cl">全部</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">数值类</span></td><td><span class="cl">退火数字</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：数字上浮 12px。主体：停留 80 毫秒。退场：淡出。</span></td><td><span class="cl">×1</span></td><td><span class="cl">每次下锅播放</span></td><td><span class="cl">全部</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">状态类</span></td><td><span class="cl">ready 收束</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：双环向 50 收拢。主体：√ 弹出。退场：保持。</span></td><td><span class="cl">×1</span></td><td><span class="cl">转 ready 时播放</span></td><td><span class="cl">全部</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">警告类</span></td><td><span class="cl">焦掉红闪</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：红环闪 2 次。主体：显示「焦」。退场：常亮。</span></td><td><span class="cl">×1</span></td><td><span class="cl">转 burnt 时播放</span></td><td><span class="cl">全部</span></td><td><span class="cl">—</span></td></tr></tbody></table></div>
+<h3>11.2音效需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:8.70%"><col style="width:14.13%"><col style="width:17.39%"><col style="width:14.13%"><col style="width:28.26%"><col style="width:8.70%"><col style="width:8.70%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">音频命名</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">需求数量</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">容器上台</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_station_place</span></td><td><span class="cl">轻落台声；约 0.2 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">下锅</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_station_feed</span></td><td><span class="cl">短促入锅声；约 0.15 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">制作完成</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_dish_ready</span></td><td><span class="cl">轻升阶提示；约 0.4 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">焦掉</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_dish_burnt</span></td><td><span class="cl">低沉失败声；约 0.5 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">5</span></td><td><span class="cl">清理焦品</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_dish_clear</span></td><td><span class="cl">刮擦声；约 0.25 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr></tbody></table></div>
+<h3>11.3美术需求</h3>
+<table><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示</span></th><th><span class="cl">说明</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">四台台面</span></td><td><span class="cl">—</span></td><td><span class="cl">备料台、灶台、炸炉、蒸笼各 1，含空台/在制/不用三态</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">料槽格</span></td><td><span class="cl">—</span></td><td><span class="cl">4 格底框，可九宫格</span></td><td><span class="cl">全部</span></td></tr></tbody></table>
+<h3>11.4多语言需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:9.52%"><col style="width:15.48%"><col style="width:19.05%"><col style="width:30.95%"><col style="width:15.48%"><col style="width:9.52%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考视频</span></th><th><span class="cl">说明</span></th><th><span class="cl">多语言Key</span></th><th><span class="cl">涉及实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">备料台</span></td><td><span class="cl">—</span></td><td><span class="cl">台名</span></td><td><span class="cl">station.prepare</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">灶台</span></td><td><span class="cl">—</span></td><td><span class="cl">台名</span></td><td><span class="cl">station.stove</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">炸炉</span></td><td><span class="cl">—</span></td><td><span class="cl">台名</span></td><td><span class="cl">station.fryer</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">蒸笼</span></td><td><span class="cl">—</span></td><td><span class="cl">台名</span></td><td><span class="cl">station.boiler</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">5</span></td><td><span class="cl">本关不用</span></td><td><span class="cl">—</span></td><td><span class="cl">置灰态</span></td><td><span class="cl">station.unused</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">6</span></td><td><span class="cl">焦了</span></td><td><span class="cl">—</span></td><td><span class="cl">焦品标签</span></td><td><span class="cl">station.burned</span></td><td><span class="cl">全部</span></td></tr></tbody></table></div>
+<h3>11.5配置表需求</h3>
+<p>沿用 <code>dishes.csv</code> 的 <code>station</code>、<code>sequence</code>、<code>container</code> 三列；<code>ingredients.csv</code> 的 <code>cook_seconds</code>、<code>prep_seconds</code>、<code>prepared_result</code> 决定退火量与切配产物。本期不新增字段；若料槽容量要按关卡配置，再在 <code>levels.csv</code> 增加 <code>stock_capacity</code>。</p>
+<h2 id="sec12">12.打点需求</h2>
+<p>通用参数：<code>level_number</code>、<code>exp_group</code>、<code>config_version</code>、<code>session_id</code>。</p>
+<table><thead><tr><th><span class="cl">界面名称</span></th><th><span class="cl">界面</span></th><th><span class="cl">具体需求</span></th></tr></thead><tbody><tr><td><span class="cl">工作台</span></td><td><span class="cl">截图（红框标出四台与料槽）</span></td><td><span class="cl">1. 容器上台次数。</span><span class="cl">a. 上报时机：<code>placeContainer</code> 成功时。</span><span class="cl">b. 事件名：<code>station_place_container</code></span><span class="cl">附带：<code>station_role</code>、<code>dish_id</code>、<code>slot_index</code>。</span><span class="cl">2. 小料下锅次数。</span><span class="cl">a. 上报时机：<code>feed</code> 成功时。</span><span class="cl">b. 事件名：<code>station_feed</code></span><span class="cl">附带：<code>station_role</code>、<code>ingredient_id</code>、<code>heat_before</code>。</span></td></tr><tr><td><span class="cl">工作台（逻辑事件）</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 甜品完成次数。</span><span class="cl">a. 上报时机：转 <code>ready</code> 时。</span><span class="cl">b. 事件名：<code>dish_ready</code></span><span class="cl">附带：<code>station_role</code>、<code>dish_id</code>、<code>cook_seconds</code>。</span><span class="cl">2. 焦掉次数。</span><span class="cl">a. 上报时机：转 <code>burnt</code> 时。</span><span class="cl">b. 事件名：<code>dish_burnt</code></span><span class="cl">附带：<code>station_role</code>、<code>dish_id</code>、<code>ready_hold_seconds</code>。</span></td></tr><tr><td><span class="cl">工作台（领取）</span></td><td><span class="cl">截图（红框标出 √ 与焦品）</span></td><td><span class="cl">1. 成品领取次数。</span><span class="cl">a. 上报时机：点击 <code>ready</code> 槽成功时。</span><span class="cl">b. 事件名：<code>dish_claim</code></span><span class="cl">附带：<code>station_role</code>、<code>dish_id</code>、<code>place_result</code>（成功/无空位）。</span><span class="cl">2. 焦品清理次数。</span><span class="cl">a. 上报时机：<code>clearBurnt</code> 成功时。</span><span class="cl">b. 事件名：<code>dish_clear_burnt</code></span><span class="cl">附带：<code>station_role</code>、<code>dish_id</code>。</span></td></tr></tbody></table>
+<h2 id="sec13">13.多端适配</h2>
+<div class="note">期次：横版规则自 P1 生效；文中标「P2」的条目仅冻结规范、本期不实现，细则见 10 号文档 5.8 节。</div>
+<p>工作台的三态表达与火候规则与平台无关，只调尺寸与排列。</p>
+<ul class="bul"><li><strong>台面</strong>：带子 720 时台面 180，带子 640 时 160，等比缩放。</li><li><strong>料槽</strong>：每台 4 格不变；横版横向排布、竖版纵向排布，格内显示 <code>dishId</code> 的顺序不变。</li><li><strong>火候环</strong>：始终由程序绘制，不因 2× 倍率改成位图，保证 50 / 100 两阈值与两圈节奏在四端一致。</li><li><strong>悬停</strong>：Steam 上指针停留显示料槽内容与剩余时间，触摸端不出现（P2）。</li></ul>
+<p>细则见 10 第 5.3、5.4 节。</p>
+<div class="end">NO CONTENTS BELOW THIS AREA</div>
+</article>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  var heads=links.map(function(a){return document.getElementById(a.dataset.id);}).filter(Boolean);
+  if(!heads.length) return;
+  function onScroll(){
+    var y=window.scrollY+120, cur=heads[0];
+    heads.forEach(function(h){ if(h.offsetTop<=y) cur=h; });
+    links.forEach(function(a){ a.classList.toggle('active', a.dataset.id===cur.id); });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+})();
+</script>
+</body>
+</html>

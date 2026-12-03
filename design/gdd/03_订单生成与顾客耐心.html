@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【TC】订单生成与顾客耐心</title>
+<style>
+:root{
+  --ink:#1f2329; --sub:#646a73; --hint:#8f959e;
+  --line:#dee0e3; --line-soft:#eff0f1; --head:#f2f3f5;
+  --blue:#3370ff; --red:#e33d3d; --bg:#f2f3f5;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.page{
+  max-width:940px; margin:28px auto 80px; background:#fff;
+  border-radius:8px; padding:56px 72px 72px;
+  box-shadow:0 1px 4px rgba(31,35,41,.08);
+}
+h1.title{font-size:28px; line-height:1.45; font-weight:700; margin:0 0 10px; letter-spacing:.2px}
+.meta{font-size:13px; color:var(--hint); margin:0 0 34px; padding-bottom:18px; border-bottom:1px solid var(--line-soft)}
+.meta span+span::before{content:" ｜ "; color:#c9cdd4}
+h2{font-size:22px; font-weight:700; line-height:1.5; margin:38px 0 14px; scroll-margin-top:24px}
+h3{font-size:17px; font-weight:700; line-height:1.6; margin:26px 0 10px; scroll-margin-top:24px}
+h4{font-size:15px; font-weight:700; line-height:1.6; margin:20px 0 8px}
+p{margin:10px 0}
+ul.bul{margin:8px 0; padding:0; list-style:none}
+ul.bul li{position:relative; padding-left:1.05em; margin:4px 0}
+ul.bul li::before{content:"·"; position:absolute; left:.25em; color:var(--ink); font-weight:700}
+ul.bul ul.bul li::before{content:"·"; color:var(--sub)}
+ul.bul ul.bul{margin:2px 0 2px 1.05em}
+.nums{margin:8px 0}
+.num{position:relative; padding-left:1.15em; margin:5px 0}
+.num>.no{position:absolute; left:0; color:var(--ink)}
+.num.sub{color:var(--ink)}
+.num.sub>.no{color:var(--sub)}
+.note{color:var(--hint); font-size:13.5px; margin:8px 0; padding-left:2px}
+hr{border:0; border-top:1px solid var(--line-soft); margin:22px 0}
+strong{font-weight:600}
+.hl{color:var(--red)!important; font-weight:600}
+mark.yhl{
+  background:#fff3a8; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+mark.rhl{
+  background:#ffd5d5; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+del{color:#8f959e; text-decoration:line-through; text-decoration-thickness:1px}
+code{
+  background:#f5f6f7; border-radius:3px; padding:1px 5px; font-size:13px;
+  overflow-wrap:anywhere; word-break:break-all;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+a{color:var(--blue); text-decoration:none}
+a:hover{text-decoration:underline}
+.cb{color:#8f959e; font-size:15px}
+.cb.on{color:var(--blue)}
+table{width:100%; border-collapse:collapse; margin:12px 0 22px; font-size:14px; table-layout:auto}
+th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; line-height:1.7; overflow-wrap:anywhere; word-break:break-word}
+th{background:var(--head); font-weight:600; color:var(--ink); white-space:nowrap}
+tbody tr:hover{background:#fafbfc}
+.table-wrap{overflow-x:auto; margin:12px 0 22px; padding-bottom:2px}
+.table-wrap table{margin:0}
+table.wide{font-size:13.5px}
+table.wide th{white-space:normal; line-height:1.5}
+table.wide th,table.wide td{padding:8px 10px}
+.cl{display:block}
+.ind1{display:block; padding-left:1.2em}
+.end{
+  margin-top:26px; padding-top:12px; border-top:2px solid var(--red);
+  color:var(--red); font-weight:700; letter-spacing:.4px;
+}
+.fig{margin:20px 0 6px; padding:4px 0; overflow-x:auto}
+.fig svg{width:100%; height:auto; display:block}
+.figcap{color:var(--hint); font-size:13px; margin:0 0 20px; text-align:center}
+pre.code{
+  background:#f5f6f7; border-radius:4px; padding:12px 14px; overflow-x:auto;
+  font-size:13px; line-height:1.6; margin:12px 0 18px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+.toc{
+  position:fixed; top:96px; right:max(20px, calc((100vw - 940px)/2 - 186px));
+  width:170px; font-size:13px; color:var(--hint);
+}
+.toc .t{font-weight:600; color:var(--sub); margin-bottom:8px}
+.toc a{display:block; color:var(--sub); padding:3px 0 3px 10px; border-left:2px solid var(--line); line-height:1.5}
+.toc a:hover{color:var(--blue); border-color:var(--blue); text-decoration:none}
+.toc a.active{color:var(--blue); border-color:var(--blue); font-weight:600}
+@media (max-width:1360px){.toc{display:none}}
+@media (max-width:720px){
+  .page{margin:0; border-radius:0; padding:28px 20px 56px}
+  h1.title{font-size:23px} h2{font-size:19px} h3{font-size:16px}
+  table{font-size:13px} th,td{padding:7px 8px}
+}
+@media print{
+  body{background:#fff}
+  .page{box-shadow:none; margin:0; max-width:none; padding:0}
+  .toc{display:none}
+  h2,h3{break-after:avoid}
+  table,tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<nav class="toc"><div class="t">目录</div><a href="#sec1" data-id="sec1">1.变更记录</a><a href="#sec2" data-id="sec2">2.项目背景</a><a href="#sec3" data-id="sec3">3.方案概述</a><a href="#sec4" data-id="sec4">4.功能流程设计</a><a href="#sec5" data-id="sec5">5.规则定义</a><a href="#sec6" data-id="sec6">6.交互与体验设计</a><a href="#sec7" data-id="sec7">7.异常与边界处理</a><a href="#sec8" data-id="sec8">8.关联系统</a><a href="#sec9" data-id="sec9">9.配置</a><a href="#sec10" data-id="sec10">10.GM工具</a><a href="#sec11" data-id="sec11">11.资源需求</a><a href="#sec12" data-id="sec12">12.打点需求</a><a href="#sec13" data-id="sec13">13.多端适配</a></nav>
+<article class="page">
+<h1 class="title">【TC】订单生成与顾客耐心</h1>
+<div class="meta"><span>嘻嘻</span><span>2026年12月02日 创建</span></div>
+<div class="note">本文依据当前工程实现（commit <code>c601b28</code>）重写，数值以 <code>levels.csv</code>、<code>dishes.csv</code> 与 <code>domain/order/order.ts</code> 为准。</div>
+<h2 id="sec1">1.变更记录</h2>
+<table><thead><tr><th><span class="cl">版本</span></th><th><span class="cl">作者</span></th><th><span class="cl">日期</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">V1.0</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">创建文档，规范订单序列、同屏上限、耐心与奖励</span></td></tr><tr><td><span class="cl">V1.1</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">增加多端适配：平台矩阵、横版布局与按平台分支的规则（见 10）</span></td></tr><tr><td><span class="cl">V1.2</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">明确平台分期：本期仅竖屏两端，海外 H5 为下一期，Steam 规范冻结不排期</span></td></tr></tbody></table>
+<h2 id="sec2">2.项目背景</h2>
+<p><strong>模块/系统</strong>：主玩法_订单与顾客耐心。</p>
+<p><strong>当前现状</strong>：</p>
+<ul class="bul"><li>每关的 <code>menu</code> 就是完整订单序列，逐条消耗；菜单长度即本关总订单数（第 1～3 关分别为 12 / 14 / 16 单）。</li><li>同屏订单上限 3 张（<code>MAX_OPEN_ORDERS</code>）；<code>roster_size</code> 若大于 3 会被压到 3。</li><li>生成节奏：第 1 单前 0.2 秒；第 2 单前 4.0 / 5.0 / 5.0 秒；第 3 单起间隔 3.0 / 2.8 / 2.6 秒。槽位满时暂停生成，计时停在 0，菜单不消耗。</li><li>耐心 50～76 秒，宽限恒为 8 秒；耐心耗尽后进入宽限，宽限结束即超时，计 1 次错过并移出订单槽。</li><li>奖励按剩余耐心比例在 <code>min_price</code>～<code>max_price</code> 间线性插值后四舍五入。</li><li>耐心分段：剩余比例 &gt; 0.5 绿、&gt; 0.2 黄、其余红；顾客表情对应 normal / happy / angry / rage。</li></ul>
+<p><strong>问题/机会点</strong>：</p>
+<ul class="bul"><li>第 3 关炸炉与蒸笼单味菜的耐心为 56 / 54 秒，而「容器转到台—补料—做好—点回带—走到出餐口」整条链约 45～50 秒，机器人仍错过 3 单，容错过低。</li><li>订单卡只显示配方与「已备/已下锅」绿块，不显示「已有容器在途」；玩家容易为同一张单重复投容器，直到被在途上限拦下。</li><li>奖励随耐心线性下降到 <code>min_price</code>，但超时前最后 8 秒宽限内仍按最低价结算，玩家缺少「还值不值得救」的判断依据。</li></ul>
+<p><strong>目标</strong>：</p>
+<ul class="bul"><li>体验目标：让玩家在 3 张卡内快速判断「先做哪张、这张还值多少、有没有人在做」。</li><li>数据目标：观察单局错过单数、平均交付耐心比例、订单卡停留时长、第 3 关流失率。</li></ul>
+<h2 id="sec3">3.方案概述</h2>
+<h3>3.1核心思路</h3>
+<p>订单按关卡 <code>menu</code> 顺序生成，同屏最多 3 张；耐心耗尽后给 8 秒宽限，宽限结束判错过。本次不改生成节奏与耐心数值，只补齐订单卡的「在途」状态与「当前价值」显示。</p>
+<table><thead><tr><th><span class="cl">什么功能</span></th><th><span class="cl">干了什么</span></th><th><span class="cl">具体内容</span></th></tr></thead><tbody><tr><td><span class="cl">主玩法_订单生成</span></td><td><span class="cl">规则_序列与上限</span></td><td><span class="cl">按 <code>menu</code> 逐条生成，同屏 3 张，满槽暂停</span></td></tr><tr><td><span class="cl">主玩法_耐心</span></td><td><span class="cl">规则_计时与分段</span></td><td><span class="cl">耐心 + 8 秒宽限；50% / 20% 两档分段</span></td></tr><tr><td><span class="cl">主玩法_奖励</span></td><td><span class="cl">规则_线性插值</span></td><td><span class="cl"><code>round(min + (max-min) × 剩余比例)</code></span></td></tr><tr><td><span class="cl">订单卡</span></td><td><span class="cl">体验_状态可视</span></td><td><span class="cl">增加「在途」角标与实时价值数字</span></td></tr></tbody></table>
+<h3>3.2基线版本</h3>
+<p>当前实现即底板：3 张卡、按序列生成、耐心 + 8 秒宽限、线性插值计价、三段颜色与四种表情。</p>
+<h3>3.3方案分组</h3>
+<table><thead><tr><th><span class="cl">分组</span></th><th><span class="cl">实验ID</span></th><th><span class="cl">方案</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">—</span></td><td><span class="cl">卡片显示菜名、容器、配方、耐心条与金额上限</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td><td><span class="cl"><strong class="hl">增加在途角标与实时价值，金额随耐心下降实时刷新</strong></span></td></tr><tr><td><span class="cl">备选方案</span></td><td><span class="cl">—</span></td><td><span class="cl">第 3 关炸炉/蒸笼单加 8～10 秒耐心（仅调 <code>patience_seconds</code>）</span></td></tr></tbody></table>
+<h3>3.4应用范围</h3>
+<table><thead><tr><th colspan="2"><span class="cl">用户类型</span></th><th colspan="2"><span class="cl">平台</span></th></tr></thead><tbody><tr><td><span class="cl"><span class="cb on">☑</span> 新增用户</span></td><td><span class="cl"><span class="cb on">☑</span> 活跃用户</span></td><td><span class="cl"><span class="cb on">☑</span> 微信小游戏（P0）</span></td><td><span class="cl"><span class="cb on">☑</span> 抖音小游戏（P0）</span></td></tr><tr><td><span class="cl"><span class="cb on">☑</span> 回流用户</span></td><td>&nbsp;</td><td><span class="cl"><span class="cb on">☑</span> 海外 H5（P1）</span></td><td><span class="cl">◐ Steam（P2）</span></td></tr></tbody></table>
+<div class="note"><span class="cb on">☑</span> = 已排期（P0 本期 / P1 下一期）；◐ = 规范已定义、不排研发排期（P2）。期次定义见 10 号文档 5.8 节。</div>
+<h2 id="sec4">4.功能流程设计</h2>
+<h3>4.1流程描述</h3>
+<p><strong>入口条件</strong>：关卡开始，<code>OrderSpawner</code> 已装载本关 <code>menu</code>，订单槽有空位。</p>
+<p><strong>核心流程</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>开局等待 <code>first_order_delay_s</code>（0.2 秒）后生成第 1 单。</div><div class="num"><span class="no">2.</span>第 2 单按 <code>initial_order_delay_s</code>（4.0～5.0 秒）生成；第 3 单起按 <code>order_spawn_gap_s</code>（2.6～3.0 秒）生成。</div><div class="num"><span class="no">3.</span>每帧推进在场订单耐心；剩余比例跌破 0.5、0.2 时切换卡片分段色与表情。</div><div class="num"><span class="no">4.</span>成品在出餐口匹配到订单时结算，按当时剩余比例计价，订单移出并补下一张。</div><div class="num"><span class="no">5.</span>耐心 + 宽限用尽时订单超时，计 1 次错过，进入 <code>missedQueue</code> 与 <code>expiredOrders</code>，槽位当帧补新单。</div></div>
+<p><strong>结束/结算流程</strong>：</p>
+<ul class="bul"><li>收入达到目标立即判胜，剩余订单不再生成与结算。</li><li>菜单耗尽、无在场订单且未达标时判 <code>TargetMissed</code>。</li><li>结算页展示收入、目标、错过单数；错过的订单可在复活时找回。</li></ul>
+<p><strong>退出与中断</strong>：</p>
+<ul class="bul"><li>切后台时暂停订单计时，恢复后从原剩余耐心继续。</li><li>退出关卡丢弃在场订单，不写存档。</li><li>强退重进从本关开头重新生成。</li></ul>
+<h3>4.2流程图</h3>
+<div class="fig"><svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ah3" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#8f959e"/>
+    </marker>
+  </defs>
+  <rect x="20" y="40" width="150" height="50" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="95" y="62" text-anchor="middle" font-size="13" fill="#1f2329">计时到点</text>
+  <text x="95" y="79" text-anchor="middle" font-size="12" fill="#646a73">首单 0.2s</text>
+  <line x1="170" y1="65" x2="218" y2="65" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah3)"/>
+  <polygon points="292,30 366,65 292,100 218,65" fill="#fff" stroke="#3370ff"/>
+  <text x="292" y="61" text-anchor="middle" font-size="12" fill="#1f2329">槽位 &lt; 3</text>
+  <text x="292" y="76" text-anchor="middle" font-size="12" fill="#1f2329">且菜单有余</text>
+  <line x1="366" y1="65" x2="424" y2="65" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah3)"/>
+  <text x="395" y="57" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">是</text>
+  <rect x="424" y="40" width="160" height="50" rx="9" fill="#f2f7ff" stroke="#a9c4ff"/>
+  <text x="504" y="62" text-anchor="middle" font-size="13" fill="#1f2329">生成订单</text>
+  <text x="504" y="79" text-anchor="middle" font-size="12" fill="#646a73">记入在场列表</text>
+  <line x1="584" y1="65" x2="640" y2="65" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah3)"/>
+  <rect x="640" y="40" width="210" height="50" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="745" y="62" text-anchor="middle" font-size="13" fill="#1f2329">每帧扣耐心</text>
+  <text x="745" y="79" text-anchor="middle" font-size="12" fill="#646a73">切分段色与表情</text>
+  <path d="M745 90 L745 150" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah3)"/>
+  <polygon points="745,150 825,190 745,230 665,190" fill="#fff" stroke="#3370ff"/>
+  <text x="745" y="186" text-anchor="middle" font-size="12" fill="#1f2329">耐心 + 宽限</text>
+  <text x="745" y="201" text-anchor="middle" font-size="12" fill="#1f2329">已用尽</text>
+  <path d="M665 190 L560 190" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah3)"/>
+  <text x="612" y="183" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">是</text>
+  <rect x="380" y="165" width="180" height="50" rx="9" fill="#fff5f5" stroke="#eeb4b4"/>
+  <text x="470" y="187" text-anchor="middle" font-size="13" fill="#1f2329">计 1 次错过</text>
+  <text x="470" y="204" text-anchor="middle" font-size="12" fill="#646a73">移出并补下一单</text>
+  <path d="M292 100 L292 165 L380 165" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah3)"/>
+  <text x="268" y="130" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">否：等待</text>
+</svg></div>
+<div class="figcap">图 4-1　订单生成与超时流转</div>
+<h2 id="sec5">5.规则定义</h2>
+<h3>5.1订单生成</h3>
+<p><strong>【订单序列】</strong>：定义：<code>levels.csv</code> 的 <code>menu</code> 列，按顺序逐条消耗；每条对应一张订单，长度即本关总单数。</p>
+<p><strong>关键状态</strong>：<code>spawner.nextIndex</code>、<code>cooldown</code>、在场订单列表。随本局保存，结算或重开时重置。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span><code>cooldown</code> 归零且槽位未满 → 生成下一单，<code>nextIndex + 1</code>，并按位置设置下一次 <code>cooldown</code>（第 1 单后取 <code>initial_order_delay_s</code>，其余取 <code>order_spawn_gap_s</code>）。</div><div class="num"><span class="no">2.</span>槽位已满 → <code>cooldown</code> 置 0 并暂停，不消耗菜单；有空位当帧补出。</div><div class="num"><span class="no">3.</span>菜单耗尽 → 不再生成，等待在场订单全部结算或超时后判定结局。</div></div>
+<h3>5.2耐心与超时</h3>
+<p><strong>【耐心】</strong>：定义：订单从生成到失效的总时长，等于 <code>patience_seconds + grace_seconds</code>；<code>patience_seconds</code> 段为正常计价期，<code>grace_seconds</code> 段为宽限期。</p>
+<ul class="bul"><li>算什么：订单在场且未完成的时间，含宽限期。</li><li>不算什么：订单已完成、已超时移出、关卡暂停、结算页停留时间。</li></ul>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>每帧 <code>elapsed += dt</code>；<code>elapsed ≥ patience</code> 后剩余比例按 0 计，仍可结算最低价。</div><div class="num"><span class="no">2.</span><code>elapsed ≥ patience + grace</code> → 超时，<code>missed + 1</code>，写入 <code>missedQueue</code> 与 <code>expiredOrders</code>。</div><div class="num"><span class="no">3.</span>已完成订单不再计时；重复结算直接抛错，由调用方拦截。</div></div>
+<h3>5.3奖励计算</h3>
+<p><strong>规则定义</strong>：</p>
+<p><strong>【当前价值】</strong>：定义：<code>round(min_price + (max_price - min_price) × 剩余比例)</code>，比例夹到 [0,1]，结果为整数。</p>
+<ul class="bul"><li>算什么：交付瞬间的剩余耐心比例，含宽限期内比例为 0 的情况。</li><li>不算什么：关卡目标、倍率转盘、广告翻倍；三者都在结算页另行叠加。</li></ul>
+<p>例：双皮奶 <code>min 48 / max 108</code>，剩余比例 0.5 时结算 <code>round(48 + 60 × 0.5) = 78</code>。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>出餐口匹配到成品对应订单 → <code>order.complete()</code> 返回当前价值。</div><div class="num"><span class="no">2.</span>成品对应订单已超时 → 成品作废，不结算、不加钱。</div><div class="num"><span class="no">3.</span>结算后订单立即移出，不保留历史价值。</div></div>
+<h3>5.4分段与表情</h3>
+<table><thead><tr><th><span class="cl">剩余比例</span></th><th><span class="cl">分段</span></th><th><span class="cl">表情</span></th><th><span class="cl">卡片表现</span></th></tr></thead><tbody><tr><td><span class="cl">&gt; 0.5</span></td><td><span class="cl">绿</span></td><td><span class="cl">normal</span></td><td><span class="cl">耐心条绿色，无额外提示</span></td></tr><tr><td><span class="cl">0.2 ～ 0.5</span></td><td><span class="cl">黄</span></td><td><span class="cl">normal</span></td><td><span class="cl">耐心条黄色，金额开始明显下降</span></td></tr><tr><td><span class="cl">0 ～ 0.2</span></td><td><span class="cl">红</span></td><td><span class="cl">angry</span></td><td><span class="cl">耐心条红色，卡片边框轻微呼吸</span></td></tr><tr><td><span class="cl">已超时</span></td><td><span class="cl">—</span></td><td><span class="cl">rage</span></td><td><span class="cl">卡片退场，计错过</span></td></tr></tbody></table>
+<h2 id="sec6">6.交互与体验设计</h2>
+<p><strong>视觉改动</strong>：</p>
+<ul class="bul"><li>订单卡固定 344×210，三张并排 1060，落在 1080 宽内；卡片下沿 481，顶部提示文字在 386 / 420 / 454 避让。</li><li>卡片从上到下：顾客头像与表情、菜名、容器与按序配方小块、金额、耐心条。</li><li>已备进料槽或已下锅的配方小块亮绿；目标版本增加「在途」角标（小碗图标＋数字），表示已有容器在做这张单。</li><li>金额显示为实时价值，随耐心下降刷新；宽限期内金额置灰并加「最低价」标签。</li><li>耐心条只改变颜色与长度，不做整卡闪烁；红色警告不持续强闪。</li></ul>
+<p><strong>交互改动</strong>：</p>
+<ul class="bul"><li>卡片本身不可点击，不提供「指定做这张」入口；本期沿用「容器绑定最急订单」。</li><li>卡片不遮挡带子与工作台，不参与点击穿透。</li></ul>
+<p><strong>反馈机制</strong>：</p>
+<p><span class="cb on">☑</span>动效：新卡滑入、耐心条变化、完成卡退场、错过卡淡出。</p>
+<p><span class="cb on">☑</span>音效：新单提示、顾客满意、超时离场，遵循项目音效开关。</p>
+<p><span class="cb">☐</span>震动</p>
+<p><span class="cb on">☑</span>高亮提示：红分段卡片边框、在途角标、最低价标签。</p>
+<h2 id="sec7">7.异常与边界处理</h2>
+<p><strong>网络异常</strong>：订单与计时全部本地计算，断网不影响生成、计价与超时；结算上报失败时本地保留结果并下次补报。</p>
+<p><strong>功能异常</strong>：顾客头像缺失时回退为首字色块，表情用文字标签兜底；订单数据缺失（<code>dishId</code> 不存在）时跳过该条菜单并记一次配置错误，不阻断本局。</p>
+<p><strong>极端操作</strong>：同一帧多张订单同时超时时逐张处理，全部计错过并依次补单，不合并、不丢弃；成品与超时同帧发生时先判超时再结算，该成品作废。</p>
+<p><strong>降级策略</strong>：<code>roster_size</code> 大于 3 时按 3 兜底；<code>menu</code> 为空时校验层阻断导出；订单上限或间隔非法时按 3 张、3.0 秒兜底，不阻断关卡运行。</p>
+<h2 id="sec8">8.关联系统</h2>
+<ul class="bul"><li>传送带与出餐口（01）</li><li>容器与订单绑定（04）</li><li>失败判定与复活（05）</li><li>结算与倍率（06）</li><li>配置表与校验（08）</li></ul>
+<h2 id="sec9">9.配置</h2>
+<table><thead><tr><th><span class="cl">实验序号</span></th><th><span class="cl">实验内容</span></th><th><span class="cl">配置项1：同屏上限</span></th><th><span class="cl">配置项2：首单延迟</span></th><th><span class="cl">配置项3：生成间隔</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">3 张、按菜单序列</span></td><td><span class="cl">3</span></td><td><span class="cl">0.2 秒</span></td><td><span class="cl">3.0 / 2.8 / 2.6 秒</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">仅卡片表现</span></td><td><span class="cl">3</span></td><td><span class="cl">0.2 秒</span></td><td><span class="cl">同上</span></td></tr><tr><td><span class="cl">备选方案</span></td><td><span class="cl">第 3 关放宽耐心</span></td><td><span class="cl">3</span></td><td><span class="cl">0.2 秒</span></td><td><span class="cl">同上，炸炉/蒸笼单 +8 秒</span></td></tr></tbody></table>
+<p>共用配置：宽限 8 秒；分段阈值 0.5 / 0.2；奖励线性插值后四舍五入；菜单长度即总单数。</p>
+<h2 id="sec10">10.GM工具</h2>
+<ul class="bul"><li>订单控制：立即生成指定甜品订单、清空在场订单、设置某单剩余耐心为指定秒数。</li><li>序列跳转：跳至菜单第 n 条，验证后续生成节奏。</li><li>超时触发：把指定订单耐心置 0，验证宽限、错过与补单。</li><li>价值查询：显示每张订单当前价值与剩余比例，核对插值公式。</li><li>数据重置：重置本关订单与错过队列，用于重复验证。</li></ul>
+<h2 id="sec11">11.资源需求</h2>
+<table><thead><tr><th><span class="cl">类别</span></th><th><span class="cl">需求量</span></th><th><span class="cl">备注</span></th></tr></thead><tbody><tr><td><span class="cl">多语言</span></td><td><span class="cl">6 条</span></td><td><span class="cl">金额格式、最低价、错过 n 张、等待客人等</span></td></tr><tr><td><span class="cl">原画</span></td><td><span class="cl">6 组</span></td><td><span class="cl">顾客头像各 4 态，首批 6 名</span></td></tr><tr><td><span class="cl">3D</span></td><td><span class="cl">0</span></td><td><span class="cl">2D 项目</span></td></tr><tr><td><span class="cl">UI</span></td><td><span class="cl">6</span></td><td><span class="cl">订单卡底、耐心条三段、金额标签、在途角标、表情框</span></td></tr><tr><td><span class="cl">特效</span></td><td><span class="cl">3</span></td><td><span class="cl">新卡滑入、完成退场、超时淡出</span></td></tr><tr><td><span class="cl">音效</span></td><td><span class="cl">3</span></td><td><span class="cl">新单、满意、超时</span></td></tr><tr><td><span class="cl">UE</span></td><td><span class="cl">1</span></td><td><span class="cl">订单卡走查稿</span></td></tr></tbody></table>
+<h3>11.1动效需求</h3>
+<p><strong>通用要求</strong>：</p>
+<ul class="bul"><li>完整流程：入场（渐显）→一次性主体表现→退场（淡出）→资源回收，不循环播放。</li><li>入场时机：新卡在订单生成当帧滑入，延后不超过 2 帧。</li><li>时长与强度：滑入 250 毫秒、退场 200 毫秒，三类反馈强度接近。</li><li>展示与操作：只在卡片区活动，不遮挡带子与底部台面。</li><li>连续触发：同帧补多张卡时依次错开 60 毫秒，不重叠、不排队超过 3 张。</li><li>中断兜底：结算或退出时立即淡出回收。</li><li>资源回收：退场完成或中断后统一回收。</li></ul>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:7.08%"><col style="width:11.50%"><col style="width:11.50%"><col style="width:14.16%"><col style="width:23.01%"><col style="width:7.08%"><col style="width:11.50%"><col style="width:7.08%"><col style="width:7.08%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">动效分类</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">动效需求具体数量</span></th><th><span class="cl">流程</span></th><th><span class="cl">适用实验组</span></th><th><span class="cl">完成录屏</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">转场类</span></td><td><span class="cl">新订单滑入</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：从右侧滑入 40px。主体：轻微回弹。退场：无。</span></td><td><span class="cl">×1</span></td><td><span class="cl">订单生成时播放</span></td><td><span class="cl">全部</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">状态类</span></td><td><span class="cl">完成退场</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：卡片放大 1.05。主体：缩小淡出。退场：回收。</span></td><td><span class="cl">×1</span></td><td><span class="cl">订单结算时播放</span></td><td><span class="cl">全部</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">警告类</span></td><td><span class="cl">超时淡出</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：卡片变灰。主体：下沉 12px。退场：淡出。</span></td><td><span class="cl">×1</span></td><td><span class="cl">订单超时时播放</span></td><td><span class="cl">全部</span></td><td><span class="cl">—</span></td></tr></tbody></table></div>
+<h3>11.2音效需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:8.70%"><col style="width:14.13%"><col style="width:17.39%"><col style="width:14.13%"><col style="width:28.26%"><col style="width:8.70%"><col style="width:8.70%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">音频命名</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">需求数量</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">新订单</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_order_new</span></td><td><span class="cl">轻快提示音；约 0.3 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">顾客满意</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_customer_happy</span></td><td><span class="cl">上扬短音；约 0.4 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">订单超时</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_order_expired</span></td><td><span class="cl">下沉短音；约 0.4 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr></tbody></table></div>
+<h3>11.3美术需求</h3>
+<table><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示</span></th><th><span class="cl">说明</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">订单卡底板</span></td><td><span class="cl">—</span></td><td><span class="cl">344×210，含圆角、阴影、耐心条槽</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">顾客头像</span></td><td><span class="cl">—</span></td><td><span class="cl">256×256，4 态同视角</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">在途角标</span></td><td><span class="cl">—</span></td><td><span class="cl">小碗＋数字，24×24</span></td><td><span class="cl">目标版本</span></td></tr></tbody></table>
+<h3>11.4多语言需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:9.52%"><col style="width:15.48%"><col style="width:19.05%"><col style="width:30.95%"><col style="width:15.48%"><col style="width:9.52%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考视频</span></th><th><span class="cl">说明</span></th><th><span class="cl">多语言Key</span></th><th><span class="cl">涉及实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">目标金额</span></td><td><span class="cl">—</span></td><td><span class="cl">HUD 文案</span></td><td><span class="cl">hud.target</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">错过数量</span></td><td><span class="cl">—</span></td><td><span class="cl">结算文案</span></td><td><span class="cl">result.missed</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">最低价</span></td><td><span class="cl">—</span></td><td><span class="cl">宽限期标签</span></td><td><span class="cl">order.min_price</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">在途</span></td><td><span class="cl">—</span></td><td><span class="cl">角标提示</span></td><td><span class="cl">order.in_flight</span></td><td><span class="cl">目标版本</span></td></tr></tbody></table></div>
+<h3>11.5配置表需求</h3>
+<p>沿用 <code>levels.csv</code> 的 <code>menu</code>、<code>roster_size</code>、三段延迟列，以及 <code>dishes.csv</code> 的 <code>patience_seconds</code>、<code>grace_seconds</code>、<code>min_price</code>、<code>max_price</code>。本期不新增字段；若要做「指定订单」道具，再补 <code>order_pick</code> 相关配置。</p>
+<h2 id="sec12">12.打点需求</h2>
+<p>通用参数：<code>level_number</code>、<code>exp_group</code>、<code>config_version</code>、<code>session_id</code>、<code>order_id</code>。</p>
+<table><thead><tr><th><span class="cl">界面名称</span></th><th><span class="cl">界面</span></th><th><span class="cl">具体需求</span></th></tr></thead><tbody><tr><td><span class="cl">订单卡区</span></td><td><span class="cl">截图（红框标出三张卡）</span></td><td><span class="cl">1. 订单卡展示次数。</span><span class="cl">a. 上报时机：卡片实际展示时。</span><span class="cl">b. 事件名：<code>order_card_show</code></span><span class="cl">附带：<code>dish_id</code>、<code>patience_seconds</code>、<code>slot_index</code>。</span><span class="cl">2. 订单超时次数。</span><span class="cl">a. 上报时机：宽限结束移出时。</span><span class="cl">b. 事件名：<code>order_expired</code></span><span class="cl">附带：<code>dish_id</code>、<code>held_seconds</code>、<code>had_container</code>。</span></td></tr><tr><td><span class="cl">出餐口（逻辑事件）</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 订单交付次数。</span><span class="cl">a. 上报时机：<code>complete()</code> 返回后。</span><span class="cl">b. 事件名：<code>order_served</code></span><span class="cl">附带：<code>dish_id</code>、<code>reward</code>、<code>patience_ratio</code>。</span><span class="cl">2. 交付时剩余比例分布。</span><span class="cl">a. 上报时机：同上，写入同一事件的 <code>patience_ratio</code>，按 0.2 分桶统计。</span></td></tr><tr><td><span class="cl">结算页（逻辑事件）</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 本局错过单数。</span><span class="cl">a. 上报时机：结算生成时。</span><span class="cl">b. 事件名：<code>level_result</code></span><span class="cl">附带：<code>missed</code>、<code>served</code>、<code>earned</code>。</span></td></tr></tbody></table>
+<h2 id="sec13">13.多端适配</h2>
+<div class="note">期次：横版规则自 P1 生效；文中标「P2」的条目仅冻结规范、本期不实现，细则见 10 号文档 5.8 节。</div>
+<p>订单的生成、上限、耐心与计价全端一致，只有卡片排布不同。</p>
+<ul class="bul"><li><strong>卡尺寸</strong>：竖版 344×210 横排 3 张（P0）；横版 700×230 竖排 3 张（P1）。</li><li><strong>信息层级不变</strong>：容器图标、小料序列、耐心条、金额的相对位置两版一致，不因变宽而加字段。</li><li><strong>菜名</strong>：竖版限 1 行，超长缩字号；横版允许 2 行。</li><li><strong>同屏上限</strong>：仍为 3 张，横版不因空间变大而放宽，否则难度曲线会两端不一致。</li></ul>
+<p>细则见 10 第 5.3 节。</p>
+<div class="end">NO CONTENTS BELOW THIS AREA</div>
+</article>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  var heads=links.map(function(a){return document.getElementById(a.dataset.id);}).filter(Boolean);
+  if(!heads.length) return;
+  function onScroll(){
+    var y=window.scrollY+120, cur=heads[0];
+    heads.forEach(function(h){ if(h.offsetTop<=y) cur=h; });
+    links.forEach(function(a){ a.classList.toggle('active', a.dataset.id===cur.id); });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+})();
+</script>
+</body>
+</html>

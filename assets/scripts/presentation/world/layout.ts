@@ -5,8 +5,73 @@
 import { CONTACT_WINDOW_SLOTS, CONVEYOR_SLOT_COUNT, pointOnSquare, PORT } from '../../domain/conveyor/conveyor';
 import { STATION_CONTACTS, STATION_SLOT_CAPACITY, type StationRole } from '../../domain/station/workstation';
 
+/**
+ * 布局模式。
+ *
+ * - `proto`：正交俯视方形环，全代码色块绘制，用于原型场景与回归测试；
+ * - `iso`：等距菱形环，背景 / 传送带换成正式美术图。
+ *
+ * 两者共用同一套相位与玩法：模式只改变「相位 → 屏幕坐标」的映射，
+ * 命中判定、订单、工作台规则全部不动。一个场景只跑一种模式，所以用模块级开关。
+ */
+export type LayoutMode = 'proto' | 'iso';
+
+let mode: LayoutMode = 'proto';
+
 /** 方形传送带：中心在 (cx, cy)，half 为中心到边的距离，trackWidth 为轨道宽度。 */
 export const BELT = { cx: 0, cy: 0, half: 330, trackWidth: 90, slotRadius: 40 };
+
+/**
+ * 等距传送带的几何：菱形「走道中心线」的半宽与半高，以及相位到菱形的旋转量。
+ *
+ * 走道半宽 380 / 半高 237 ≈ 1.60，与正式传送带图（外沿 1018×635）的菱形比例一致。
+ * `phaseTurn = 0.625` 把相位 0（投料口）转到菱形下顶点 —— 也就是画面正下方、
+ * 离玩家最近的位置；相位 0.5（出餐口）随之落到上顶点，靠墙那一侧。
+ * 四个工作台因此落在菱形四条边的中点外侧，视觉上仍是「四角」。
+ */
+export const ISO = {
+    halfW: 380,
+    halfH: 237,
+    cy: -120,
+    phaseTurn: 0.625,
+} as const;
+
+/**
+ * 等距模式下传送带图（含烘焙投影）的摆放。
+ *
+ * 图是 996×635，四周留了透明边给投影，真正的带体是中间 880×549。
+ * 摆放时要把这圈留白扣掉，让「带体中心」正好落在 (centerX, centerY)。
+ */
+export const ISO_BELT_ART = {
+    /** 整张图（含投影留白）的尺寸。 */
+    width: 996,
+    height: 635,
+    /** 带体本身的尺寸。 */
+    contentW: 880,
+    contentH: 549,
+    /** 图内左侧 / 上侧的透明留白（烘焙投影占用），摆放时要扣掉。 */
+    padLeft: 49,
+    padTop: 29,
+    centerX: 0,
+    centerY: ISO.cy,
+} as const;
+
+/** 把 ISO_BELT_ART 换算成「精灵节点该摆在哪」：整图中心相对带体中心的偏移。 */
+export function isoBeltArtPos(): { x: number; y: number } {
+    const a = ISO_BELT_ART;
+    return {
+        x: a.centerX + a.width / 2 - (a.padLeft + a.contentW / 2),
+        y: a.centerY - a.height / 2 + (a.padTop + a.contentH / 2),
+    };
+}
+
+/**
+ * 等距模式下工作台推到带子外沿之外时，额外让出的距离。
+ *
+ * 组成：带体侧壁厚度约 35px + 物品块半径 34px + 一点余量。
+ * 少了这个余量，投在带上的料会被面板边缘切掉一半，看着像「料少了一块」。
+ */
+const ISO_STATION_GAP = 78;
 
 /**
  * 订单卡：除了菜名与耐心，还要画清「这道甜品要哪只容器 + 哪几味小料」，
@@ -23,14 +88,14 @@ export const CARD_CHIP = { width: 56, height: 44, gap: 6, containerWidth: 56, le
  *
  * 台面里要放 1~2 个工作区（容器槽 + 两圈火候条），所以比只显示文字的版本大一圈。
  */
-export const STATION_BOX = { size: 208, inset: 104, radius: 22 };
+export let STATION_BOX = { size: 208, inset: 104, radius: 22 };
 
 /**
  * 工作台里的一个工作区：两圈同心火候环 + 中间的数字 / √。
  * - 第一圈（内）0→50：绿转橙，料齐了走到中线就是做好；
  * - 第二圈（外）50→100：橙转红，做好没人领就开始焦，满了变焦炭。
  */
-export const STATION_SLOT = {
+export let STATION_SLOT = {
     lap1: { inner: 20, outer: 28 },
     lap2: { inner: 33, outer: 41 },
     /** 两个槽之间的一半间距（单槽台为 0）。 */
@@ -55,7 +120,7 @@ export const STATION_ZONE_HALF = CONTACT_WINDOW_SLOTS / 2 / CONVEYOR_SLOT_COUNT;
  * 工作台的料槽：存着还没下锅的小料，画在台面下方一小排。
  * 之前料槽完全不可见，玩家看到的就是「小料转着转着消失了」。
  */
-export const STATION_STOCK = { chipWidth: 42, chipHeight: 22, gap: 4, y: -86, max: 4 };
+export let STATION_STOCK = { chipWidth: 42, chipHeight: 22, gap: 4, y: -86, max: 4 };
 
 /**
  * 底部操作区，自上而下：
@@ -122,17 +187,54 @@ function inRect(cx: number, cy: number, width: number, height: number, x: number
     return Math.abs(x - cx) <= width / 2 + pad && Math.abs(y - cy) <= height / 2 + pad;
 }
 
-/** 传送带相位对应的屏幕坐标。 */
+/**
+ * 传送带相位对应的屏幕坐标。
+ *
+ * 等距模式下先给相位加 `phaseTurn`，再把正交方形坐标投影成菱形：
+ * `x = (u - v) × halfW / 2`，`y = cy - (u + v) × halfH / 2`。
+ * 这是一个整体旋转 + 压扁，不改变沿带子的先后顺序，所以相位逻辑（谁在谁前面、
+ * 接触窗口差几格）全部保持原样。
+ */
 export function beltPoint(phase: number): Point {
+    if (mode === 'iso') {
+        const p = pointOnSquare(phase + ISO.phaseTurn, 1);
+        return {
+            x: ((p.x - p.y) * ISO.halfW) / 2,
+            y: ISO.cy - ((p.x + p.y) * ISO.halfH) / 2,
+        };
+    }
     const p = pointOnSquare(phase, BELT.half);
     return { x: BELT.cx + p.x, y: BELT.cy + p.y };
 }
 
-/** 工作台中心：从接触相位取带子上的点，再往方框内部收 inset。 */
+/**
+ * 工作台中心。
+ *
+ * - 原型：从接触点往方形内部收 `inset`，台面贴在带子内侧四角；
+ * - 等距：从菱形边中点沿「远离中心」的方向外推到带子外沿之外。
+ *
+ * 等距下必须推到带外，不能像原型那样贴在带子上：菱形内部是尖孔，塞不下方台；
+ * 而贴在边上会把带面盖住 —— 带子每边只有 3.5 格，被面板压掉 1.5 格的话，
+ * 14 个格位里有 6 个会在某一刻被挡住，玩家就看不见自己投的料走到哪了。
+ *
+ * 外推量 = 方台沿斜向的半投影 + 让开带体与物品的余量：
+ * 轴对齐方台沿 32° 斜向的投影是 `size/2 × (cos32° + sin32°) ≈ size × 0.69`。
+ */
 export function stationCenter(role: StationRole): Point {
     const contact = STATION_CONTACTS.find((c) => c.role === role);
     const phase = contact ? contact.phase : 0.125;
     const onBelt = beltPoint(phase);
+
+    if (mode === 'iso') {
+        const dx = onBelt.x;
+        const dy = onBelt.y - ISO.cy;
+        const len = Math.hypot(dx, dy);
+        if (len < 1e-6) return onBelt;
+        const halfDiagonal = STATION_BOX.size * 0.69;
+        const push = halfDiagonal + ISO_STATION_GAP;
+        return { x: onBelt.x + (dx / len) * push, y: onBelt.y + (dy / len) * push };
+    }
+
     return {
         x: onBelt.x - Math.sign(onBelt.x || 1) * STATION_BOX.inset,
         y: onBelt.y - Math.sign(onBelt.y || 1) * STATION_BOX.inset,
@@ -140,7 +242,7 @@ export function stationCenter(role: StationRole): Point {
 }
 
 /** 工作台列表，按 STATION_CONTACTS 的顺序。 */
-export const STATION_LAYOUT: readonly { role: StationRole; center: Point }[] = STATION_CONTACTS.map((c) => ({
+export let STATION_LAYOUT: readonly { role: StationRole; center: Point }[] = STATION_CONTACTS.map((c) => ({
     role: c.role,
     center: stationCenter(c.role),
 }));
@@ -181,7 +283,7 @@ export function stationStockCenter(role: StationRole, index: number, count: numb
  * 某张台存取区的采样点。segments 取偶数，中间那个采样点正好落在带子的四角接触点上，
  * 折线会贴着方形的两个边画过去，不会切角。
  */
-export function stationZonePoints(role: StationRole, segments = 8): Point[] {
+export function stationZonePoints(role: StationRole, segments = mode === 'iso' ? 18 : 8): Point[] {
     const contact = STATION_CONTACTS.find((c) => c.role === role);
     const phase = contact ? contact.phase : 0.125;
     const from = phase - STATION_ZONE_HALF;
@@ -315,7 +417,58 @@ export function modalButtonAt(x: number, y: number, count: number): number {
 }
 
 /** 两个端口在屏幕上的位置（投料口在下边中点，出餐口在上边中点）。 */
-export const PORT_POINTS = {
+export let PORT_POINTS = {
     input: beltPoint(PORT.input),
     output: beltPoint(PORT.output),
 };
+
+/**
+ * 切换布局模式，并把所有「跟着模式走」的派生常量重算一遍。
+ *
+ * 之所以要重算而不是每次现算：`STATION_LAYOUT` / `PORT_POINTS` / `STATION_BOX` 这类
+ * 值被表现层当成常量读，每个绘制方法里都算一遍既慢又容易漏。场景切换时设一次即可。
+ */
+export function setLayoutMode(next: LayoutMode): void {
+    if (next === mode) return;
+    mode = next;
+    applyLayoutMode();
+}
+
+export function layoutMode(): LayoutMode {
+    return mode;
+}
+
+/** 等距下工作台整体缩到 82%（170/208），火候环同步收窄，否则会顶出台面。 */
+function applyLayoutMode(): void {
+    if (mode === 'iso') {
+        STATION_BOX = { size: 170, inset: 85, radius: 18 };
+        STATION_SLOT = {
+            lap1: { inner: 15, outer: 21 },
+            lap2: { inner: 25, outer: 31 },
+            offset: 37,
+            liftY: 4,
+            titleY: 64,
+            nameY: -44,
+            hitRadius: 33,
+        };
+        STATION_STOCK = { chipWidth: 32, chipHeight: 16, gap: 3, y: -66, max: 4 };
+    } else {
+        STATION_BOX = { size: 208, inset: 104, radius: 22 };
+        STATION_SLOT = {
+            lap1: { inner: 20, outer: 28 },
+            lap2: { inner: 33, outer: 41 },
+            offset: 48,
+            liftY: 6,
+            titleY: 82,
+            nameY: -58,
+            hitRadius: 44,
+        };
+        STATION_STOCK = { chipWidth: 42, chipHeight: 22, gap: 4, y: -86, max: 4 };
+    }
+
+    PORT_POINTS = {
+        input: beltPoint(PORT.input),
+        output: beltPoint(PORT.output),
+    };
+    STATION_LAYOUT = STATION_CONTACTS.map((c) => ({ role: c.role, center: stationCenter(c.role) }));
+}

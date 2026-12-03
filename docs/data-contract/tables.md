@@ -1,5 +1,9 @@
 # 数据契约：原始 CSV 表
 
+> ⚠️ **部分过期（2026-12-02）**：本文的 `drinks.csv` / `plate_count` / `stove_count` 等字段是旧命名，现行表为 `dishes.csv` 与 `level` 系列字段。**权威定义以策划案 `design/gdd/08_配置表设计与数据校验.md` 为准**，本文待随 `parse.ts` 一并重整。
+>
+> 平台相关（V1.1 / V1.2）：本期新增 `platforms.csv`，四行写满、含 `phase` 列，`steam` 行 `phase=P2` 只登记不启用。定义见 `design/gdd/10_多平台适配与横版布局.md` 第 9 节与 5.8 节。
+
 本文档定义策划维护的 CSV 表结构。字段变更必须同时更新这里、`assets/scripts/domain/config/parse.ts` 和 `validate.ts`。
 
 ## 数值来源
@@ -16,6 +20,7 @@
 | `levels.csv` | 关卡、工位数量与订单序列 |
 | `art_map.csv` | 资源 id → 美术文件路径 |
 | `i18n_zh_cn.csv` | 中文文案 |
+| `platforms.csv` | 平台配置（**V1.1 新增，本期只启用 P0 两行**） |
 
 生成物：`assets/resources/configs/generated/game-config.json`，由 `npm run export:data` 生成，不要手改。
 
@@ -70,6 +75,24 @@
 | `order_spawn_gap_s` | 数字 > 0 | 第 3 张及之后的间隔（原始表只有 1.5 / 2.0 两档） |
 | `roster_size` | 整数 ≥ 1 | 同屏订单上限。原作 `_rosterSize` 的具体值未证实，当前取 3 |
 | `menu` | 饮品 id 列表 | 有序订单序列，不能为空；菜单需要的工位数量必须大于 0 |
+
+## platforms.csv（V1.1 新增，本期只启用 P0）
+
+**四行必须写满**，`phase` 决定本构建是否加载该行；P2 行字段填齐但允许不实现。
+
+| 列 | 类型 | 说明 |
+|---|---|---|
+| `id` | `wxs` / `dys` / `h5` / `steam` | 平台唯一标识 |
+| `phase` | `P0` / `P1` / `P2` | 期次。构建注入的平台必须与本列一致，其余行不加载 |
+| `orientation` | `portrait` / `landscape` | 布局分支 |
+| `base_width` / `base_height` | 整数 | 基准画布，1080×1920 或 1920×1080 |
+| `safe_width` / `safe_height` | 整数 | 安全框 L1，≤ 基准画布且比例一致 |
+| `art_variant` | `base` / `landscape` / `hd` | 图集变体，必须存在于 `art_map.variant` 取值集合 |
+| `input_profile` | `touch` / `pointer` / `kbm` | 输入档位 |
+| `monetization` | `ads` / `premium` / `none` | `premium` 不得引用任何 `powerup.ad.*` key |
+| `lang_set` | `zh_cn` / `full` | 语言集 |
+
+不单独存 `enabled`，由 `phase` 派生——多一个开关就多一处可能与 `phase` 不一致的状态。
 
 ## 校验入口
 

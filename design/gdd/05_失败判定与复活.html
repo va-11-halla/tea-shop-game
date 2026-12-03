@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【TC】失败判定与复活</title>
+<style>
+:root{
+  --ink:#1f2329; --sub:#646a73; --hint:#8f959e;
+  --line:#dee0e3; --line-soft:#eff0f1; --head:#f2f3f5;
+  --blue:#3370ff; --red:#e33d3d; --bg:#f2f3f5;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.page{
+  max-width:940px; margin:28px auto 80px; background:#fff;
+  border-radius:8px; padding:56px 72px 72px;
+  box-shadow:0 1px 4px rgba(31,35,41,.08);
+}
+h1.title{font-size:28px; line-height:1.45; font-weight:700; margin:0 0 10px; letter-spacing:.2px}
+.meta{font-size:13px; color:var(--hint); margin:0 0 34px; padding-bottom:18px; border-bottom:1px solid var(--line-soft)}
+.meta span+span::before{content:" ｜ "; color:#c9cdd4}
+h2{font-size:22px; font-weight:700; line-height:1.5; margin:38px 0 14px; scroll-margin-top:24px}
+h3{font-size:17px; font-weight:700; line-height:1.6; margin:26px 0 10px; scroll-margin-top:24px}
+h4{font-size:15px; font-weight:700; line-height:1.6; margin:20px 0 8px}
+p{margin:10px 0}
+ul.bul{margin:8px 0; padding:0; list-style:none}
+ul.bul li{position:relative; padding-left:1.05em; margin:4px 0}
+ul.bul li::before{content:"·"; position:absolute; left:.25em; color:var(--ink); font-weight:700}
+ul.bul ul.bul li::before{content:"·"; color:var(--sub)}
+ul.bul ul.bul{margin:2px 0 2px 1.05em}
+.nums{margin:8px 0}
+.num{position:relative; padding-left:1.15em; margin:5px 0}
+.num>.no{position:absolute; left:0; color:var(--ink)}
+.num.sub{color:var(--ink)}
+.num.sub>.no{color:var(--sub)}
+.note{color:var(--hint); font-size:13.5px; margin:8px 0; padding-left:2px}
+hr{border:0; border-top:1px solid var(--line-soft); margin:22px 0}
+strong{font-weight:600}
+.hl{color:var(--red)!important; font-weight:600}
+mark.yhl{
+  background:#fff3a8; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+mark.rhl{
+  background:#ffd5d5; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+del{color:#8f959e; text-decoration:line-through; text-decoration-thickness:1px}
+code{
+  background:#f5f6f7; border-radius:3px; padding:1px 5px; font-size:13px;
+  overflow-wrap:anywhere; word-break:break-all;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+a{color:var(--blue); text-decoration:none}
+a:hover{text-decoration:underline}
+.cb{color:#8f959e; font-size:15px}
+.cb.on{color:var(--blue)}
+table{width:100%; border-collapse:collapse; margin:12px 0 22px; font-size:14px; table-layout:auto}
+th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; line-height:1.7; overflow-wrap:anywhere; word-break:break-word}
+th{background:var(--head); font-weight:600; color:var(--ink); white-space:nowrap}
+tbody tr:hover{background:#fafbfc}
+.table-wrap{overflow-x:auto; margin:12px 0 22px; padding-bottom:2px}
+.table-wrap table{margin:0}
+table.wide{font-size:13.5px}
+table.wide th{white-space:normal; line-height:1.5}
+table.wide th,table.wide td{padding:8px 10px}
+.cl{display:block}
+.ind1{display:block; padding-left:1.2em}
+.end{
+  margin-top:26px; padding-top:12px; border-top:2px solid var(--red);
+  color:var(--red); font-weight:700; letter-spacing:.4px;
+}
+.fig{margin:20px 0 6px; padding:4px 0; overflow-x:auto}
+.fig svg{width:100%; height:auto; display:block}
+.figcap{color:var(--hint); font-size:13px; margin:0 0 20px; text-align:center}
+pre.code{
+  background:#f5f6f7; border-radius:4px; padding:12px 14px; overflow-x:auto;
+  font-size:13px; line-height:1.6; margin:12px 0 18px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+.toc{
+  position:fixed; top:96px; right:max(20px, calc((100vw - 940px)/2 - 186px));
+  width:170px; font-size:13px; color:var(--hint);
+}
+.toc .t{font-weight:600; color:var(--sub); margin-bottom:8px}
+.toc a{display:block; color:var(--sub); padding:3px 0 3px 10px; border-left:2px solid var(--line); line-height:1.5}
+.toc a:hover{color:var(--blue); border-color:var(--blue); text-decoration:none}
+.toc a.active{color:var(--blue); border-color:var(--blue); font-weight:600}
+@media (max-width:1360px){.toc{display:none}}
+@media (max-width:720px){
+  .page{margin:0; border-radius:0; padding:28px 20px 56px}
+  h1.title{font-size:23px} h2{font-size:19px} h3{font-size:16px}
+  table{font-size:13px} th,td{padding:7px 8px}
+}
+@media print{
+  body{background:#fff}
+  .page{box-shadow:none; margin:0; max-width:none; padding:0}
+  .toc{display:none}
+  h2,h3{break-after:avoid}
+  table,tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<nav class="toc"><div class="t">目录</div><a href="#sec1" data-id="sec1">1.变更记录</a><a href="#sec2" data-id="sec2">2.项目背景</a><a href="#sec3" data-id="sec3">3.方案概述</a><a href="#sec4" data-id="sec4">4.功能流程设计</a><a href="#sec5" data-id="sec5">5.规则定义</a><a href="#sec6" data-id="sec6">6.交互与体验设计</a><a href="#sec7" data-id="sec7">7.异常与边界处理</a><a href="#sec8" data-id="sec8">8.关联系统</a><a href="#sec9" data-id="sec9">9.配置</a><a href="#sec10" data-id="sec10">10.GM工具</a><a href="#sec11" data-id="sec11">11.资源需求</a><a href="#sec12" data-id="sec12">12.打点需求</a><a href="#sec13" data-id="sec13">13.多端适配</a></nav>
+<article class="page">
+<h1 class="title">【TC】失败判定与复活</h1>
+<div class="meta"><span>嘻嘻</span><span>2026年12月02日 创建</span></div>
+<div class="note">本文依据当前工程实现（commit <code>c601b28</code>）重写，判定以 <code>domain/level/levelSession.ts</code> 与 <code>revive/playOn.ts</code> 为准。</div>
+<h2 id="sec1">1.变更记录</h2>
+<table><thead><tr><th><span class="cl">版本</span></th><th><span class="cl">作者</span></th><th><span class="cl">日期</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">V1.0</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">创建文档，规范两种失败、两级死锁与复活</span></td></tr><tr><td><span class="cl">V1.1</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">增加多端适配：平台矩阵、横版布局与按平台分支的规则（见 10）</span></td></tr><tr><td><span class="cl">V1.2</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">明确平台分期：本期仅竖屏两端，海外 H5 为下一期，Steam 规范冻结不排期</span></td></tr></tbody></table>
+<h2 id="sec2">2.项目背景</h2>
+<p><strong>模块/系统</strong>：主玩法_失败判定与复活。</p>
+<p><strong>当前现状</strong>：</p>
+<ul class="bul"><li>失败只有两种：<code>TargetMissed</code>（目标未达成）与 <code>BeltDeadlock</code>（传送带堵死）。局内没有生命值，超时不扣命。</li><li><code>TargetMissed</code> 条件：菜单耗尽、在场订单为 0、钱包金额小于本关目标。</li><li>硬死锁：带子 14 格全满、本帧无任何进展、带上没有一件与菜单相关的物品、四台也没有在制，持续 3 秒判负。</li><li>软死锁：带满且连续 32 秒无进展（进展指纹含金额、订单数、错过数、作废数、占用格数、各台槽位与料槽）。</li><li>复活：失败且存在已错过订单时可复活；价格 50 起、每次 +25；成功后把错过订单按原序排回订单槽、耐心恢复到 60%、清空带子与四台。</li><li>没有可找回订单时不扣款，返回 <code>nothing_to_recover</code>。</li></ul>
+<p><strong>问题/机会点</strong>：</p>
+<ul class="bul"><li>3 秒硬判负过快：玩家看到满带时通常还在判断该丢哪件，来不及操作即被判负。</li><li>32 秒软判负偏长：转速 0.07 一圈 14.3 秒，宽限必须大于一圈才不误判，但真死锁时玩家要空等半分钟。</li><li>复活价格只与次数相关，不与本关目标金额挂钩；第 1 关目标 360、第 3 关 560，同样的 50 银两在两关的痛感不同。</li></ul>
+<p><strong>目标</strong>：</p>
+<ul class="bul"><li>体验目标：让玩家在判负前明确知道「为什么输、还能做什么」。</li><li>数据目标：观察堵带判负率、判负前 3 秒的操作次数、复活点击率与复活后通关率。</li></ul>
+<h2 id="sec3">3.方案概述</h2>
+<h3>3.1核心思路</h3>
+<p>保留两种失败与两级死锁，在硬死锁计时中给出可见倒计时与「可丢弃」标记；复活改为按关卡目标比例定价，并保留「无订单可找回不扣费」的兜底。</p>
+<table><thead><tr><th><span class="cl">什么功能</span></th><th><span class="cl">干了什么</span></th><th><span class="cl">具体内容</span></th></tr></thead><tbody><tr><td><span class="cl">主玩法_失败</span></td><td><span class="cl">规则_两级死锁</span></td><td><span class="cl">硬 3 秒 / 软 32 秒，条件不变</span></td></tr><tr><td><span class="cl">主玩法_失败</span></td><td><span class="cl">体验_判负预警</span></td><td><span class="cl">硬死锁倒计时＋可丢弃物高亮</span></td></tr><tr><td><span class="cl">结算页_复活</span></td><td><span class="cl">规则_定价</span></td><td><span class="cl">基础价改为目标金额的 14%，逐次 +25</span></td></tr><tr><td><span class="cl">结算页_复活</span></td><td><span class="cl">规则_找回</span></td><td><span class="cl">错过订单回槽、耐心 60%、清场</span></td></tr></tbody></table>
+<h3>3.2基线版本</h3>
+<p>当前实现即底板：两种失败、3 秒 / 32 秒、复活 50 + 25×次数、恢复 60%、清空带与台。</p>
+<h3>3.3方案分组</h3>
+<table><thead><tr><th><span class="cl">分组</span></th><th><span class="cl">实验ID</span></th><th><span class="cl">方案</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">—</span></td><td><span class="cl">固定 50 起价，无判负预警</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td><td><span class="cl"><strong class="hl">基础价按目标 14% 计价＋3 秒倒计时＋可丢弃物高亮</strong></span></td></tr><tr><td><span class="cl">备选方案</span></td><td><span class="cl">—</span></td><td><span class="cl">硬死锁宽限放宽到 5 秒，其余不变</span></td></tr></tbody></table>
+<h3>3.4应用范围</h3>
+<table><thead><tr><th colspan="2"><span class="cl">用户类型</span></th><th colspan="2"><span class="cl">平台</span></th></tr></thead><tbody><tr><td><span class="cl"><span class="cb on">☑</span> 新增用户</span></td><td><span class="cl"><span class="cb on">☑</span> 活跃用户</span></td><td><span class="cl"><span class="cb on">☑</span> 微信小游戏（P0）</span></td><td><span class="cl"><span class="cb on">☑</span> 抖音小游戏（P0）</span></td></tr><tr><td><span class="cl"><span class="cb on">☑</span> 回流用户</span></td><td>&nbsp;</td><td><span class="cl"><span class="cb on">☑</span> 海外 H5（P1）</span></td><td><span class="cl">◐ Steam（P2）</span></td></tr></tbody></table>
+<div class="note"><span class="cb on">☑</span> = 已排期（P0 本期 / P1 下一期）；◐ = 规范已定义、不排研发排期（P2）。期次定义见 10 号文档 5.8 节。</div>
+<h2 id="sec4">4.功能流程设计</h2>
+<h3>4.1流程描述</h3>
+<p><strong>入口条件</strong>：关卡处于 <code>playing</code>，且满足任一失败条件的前置状态。</p>
+<p><strong>核心流程</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>每帧记录进展指纹；与上一帧不同即视为「有进展」，所有死锁计时归零。</div><div class="num"><span class="no">2.</span>带子 14 格全满时进入堵带监测：</div><div class="num sub" style="margin-left:1.90em"><span class="no">a.</span>若带上没有任何与菜单相关的物品、四台也无在制，累计硬死锁计时；</div><div class="num sub" style="margin-left:1.90em"><span class="no">b.</span>否则若整帧无进展，累计软死锁计时。</div><div class="num"><span class="no">3.</span>硬计时达到 3 秒，或软计时达到 32 秒 → <code>BeltDeadlock</code>，立即停止推进。</div><div class="num"><span class="no">4.</span>菜单耗尽且在场订单为 0 时检查金额：未达目标 → <code>TargetMissed</code>；达到目标 → 胜利。</div><div class="num"><span class="no">5.</span>失败后进入结算页，展示原因、收入/目标、错过单数，并提供复活、重试、返回三个入口。</div></div>
+<p><strong>结束/结算流程</strong>：</p>
+<ul class="bul"><li>判负当帧停止订单计时、带子与火候，未结算成品不折算收入。</li><li>复活成功后从当前局面继续，不重开本关；已错过订单回到订单槽并恢复 60% 耐心。</li><li>复活次数与价格在本局内累计，重开本关后清零。</li></ul>
+<p><strong>退出与中断</strong>：</p>
+<ul class="bul"><li>结算页切后台不改变结果；返回后仍在结算页。</li><li>退出关卡放弃复活机会，不返还已花银两。</li><li>强退重进从本关开头开始，复活次数清零。</li></ul>
+<h3>4.2流程图</h3>
+<div class="fig"><svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ah4" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#8f959e"/>
+    </marker>
+  </defs>
+  <rect x="20" y="40" width="170" height="50" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="105" y="62" text-anchor="middle" font-size="13" fill="#1f2329">每帧记录进展指纹</text>
+  <text x="105" y="79" text-anchor="middle" font-size="12" fill="#646a73">金额/订单/占用/槽位</text>
+  <line x1="190" y1="65" x2="238" y2="65" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah4)"/>
+  <polygon points="312,30 386,65 312,100 238,65" fill="#fff" stroke="#3370ff"/>
+  <text x="312" y="61" text-anchor="middle" font-size="12" fill="#1f2329">带子 14 格</text>
+  <text x="312" y="76" text-anchor="middle" font-size="12" fill="#1f2329">全满</text>
+  <line x1="386" y1="65" x2="434" y2="65" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah4)"/>
+  <text x="410" y="57" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">是</text>
+  <polygon points="520,30 604,65 520,100 436,65" fill="#fff" stroke="#3370ff"/>
+  <text x="520" y="61" text-anchor="middle" font-size="11" fill="#1f2329">无相关物且</text>
+  <text x="520" y="76" text-anchor="middle" font-size="11" fill="#1f2329">四台无在制</text>
+  <line x1="604" y1="52" x2="662" y2="40" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah4)"/>
+  <text x="628" y="38" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">是</text>
+  <rect x="662" y="14" width="196" height="52" rx="9" fill="#fff5f5" stroke="#eeb4b4"/>
+  <text x="760" y="37" text-anchor="middle" font-size="13" fill="#1f2329">硬死锁 3 秒</text>
+  <text x="760" y="54" text-anchor="middle" font-size="12" fill="#646a73">判 BeltDeadlock</text>
+  <line x1="604" y1="78" x2="662" y2="90" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah4)"/>
+  <text x="628" y="98" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">否</text>
+  <rect x="662" y="64" width="196" height="52" rx="9" fill="#fff5f5" stroke="#eeb4b4"/>
+  <text x="760" y="87" text-anchor="middle" font-size="13" fill="#1f2329">软死锁 32 秒</text>
+  <text x="760" y="104" text-anchor="middle" font-size="12" fill="#646a73">无进展累计</text>
+  <path d="M312 100 L312 160" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah4)"/>
+  <text x="290" y="130" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">否</text>
+  <polygon points="312,160 396,200 312,240 228,200" fill="#fff" stroke="#3370ff"/>
+  <text x="312" y="196" text-anchor="middle" font-size="12" fill="#1f2329">菜单耗尽且</text>
+  <text x="312" y="211" text-anchor="middle" font-size="12" fill="#1f2329">无在场订单</text>
+  <line x1="396" y1="200" x2="454" y2="200" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah4)"/>
+  <text x="424" y="192" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">是</text>
+  <polygon points="540,165 620,200 540,235 460,200" fill="#fff" stroke="#3370ff"/>
+  <text x="540" y="204" text-anchor="middle" font-size="12" fill="#1f2329">收入 ≥ 目标</text>
+  <line x1="620" y1="185" x2="668" y2="170" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah4)"/>
+  <text x="640" y="168" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">是</text>
+  <rect x="668" y="144" width="190" height="52" rx="9" fill="#f2f7ff" stroke="#a9c4ff"/>
+  <text x="763" y="167" text-anchor="middle" font-size="13" fill="#1f2329">胜利 → 结算</text>
+  <text x="763" y="184" text-anchor="middle" font-size="12" fill="#646a73">含倍率转盘</text>
+  <line x1="620" y1="215" x2="668" y2="230" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah4)"/>
+  <text x="640" y="238" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">否</text>
+  <rect x="668" y="204" width="190" height="52" rx="9" fill="#fff5f5" stroke="#eeb4b4"/>
+  <text x="763" y="227" text-anchor="middle" font-size="13" fill="#1f2329">TargetMissed</text>
+  <text x="763" y="244" text-anchor="middle" font-size="12" fill="#646a73">进结算页</text>
+</svg></div>
+<div class="figcap">图 4-1　失败判定与结局分流</div>
+<h2 id="sec5">5.规则定义</h2>
+<h3>5.1进展指纹</h3>
+<p><strong>【进展】</strong>：定义：本帧任一状态量相对上一帧发生变化，即视为有进展；状态量包括钱包金额、在场订单数、错过数、作废数、占用格数，以及四台的料槽数量与各槽状态、火候分档。</p>
+<ul class="bul"><li>算什么：上述任一项变化。</li><li>不算什么：带子相位推进、界面动画、玩家点击但未产生状态变化。</li></ul>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>有进展 → 硬、软计时同时归零。</div><div class="num"><span class="no">2.</span>无进展且未满带 → 计时保持 0，不累计。</div><div class="num"><span class="no">3.</span>无进展且满带 → 按 5.2 分流累计。</div></div>
+<h3>5.2两级死锁</h3>
+<p><strong>【硬死锁】</strong>：定义：带满、本帧无进展、带上没有任何与菜单相关的物品、四台均无在制（<code>cooking</code> 或 <code>ready</code>，焦品不算），四条件同时成立并持续 3 秒。</p>
+<p><strong>【软死锁】</strong>：定义：带满且连续 32 秒无进展，不要求带上物品与菜单无关。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>硬死锁条件成立 → <code>hardStuckSeconds += dt</code>；任一条件被打破即归零。</div><div class="num"><span class="no">2.</span><code>hardStuckSeconds ≥ 3</code> → <code>BeltDeadlock</code>，当帧结束。</div><div class="num"><span class="no">3.</span>否则若满带且无进展 → <code>stuckSeconds += dt</code>；<code>≥ 32</code> → <code>BeltDeadlock</code>。</div><div class="num"><span class="no">4.</span>两种判定互斥，硬判定优先；同一局只记录一次失败原因。</div></div>
+<h3>5.3目标未达成</h3>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span><code>spawner.remainingCount === 0</code> 且 <code>orders.length === 0</code> 且 <code>wallet.amount &lt; targetMoney</code> → <code>TargetMissed</code>。</div><div class="num"><span class="no">2.</span>达成目标时不看剩余订单，直接判胜。</div><div class="num"><span class="no">3.</span>判负后不再生成新订单，已错过队列保留供复活使用。</div></div>
+<h3>5.4复活</h3>
+<p><strong>规则定义</strong>：</p>
+<p><strong>【复活】</strong>：定义：失败后花银两把错过的订单找回并把局面清空重来；价格 <code>basePriceCoins + priceIncrement × 已复活次数</code>。</p>
+<ul class="bul"><li>算什么：本局已判负且 <code>expiredOrders</code> 非空。</li><li>不算什么：仍在进行、已胜利、没错过订单、银两不足。</li></ul>
+<p><strong>关键状态</strong>：<code>reviveAttempts</code>、<code>expiredOrders</code>、<code>missedQueue</code>、钱包余额。随本局保存，重开清零。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>失败且错过队列非空 → 可复活；银两不足 → <code>not_enough_coins</code>，按钮置灰并提示差额。</div><div class="num"><span class="no">2.</span>扣费成功后：清空带子与四台、把在场订单耐心恢复到 60%、按原序把错过订单补进订单槽（不超过 3 张）。</div><div class="num"><span class="no">3.</span>复活后 <code>endReason</code> 清空，计时归零，继续本关。</div><div class="num"><span class="no">4.</span>每次复活后价格 +25；无错过订单时不扣费、不增加次数。</div></div>
+<h2 id="sec6">6.交互与体验设计</h2>
+<p><strong>视觉改动</strong>：</p>
+<ul class="bul"><li>硬死锁计时期间，屏幕顶部出现 3 秒倒计时条，每秒收缩 1/3；倒计时条为红色，不闪烁。</li><li>倒计时期间，带上「与菜单无关」的物品描一圈红边，提示这些是可以丢的；与菜单相关的物品不描边。</li><li>判负弹窗显示失败原因一句话：目标未达成显示「菜单卖完了，却没赚够目标银两」；堵带显示「传送带塞满了收不掉的料」。</li><li>复活按钮显示价格与当前余额；余额不足时置灰并显示差额。</li><li>结算页不再显示「生命」，避免与元游戏体力混淆。</li></ul>
+<p><strong>交互改动</strong>：</p>
+<ul class="bul"><li>倒计时期间仍可正常投料、丢弃、领取成品；任何一次有效操作都会重置计时。</li><li>复活点击后立即扣费并关弹窗，不做二次确认。</li><li>重试与返回按钮的命中区不小于 88×88，避免误触。</li></ul>
+<p><strong>反馈机制</strong>：</p>
+<p><span class="cb on">☑</span>动效：倒计时条收缩、可丢物描边、判负弹窗入场。</p>
+<p><span class="cb on">☑</span>音效：堵带警告、判负、复活成功，遵循项目音效开关。</p>
+<p><span class="cb">☐</span>震动</p>
+<p><span class="cb on">☑</span>高亮提示：可丢物红边、复活按钮价格、余额不足差额。</p>
+<h2 id="sec7">7.异常与边界处理</h2>
+<p><strong>网络异常</strong>：判负与复活均为本地逻辑；复活扣费以本地钱包为准，服务端对账失败时保留本地结果并在下次启动补报。</p>
+<p><strong>功能异常</strong>：倒计时条资源缺失时以文字「3 秒后判负」兜底；判负弹窗资源缺失时直接进入结算页，不阻断流程。</p>
+<p><strong>极端操作</strong>：倒计时最后 1 秒内完成有效操作时立即取消判负，不补判；连续点击复活只处理第一次，第二次因状态已变返回 <code>not_failed</code>，不重复扣费。</p>
+<p><strong>降级策略</strong>：死锁宽限配置非法时按 3 秒 / 32 秒兜底；复活配置缺失时按 50 / +25 / 60% 兜底；任何异常不阻断结算与返回。</p>
+<h2 id="sec8">8.关联系统</h2>
+<ul class="bul"><li>传送带与堵带（01）</li><li>订单与错过队列（03）</li><li>结算与倍率（06）</li><li>钱包与关卡解锁</li><li>配置表与校验（08）</li></ul>
+<h2 id="sec9">9.配置</h2>
+<table><thead><tr><th><span class="cl">实验序号</span></th><th><span class="cl">实验内容</span></th><th><span class="cl">配置项1：硬死锁（秒）</span></th><th><span class="cl">配置项2：软死锁（秒）</span></th><th><span class="cl">配置项3：复活基础价</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">3 / 32 / 50</span></td><td><span class="cl">3</span></td><td><span class="cl">32</span></td><td><span class="cl">50</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">3 / 32 / 目标 14%</span></td><td><span class="cl">3</span></td><td><span class="cl">32</span></td><td><span class="cl">目标 × 0.14</span></td></tr><tr><td><span class="cl">备选方案</span></td><td><span class="cl">5 / 32 / 50</span></td><td><span class="cl">5</span></td><td><span class="cl">32</span></td><td><span class="cl">50</span></td></tr></tbody></table>
+<p>共用配置：复活每次 +25；耐心恢复 60%；复活后清空带子与四台；无错过订单不扣费。</p>
+<h2 id="sec10">10.GM工具</h2>
+<ul class="bul"><li>死锁构造：填满带子并冻结四台，验证 3 秒硬判；只填满不冻结，验证 32 秒软判。</li><li>目标未达成：清空菜单与订单、把钱包设为低于目标，验证判负。</li><li>复活测试：设置复活次数与钱包余额，验证价格递增、扣费、找回订单与清场。</li><li>边缘用例：制造「无错过订单」的失败，验证不扣费。</li><li>结果重置：清除本局失败原因与复活次数，用于重复验证。</li></ul>
+<h2 id="sec11">11.资源需求</h2>
+<table><thead><tr><th><span class="cl">类别</span></th><th><span class="cl">需求量</span></th><th><span class="cl">备注</span></th></tr></thead><tbody><tr><td><span class="cl">多语言</span></td><td><span class="cl">8 条</span></td><td><span class="cl">两种失败标题与副标题、复活、差额、倒计时</span></td></tr><tr><td><span class="cl">原画</span></td><td><span class="cl">2</span></td><td><span class="cl">失败插画 2 张（目标未达成 / 堵带）</span></td></tr><tr><td><span class="cl">3D</span></td><td><span class="cl">0</span></td><td><span class="cl">2D 项目</span></td></tr><tr><td><span class="cl">UI</span></td><td><span class="cl">4</span></td><td><span class="cl">倒计时条、判负弹窗、复活按钮、红边描边</span></td></tr><tr><td><span class="cl">特效</span></td><td><span class="cl">3</span></td><td><span class="cl">倒计时收缩、可丢物描边、弹窗入场</span></td></tr><tr><td><span class="cl">音效</span></td><td><span class="cl">3</span></td><td><span class="cl">堵带警告、判负、复活</span></td></tr><tr><td><span class="cl">UE</span></td><td><span class="cl">1</span></td><td><span class="cl">判负流程走查稿</span></td></tr></tbody></table>
+<h3>11.1动效需求</h3>
+<p><strong>通用要求</strong>：</p>
+<ul class="bul"><li>完整流程：入场（渐显）→一次性主体表现→退场（淡出）→资源回收，不循环播放。</li><li>入场时机：硬死锁条件成立当帧开始倒计时，不延后。</li><li>时长与强度：倒计时 3 秒、描边呼吸 1 秒周期、弹窗入场 250 毫秒。</li><li>展示与操作：倒计时条置顶，不遮挡订单卡；弹窗出现后阻断底层操作。</li><li>连续触发：同一局多次进入死锁计时只保留一条倒计时，不叠加。</li><li>中断兜底：恢复进展时倒计时立即淡出，不残留。</li><li>资源回收：退场完成或中断后统一回收。</li></ul>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:7.08%"><col style="width:11.50%"><col style="width:11.50%"><col style="width:14.16%"><col style="width:23.01%"><col style="width:7.08%"><col style="width:11.50%"><col style="width:7.08%"><col style="width:7.08%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">动效分类</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">动效需求具体数量</span></th><th><span class="cl">流程</span></th><th><span class="cl">适用实验组</span></th><th><span class="cl">完成录屏</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">警告类</span></td><td><span class="cl">硬死锁倒计时</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：红条从满到空 3 秒。主体：每秒刻度跳动。退场：淡出。</span></td><td><span class="cl">×1</span></td><td><span class="cl">硬死锁条件成立时播放；恢复进展即取消</span></td><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">提示类</span></td><td><span class="cl">可丢物描边</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：红边渐显。主体：1 秒呼吸。退场：淡出。</span></td><td><span class="cl">×1</span></td><td><span class="cl">倒计时期间常驻</span></td><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">转场类</span></td><td><span class="cl">判负弹窗</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：缩放 0.92→1。主体：停留。退场：点击后淡出。</span></td><td><span class="cl">×1</span></td><td><span class="cl">判负时播放</span></td><td><span class="cl">全部</span></td><td><span class="cl">—</span></td></tr></tbody></table></div>
+<h3>11.2音效需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:8.70%"><col style="width:14.13%"><col style="width:17.39%"><col style="width:14.13%"><col style="width:28.26%"><col style="width:8.70%"><col style="width:8.70%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">音频命名</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">需求数量</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">堵带警告</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_belt_warning</span></td><td><span class="cl">两声短提示；约 0.6 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">判负</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_level_lose</span></td><td><span class="cl">下沉收束音；约 0.8 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">复活</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_revive</span></td><td><span class="cl">上扬回升音；约 0.6 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr></tbody></table></div>
+<h3>11.3美术需求</h3>
+<table><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示</span></th><th><span class="cl">说明</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">失败插画·目标未达成</span></td><td><span class="cl">—</span></td><td><span class="cl">空菜单与失落顾客，768px</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">失败插画·堵带</span></td><td><span class="cl">—</span></td><td><span class="cl">塞满的传送带，768px</span></td><td><span class="cl">全部</span></td></tr></tbody></table>
+<h3>11.4多语言需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:9.52%"><col style="width:15.48%"><col style="width:19.05%"><col style="width:30.95%"><col style="width:15.48%"><col style="width:9.52%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考视频</span></th><th><span class="cl">说明</span></th><th><span class="cl">多语言Key</span></th><th><span class="cl">涉及实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">目标未达成</span></td><td><span class="cl">—</span></td><td><span class="cl">弹窗标题</span></td><td><span class="cl">result.lose_target</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">传送带堵死</span></td><td><span class="cl">—</span></td><td><span class="cl">弹窗标题</span></td><td><span class="cl">result.lose_deadlock</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">复活价格</span></td><td><span class="cl">—</span></td><td><span class="cl">按钮文案</span></td><td><span class="cl">result.revive</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">余额不足</span></td><td><span class="cl">—</span></td><td><span class="cl">差额提示</span></td><td><span class="cl">result.revive_short</span></td><td><span class="cl">目标版本</span></td></tr></tbody></table></div>
+<h3>11.5配置表需求</h3>
+<p>死锁宽限与复活参数当前为代码常量（<code>HARD_DEADLOCK_GRACE_SECONDS=3</code>、<code>DEFAULT_DEADLOCK_GRACE_SECONDS=32</code>、<code>DEFAULT_PLAY_ON</code>）。目标版本把复活三参数移入配置：<code>revive_base_ratio</code>（0.14）、<code>revive_increment</code>（25）、<code>revive_patience</code>（0.6）。</p>
+<h2 id="sec12">12.打点需求</h2>
+<p>通用参数：<code>level_number</code>、<code>exp_group</code>、<code>config_version</code>、<code>session_id</code>、<code>result_id</code>。</p>
+<table><thead><tr><th><span class="cl">界面名称</span></th><th><span class="cl">界面</span></th><th><span class="cl">具体需求</span></th></tr></thead><tbody><tr><td><span class="cl">局内（逻辑事件）</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 硬死锁预警展示次数。</span><span class="cl">a. 上报时机：倒计时开始时。</span><span class="cl">b. 事件名：<code>deadlock_warning</code></span><span class="cl">附带：<code>occupied_count</code>、<code>relevant_items</code>。</span><span class="cl">2. 死锁判负次数。</span><span class="cl">a. 上报时机：判负当帧。</span><span class="cl">b. 事件名：<code>belt_deadlock</code></span><span class="cl">附带：<code>hard</code>、<code>stuck_seconds</code>。</span></td></tr><tr><td><span class="cl">结算页</span></td><td><span class="cl">截图（红框标出复活按钮）</span></td><td><span class="cl">1. 结算页展示次数。</span><span class="cl">a. 上报时机：结算页首帧。</span><span class="cl">b. 事件名：<code>result_show</code></span><span class="cl">附带：<code>result</code>（win / target_missed / deadlock）、<code>earned</code>、<code>target</code>。</span><span class="cl">2. 复活点击次数。</span><span class="cl">a. 上报时机：点击复活时。</span><span class="cl">b. 事件名：<code>revive_click</code></span><span class="cl">附带：<code>price</code>、<code>balance</code>。</span></td></tr><tr><td><span class="cl">结算页（逻辑事件）</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 复活成功次数。</span><span class="cl">a. 上报时机：扣费并恢复局面后。</span><span class="cl">b. 事件名：<code>revive_success</code></span><span class="cl">附带：<code>price</code>、<code>attempts</code>、<code>recovered_orders</code>。</span><span class="cl">2. 复活后结果。</span><span class="cl">a. 上报时机：本局结束时。</span><span class="cl">b. 事件名：<code>level_result</code></span><span class="cl">附带：<code>revived</code>、<code>revive_count</code>、<code>result</code>。</span></td></tr></tbody></table>
+<h2 id="sec13">13.多端适配</h2>
+<div class="note">期次：横版规则自 P1 生效；文中标「P2」的条目仅冻结规范、本期不实现，细则见 10 号文档 5.8 节。</div>
+<p>失败条件（目标未达成 / 传送带堵死）与死锁阈值全端一致；<strong>复活的支付来源按平台分支</strong>。</p>
+<table><thead><tr><th><span class="cl">平台</span></th><th><span class="cl">复活支付</span></th></tr></thead><tbody><tr><td><span class="cl">微信 / 抖音 / 海外 H5</span></td><td><span class="cl">看广告，或银两支付</span></td></tr><tr><td><span class="cl">Steam（P2）</span></td><td><span class="cl">银两支付，或每关 1 次免费</span></td></tr></tbody></table>
+<ul class="bul"><li>定价规则不变：50 起，每次 +25，恢复 60%。</li><li>Steam 无广告入口（P2），「看广告复活」降级为一次免费，并打点 <code>ad_unavailable</code>。</li><li>免费次数按关重置，不跨关累积；与银两支付的入口并列展示，不替换。</li></ul>
+<p>细则见 10 第 5.6 节。</p>
+<div class="end">NO CONTENTS BELOW THIS AREA</div>
+</article>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  var heads=links.map(function(a){return document.getElementById(a.dataset.id);}).filter(Boolean);
+  if(!heads.length) return;
+  function onScroll(){
+    var y=window.scrollY+120, cur=heads[0];
+    heads.forEach(function(h){ if(h.offsetTop<=y) cur=h; });
+    links.forEach(function(a){ a.classList.toggle('active', a.dataset.id===cur.id); });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+})();
+</script>
+</body>
+</html>

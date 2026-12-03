@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【TC】局内道具与结算流程</title>
+<style>
+:root{
+  --ink:#1f2329; --sub:#646a73; --hint:#8f959e;
+  --line:#dee0e3; --line-soft:#eff0f1; --head:#f2f3f5;
+  --blue:#3370ff; --red:#e33d3d; --bg:#f2f3f5;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.page{
+  max-width:940px; margin:28px auto 80px; background:#fff;
+  border-radius:8px; padding:56px 72px 72px;
+  box-shadow:0 1px 4px rgba(31,35,41,.08);
+}
+h1.title{font-size:28px; line-height:1.45; font-weight:700; margin:0 0 10px; letter-spacing:.2px}
+.meta{font-size:13px; color:var(--hint); margin:0 0 34px; padding-bottom:18px; border-bottom:1px solid var(--line-soft)}
+.meta span+span::before{content:" ｜ "; color:#c9cdd4}
+h2{font-size:22px; font-weight:700; line-height:1.5; margin:38px 0 14px; scroll-margin-top:24px}
+h3{font-size:17px; font-weight:700; line-height:1.6; margin:26px 0 10px; scroll-margin-top:24px}
+h4{font-size:15px; font-weight:700; line-height:1.6; margin:20px 0 8px}
+p{margin:10px 0}
+ul.bul{margin:8px 0; padding:0; list-style:none}
+ul.bul li{position:relative; padding-left:1.05em; margin:4px 0}
+ul.bul li::before{content:"·"; position:absolute; left:.25em; color:var(--ink); font-weight:700}
+ul.bul ul.bul li::before{content:"·"; color:var(--sub)}
+ul.bul ul.bul{margin:2px 0 2px 1.05em}
+.nums{margin:8px 0}
+.num{position:relative; padding-left:1.15em; margin:5px 0}
+.num>.no{position:absolute; left:0; color:var(--ink)}
+.num.sub{color:var(--ink)}
+.num.sub>.no{color:var(--sub)}
+.note{color:var(--hint); font-size:13.5px; margin:8px 0; padding-left:2px}
+hr{border:0; border-top:1px solid var(--line-soft); margin:22px 0}
+strong{font-weight:600}
+.hl{color:var(--red)!important; font-weight:600}
+mark.yhl{
+  background:#fff3a8; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+mark.rhl{
+  background:#ffd5d5; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+del{color:#8f959e; text-decoration:line-through; text-decoration-thickness:1px}
+code{
+  background:#f5f6f7; border-radius:3px; padding:1px 5px; font-size:13px;
+  overflow-wrap:anywhere; word-break:break-all;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+a{color:var(--blue); text-decoration:none}
+a:hover{text-decoration:underline}
+.cb{color:#8f959e; font-size:15px}
+.cb.on{color:var(--blue)}
+table{width:100%; border-collapse:collapse; margin:12px 0 22px; font-size:14px; table-layout:auto}
+th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; line-height:1.7; overflow-wrap:anywhere; word-break:break-word}
+th{background:var(--head); font-weight:600; color:var(--ink); white-space:nowrap}
+tbody tr:hover{background:#fafbfc}
+.table-wrap{overflow-x:auto; margin:12px 0 22px; padding-bottom:2px}
+.table-wrap table{margin:0}
+table.wide{font-size:13.5px}
+table.wide th{white-space:normal; line-height:1.5}
+table.wide th,table.wide td{padding:8px 10px}
+.cl{display:block}
+.ind1{display:block; padding-left:1.2em}
+.end{
+  margin-top:26px; padding-top:12px; border-top:2px solid var(--red);
+  color:var(--red); font-weight:700; letter-spacing:.4px;
+}
+.fig{margin:20px 0 6px; padding:4px 0; overflow-x:auto}
+.fig svg{width:100%; height:auto; display:block}
+.figcap{color:var(--hint); font-size:13px; margin:0 0 20px; text-align:center}
+pre.code{
+  background:#f5f6f7; border-radius:4px; padding:12px 14px; overflow-x:auto;
+  font-size:13px; line-height:1.6; margin:12px 0 18px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+.toc{
+  position:fixed; top:96px; right:max(20px, calc((100vw - 940px)/2 - 186px));
+  width:170px; font-size:13px; color:var(--hint);
+}
+.toc .t{font-weight:600; color:var(--sub); margin-bottom:8px}
+.toc a{display:block; color:var(--sub); padding:3px 0 3px 10px; border-left:2px solid var(--line); line-height:1.5}
+.toc a:hover{color:var(--blue); border-color:var(--blue); text-decoration:none}
+.toc a.active{color:var(--blue); border-color:var(--blue); font-weight:600}
+@media (max-width:1360px){.toc{display:none}}
+@media (max-width:720px){
+  .page{margin:0; border-radius:0; padding:28px 20px 56px}
+  h1.title{font-size:23px} h2{font-size:19px} h3{font-size:16px}
+  table{font-size:13px} th,td{padding:7px 8px}
+}
+@media print{
+  body{background:#fff}
+  .page{box-shadow:none; margin:0; max-width:none; padding:0}
+  .toc{display:none}
+  h2,h3{break-after:avoid}
+  table,tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<nav class="toc"><div class="t">目录</div><a href="#sec1" data-id="sec1">1.变更记录</a><a href="#sec2" data-id="sec2">2.项目背景</a><a href="#sec3" data-id="sec3">3.方案概述</a><a href="#sec4" data-id="sec4">4.功能流程设计</a><a href="#sec5" data-id="sec5">5.规则定义</a><a href="#sec6" data-id="sec6">6.交互与体验设计</a><a href="#sec7" data-id="sec7">7.异常与边界处理</a><a href="#sec8" data-id="sec8">8.关联系统</a><a href="#sec9" data-id="sec9">9.配置</a><a href="#sec10" data-id="sec10">10.GM工具</a><a href="#sec11" data-id="sec11">11.资源需求</a><a href="#sec12" data-id="sec12">12.打点需求</a><a href="#sec13" data-id="sec13">13.多端适配</a></nav>
+<article class="page">
+<h1 class="title">【TC】局内道具与结算流程</h1>
+<div class="meta"><span>嘻嘻</span><span>2026年12月02日 创建</span></div>
+<div class="note">本文依据当前工程实现（commit <code>c601b28</code>）重写，数值以 <code>powerup/powerUps.ts</code>、<code>level/rewardWheel.ts</code> 为准。</div>
+<h2 id="sec1">1.变更记录</h2>
+<table><thead><tr><th><span class="cl">版本</span></th><th><span class="cl">作者</span></th><th><span class="cl">日期</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">V1.0</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">创建文档，规范三种局内道具与结算转盘</span></td></tr><tr><td><span class="cl">V1.1</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">增加多端适配：平台矩阵、横版布局与按平台分支的规则（见 10）</span></td></tr><tr><td><span class="cl">V1.2</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">明确平台分期：本期仅竖屏两端，海外 H5 为下一期，Steam 规范冻结不排期</span></td></tr></tbody></table>
+<h2 id="sec2">2.项目背景</h2>
+<p><strong>模块/系统</strong>：局内道具_加时/加速/秘密菜谱、结算_倍率转盘。</p>
+<p><strong>当前现状</strong>：</p>
+<ul class="bul"><li>三种道具：<code>timer_reset</code>（加时）、<code>quick_belt</code>（加速）、<code>secret_dish</code>（秘密菜谱），均由 <code>PowerUpInventory</code> 管理库存与解锁关卡。</li><li>加时：把耐心比例 ≤ 0.5 的订单中最低的一张恢复到满耐心；只影响一张，不冻结其他订单。</li><li>加速：带子与四台工作区同时按 2 倍速推进，持续 10 秒；火候也按 2 倍升，等于整体吞吐翻倍。</li><li>秘密菜谱：把指定订单的甜品换成菜单内另一道，耐心与价格按新甜品重算；当前没有入口。</li><li>结算：胜利后基础奖励 70，转盘倍率序列 <code>[2, 3, 5, 3, 2]</code>，均匀停靠，总额 = 70 × 倍率；广告翻倍再 ×2。</li><li>界面已画出加时与加速按钮，但点击不扣库存；广告翻倍与秘密菜谱均未接入界面。</li></ul>
+<p><strong>问题/机会点</strong>：</p>
+<ul class="bul"><li>道具不扣库存，等于无限使用，无法评估道具的真实价值与消耗节奏。</li><li>转盘期望倍率 3.0，基础 70 → 平均 210 银两；第 1 关菜单全收 987，转盘只占约 21%，对局内收入的补充偏弱。</li><li>加速同时提升带速与火候，玩家难以预期「料会不会来不及投」；缺少使用前的效果说明。</li></ul>
+<p><strong>目标</strong>：</p>
+<ul class="bul"><li>体验目标：让玩家在关键时刻明确知道该用哪个道具、用完发生什么。</li><li>数据目标：观察各道具使用率与使用时机、转盘倍率分布、广告翻倍点击率、结算后进入下一关的转化。</li></ul>
+<h2 id="sec3">3.方案概述</h2>
+<h3>3.1核心思路</h3>
+<p>三种道具按关卡解锁、按库存消耗；加时救单、加速提吞吐、秘密菜谱换单。结算先给基础奖励、再转倍率、最后可选广告翻倍。本次接入库存扣减与广告翻倍，并把加速的作用范围写进按钮说明。</p>
+<table><thead><tr><th><span class="cl">什么功能</span></th><th><span class="cl">干了什么</span></th><th><span class="cl">具体内容</span></th></tr></thead><tbody><tr><td><span class="cl">局内道具_加时</span></td><td><span class="cl">规则_救单</span></td><td><span class="cl">耐心比例 ≤ 0.5 的最低一张恢复满</span></td></tr><tr><td><span class="cl">局内道具_加速</span></td><td><span class="cl">规则_提速</span></td><td><span class="cl">带子与四台 2 倍速，持续 10 秒</span></td></tr><tr><td><span class="cl">局内道具_秘密菜谱</span></td><td><span class="cl">规则_换单</span></td><td><span class="cl">指定订单换成菜单内甜品，重算耐心与价格</span></td></tr><tr><td><span class="cl">结算_转盘</span></td><td><span class="cl">规则_倍率</span></td><td><span class="cl">基础 70 × <code>[2,3,5,3,2]</code>，均匀停靠</span></td></tr><tr><td><span class="cl">结算_广告</span></td><td><span class="cl">商业化_翻倍</span></td><td><span class="cl">在转盘总额上再 ×2</span></td></tr></tbody></table>
+<h3>3.2基线版本</h3>
+<p>当前实现即底板：加时与加速可用但不扣库存，秘密菜谱无入口，转盘可用、广告未接。</p>
+<h3>3.3方案分组</h3>
+<table><thead><tr><th><span class="cl">分组</span></th><th><span class="cl">实验ID</span></th><th><span class="cl">方案</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">—</span></td><td><span class="cl">不扣库存、无广告翻倍、无秘密菜谱入口</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td><td><span class="cl"><strong class="hl">扣库存＋广告翻倍＋秘密菜谱入口，转盘数值不变</strong></span></td></tr><tr><td><span class="cl">备选方案</span></td><td><span class="cl">—</span></td><td><span class="cl">基础奖励 70 → 100，其余不变</span></td></tr></tbody></table>
+<h3>3.4应用范围</h3>
+<table><thead><tr><th colspan="2"><span class="cl">用户类型</span></th><th colspan="2"><span class="cl">平台</span></th></tr></thead><tbody><tr><td><span class="cl"><span class="cb on">☑</span> 新增用户</span></td><td><span class="cl"><span class="cb on">☑</span> 活跃用户</span></td><td><span class="cl"><span class="cb on">☑</span> 微信小游戏（P0）</span></td><td><span class="cl"><span class="cb on">☑</span> 抖音小游戏（P0）</span></td></tr><tr><td><span class="cl"><span class="cb on">☑</span> 回流用户</span></td><td>&nbsp;</td><td><span class="cl"><span class="cb on">☑</span> 海外 H5（P1）</span></td><td><span class="cl">◐ Steam（P2）</span></td></tr></tbody></table>
+<div class="note"><span class="cb on">☑</span> = 已排期（P0 本期 / P1 下一期）；◐ = 规范已定义、不排研发排期（P2）。期次定义见 10 号文档 5.8 节。</div>
+<h2 id="sec4">4.功能流程设计</h2>
+<h3>4.1流程描述</h3>
+<p><strong>入口条件</strong>：关卡处于 <code>playing</code>；道具已解锁且库存大于 0。</p>
+<p><strong>核心流程</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>玩家点击道具按钮，系统先校验解锁关卡与库存。</div><div class="num"><span class="no">2.</span>加时：筛出耐心比例 ≤ 0.5 的订单，取最低的一张 <code>restorePatienceTo(1)</code>，扣 1 库存。</div><div class="num"><span class="no">3.</span>加速：设置 <code>quickBeltRemaining = 10</code>，本帧起带子与四台按 2 倍速推进，扣 1 库存。</div><div class="num"><span class="no">4.</span>秘密菜谱：进入选单态，玩家点一张订单后再选一道菜单内甜品，替换后重算耐心与价格，扣 1 库存。</div><div class="num"><span class="no">5.</span>胜利进入结算页：展示本局收入，播放转盘停靠，得到 <code>70 × 倍率</code>。</div><div class="num"><span class="no">6.</span>广告翻倍入口出现，观看完成后在转盘总额上再 ×2，最终银两入账。</div></div>
+<p><strong>结束/结算流程</strong>：</p>
+<ul class="bul"><li>转盘只在胜利时出现；失败与复活流程不触发。</li><li>广告翻倍只能领一次，领取后按钮消失。</li><li>银两在结算页确认后入账，返回主界面时刷新总额。</li></ul>
+<p><strong>退出与中断</strong>：</p>
+<ul class="bul"><li>道具效果在关卡结束时立即清除，不跨局保留。</li><li>加速期间切后台，剩余时间暂停，恢复后继续。</li><li>广告播放中断（关闭、失败）不发放翻倍，可重试一次。</li></ul>
+<h3>4.2流程图</h3>
+<div class="fig"><svg viewBox="0 0 880 260" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ah5" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#8f959e"/>
+    </marker>
+  </defs>
+  <rect x="20" y="40" width="160" height="50" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="100" y="62" text-anchor="middle" font-size="13" fill="#1f2329">胜利</text>
+  <text x="100" y="79" text-anchor="middle" font-size="12" fill="#646a73">进入结算页</text>
+  <line x1="180" y1="65" x2="228" y2="65" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah5)"/>
+  <rect x="228" y="40" width="170" height="50" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="313" y="62" text-anchor="middle" font-size="13" fill="#1f2329">基础奖励 70</text>
+  <text x="313" y="79" text-anchor="middle" font-size="12" fill="#646a73">固定值</text>
+  <line x1="398" y1="65" x2="446" y2="65" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah5)"/>
+  <rect x="446" y="40" width="180" height="50" rx="9" fill="#f2f7ff" stroke="#a9c4ff"/>
+  <text x="536" y="62" text-anchor="middle" font-size="13" fill="#1f2329">转盘停靠</text>
+  <text x="536" y="79" text-anchor="middle" font-size="12" fill="#646a73">2 / 3 / 5 / 3 / 2</text>
+  <line x1="626" y1="65" x2="674" y2="65" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah5)"/>
+  <rect x="674" y="40" width="180" height="50" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="764" y="62" text-anchor="middle" font-size="13" fill="#1f2329">总额 = 70 × 倍率</text>
+  <text x="764" y="79" text-anchor="middle" font-size="12" fill="#646a73">平均 210</text>
+  <path d="M764 90 L764 140" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah5)"/>
+  <polygon points="764,140 836,176 764,212 692,176" fill="#fff" stroke="#3370ff"/>
+  <text x="764" y="172" text-anchor="middle" font-size="12" fill="#1f2329">观看广告</text>
+  <text x="764" y="187" text-anchor="middle" font-size="12" fill="#1f2329">翻倍</text>
+  <line x1="692" y1="176" x2="620" y2="176" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah5)"/>
+  <text x="656" y="169" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">是</text>
+  <rect x="440" y="151" width="180" height="50" rx="9" fill="#f2f7ff" stroke="#a9c4ff"/>
+  <text x="530" y="173" text-anchor="middle" font-size="13" fill="#1f2329">总额 ×2</text>
+  <text x="530" y="190" text-anchor="middle" font-size="12" fill="#646a73">仅可领一次</text>
+  <path d="M764 212 L764 236 L120 236 L120 90" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah5)"/>
+  <text x="440" y="230" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">否 / 领取后统一入账</text>
+  <rect x="40" y="146" width="150" height="50" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="115" y="168" text-anchor="middle" font-size="13" fill="#1f2329">银两入账</text>
+  <text x="115" y="185" text-anchor="middle" font-size="12" fill="#646a73">刷新总额</text>
+  <line x1="190" y1="171" x2="440" y2="171" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah5)"/>
+  <text x="300" y="164" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">直接领取</text>
+</svg></div>
+<div class="figcap">图 4-1　结算与转盘流程</div>
+<h2 id="sec5">5.规则定义</h2>
+<h3>5.1道具解锁与库存</h3>
+<p><strong>【道具】</strong>：定义：三种一次性消耗品，按 <code>unlockLevel</code> 解锁、按 <code>initialStock</code> 发放，库存独立计算。</p>
+<ul class="bul"><li>算什么：关卡号 ≥ 解锁关卡且库存 &gt; 0 时可用。</li><li>不算什么：未解锁、库存为 0、非 <code>playing</code> 状态、结算页。</li></ul>
+<p><strong>关键状态</strong>：<code>stock[kind]</code>、<code>unlockLevel</code>、<code>quickBeltRemaining</code>。库存跨局保留（本地存档），加速剩余时间只在局内。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>点击时先判解锁，再判库存；任一不满足则按钮置灰并显示原因。</div><div class="num"><span class="no">2.</span>使用成功后库存 -1，立即刷新按钮角标。</div><div class="num"><span class="no">3.</span>库存为 0 时按钮显示「+」入口（看广告或购买），本期只做置灰。</div></div>
+<h3>5.2加时</h3>
+<p><strong>规则定义</strong>：</p>
+<p><strong>【加时】</strong>：定义：把当前耐心比例最低、且比例 ≤ 0.5 的一张订单恢复到满耐心；只处理一张。</p>
+<ul class="bul"><li>算什么：<code>patienceRatio ≤ 0.5</code> 的在场订单。</li><li>不算什么：比例 &gt; 0.5 的订单、已超时订单、已完成订单。</li></ul>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>无满足条件订单 → 返回 false，不扣库存，按钮提示「暂无可加时的订单」。</div><div class="num"><span class="no">2.</span>有多张满足 → 取比例最低的一张；比例相同取先生成的。</div><div class="num"><span class="no">3.</span>恢复后该订单价值回到 <code>max_price</code> 附近，分段回到绿色。</div></div>
+<h3>5.3加速</h3>
+<p><strong>规则定义</strong>：</p>
+<p><strong>【加速】</strong>：定义：带子推进与四台工作区推进同时乘 2，持续 10 秒；订单耐心按真实时间计时，不加速。</p>
+<ul class="bul"><li>算什么：带子相位、火候升温、料槽自动倒料。</li><li>不算什么：订单耐心、道具持续时间、结算动画。</li></ul>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>使用后 <code>quickBeltRemaining = 10</code>，每帧按真实 <code>dt</code> 递减。</div><div class="num"><span class="no">2.</span>重复使用不叠加时长，只把剩余时间重置为 10 秒；库存照扣。</div><div class="num"><span class="no">3.</span>剩余时间归零当帧恢复正常速度，不残留倍率。</div></div>
+<h3>5.4秘密菜谱</h3>
+<p><strong>规则定义</strong>：</p>
+<p><strong>【秘密菜谱】</strong>：定义：把一张在场订单的甜品替换为本关菜单内的另一道，耐心、价格、容器按新甜品重算，订单 ID 不变。</p>
+<ul class="bul"><li>算什么：目标甜品存在于本关 <code>menu</code>。</li><li>不算什么：菜单外的甜品、已超时订单、同一道甜品替换为自身。</li></ul>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>进入选单态后先选订单、再选甜品；任一步取消则退出且不扣库存。</div><div class="num"><span class="no">2.</span>替换后该订单已有在途容器不自动作废，仍按原甜品走到出餐口作废。</div><div class="num"><span class="no">3.</span>替换不重置已流逝时间以外的状态：新订单从满耐心开始计时。</div></div>
+<h3>5.5结算转盘</h3>
+<p><strong>规则定义</strong>：</p>
+<p><strong>【倍率转盘】</strong>：定义：5 格均匀转盘，倍率依次为 2、3、5、3、2；停靠索引由 <code>floor(random × 5)</code> 决定，总额 <code>round(70 × 倍率)</code>。</p>
+<ul class="bul"><li>算什么：胜利结算时的一次随机停靠。</li><li>不算什么：失败、复活、中途退出。</li></ul>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>胜利 → 生成一次 <code>SpinResult</code>，基础 70，索引与倍率一一对应。</div><div class="num"><span class="no">2.</span>广告翻倍在 <code>total</code> 上再 ×2，只允许一次。</div><div class="num"><span class="no">3.</span>转盘结果不因复活次数、剩余时间、收入高低变化。</div></div>
+<h2 id="sec6">6.交互与体验设计</h2>
+<p><strong>视觉改动</strong>：</p>
+<ul class="bul"><li>道具按钮固定在底部右侧，按解锁顺序排列；未解锁显示锁标与解锁关卡，库存为 0 显示「+」。</li><li>加速按钮的说明文字写明「带子与制作同时 2 倍速，持续 10 秒」，不做只写「加速」的模糊表述。</li><li>加时成功时目标订单卡闪一次绿边并回满耐心条，其他卡不变。</li><li>结算页从上到下：收入、转盘、总额、广告翻倍、下一关；转盘指针停靠后再显示总额，不提前泄露。</li><li>广告翻倍按钮带「×2」角标，领取后替换为「已领取」。</li></ul>
+<p><strong>交互改动</strong>：</p>
+<ul class="bul"><li>秘密菜谱需要两步选择，第一步点按钮进入选单态，第二步点订单再点甜品；期间其他按钮禁用，点空白退出。</li><li>转盘不可跳过，停靠动画 1.2 秒；广告按钮在停靠完成后才可点。</li><li>下一关按钮在广告入口存在时仍可直接点，不强制观看。</li></ul>
+<p><strong>反馈机制</strong>：</p>
+<p><span class="cb on">☑</span>动效：加时绿边、加速带子拖影、转盘旋转与停靠、银两滚动。</p>
+<p><span class="cb on">☑</span>音效：道具使用、转盘转动、停靠、入账，遵循项目音效开关。</p>
+<p><span class="cb">☐</span>震动</p>
+<p><span class="cb on">☑</span>高亮提示：道具可用角标、广告 ×2 角标、已领取态。</p>
+<h2 id="sec7">7.异常与边界处理</h2>
+<p><strong>网络异常</strong>：道具与转盘为本地逻辑；广告依赖网络，加载失败时按钮置灰并提示「广告暂不可用」，不影响直接领取。</p>
+<p><strong>功能异常</strong>：广告回调丢失时按未观看处理，不发放翻倍，可重试一次；转盘动画资源缺失时直接显示结果数字，不阻断入账。</p>
+<p><strong>极端操作</strong>：连续点击同一道具时只处理第一次，后续因库存或状态变化被拒绝，不排队、不重复扣费；转盘旋转期间点击无效；广告播放中切后台按中断处理，不发放奖励。</p>
+<p><strong>降级策略</strong>：道具配置缺失时该道具隐藏，不影响其他道具；转盘配置为空时按 <code>[2,3,5,3,2]</code> 兜底；广告 SDK 未接入时隐藏翻倍入口，不阻断结算。</p>
+<h2 id="sec8">8.关联系统</h2>
+<ul class="bul"><li>订单与耐心（03）</li><li>失败与复活（05）</li><li>钱包与关卡解锁</li><li>广告与商业化接入</li><li>配置表与校验（08）</li></ul>
+<h2 id="sec9">9.配置</h2>
+<table><thead><tr><th><span class="cl">实验序号</span></th><th><span class="cl">实验内容</span></th><th><span class="cl">配置项1：初始库存</span></th><th><span class="cl">配置项2：加时阈值</span></th><th><span class="cl">配置项3：加速倍率/时长</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">不扣库存</span></td><td><span class="cl">不限</span></td><td><span class="cl">0.5</span></td><td><span class="cl">2× / 10 秒</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">正常扣库存</span></td><td><span class="cl">按关卡配置</span></td><td><span class="cl">0.5</span></td><td><span class="cl">2× / 10 秒</span></td></tr><tr><td><span class="cl">备选方案</span></td><td><span class="cl">提高结算基础</span></td><td><span class="cl">按关卡配置</span></td><td><span class="cl">0.5</span></td><td><span class="cl">2× / 10 秒，基础 100</span></td></tr></tbody></table>
+<p>共用配置：转盘倍率 <code>[2,3,5,3,2]</code>；基础奖励 70；广告翻倍 ×2 且仅一次；秘密菜谱只换菜单内甜品。</p>
+<h2 id="sec10">10.GM工具</h2>
+<ul class="bul"><li>道具发放：按类型发放指定数量，重置库存。</li><li>强制使用：无视解锁与库存直接触发，验证效果与界面反馈。</li><li>加速调速：设置加速倍率与持续时间，验证带子、火候、耐心的相对速度。</li><li>转盘指定：固定停靠索引，验证五档倍率与总额。</li><li>广告模拟：模拟成功、失败、中断三种回调，验证翻倍发放与重试。</li></ul>
+<h2 id="sec11">11.资源需求</h2>
+<table><thead><tr><th><span class="cl">类别</span></th><th><span class="cl">需求量</span></th><th><span class="cl">备注</span></th></tr></thead><tbody><tr><td><span class="cl">多语言</span></td><td><span class="cl">10 条</span></td><td><span class="cl">三种道具名与说明、未解锁、库存不足、已领取、广告不可用</span></td></tr><tr><td><span class="cl">原画</span></td><td><span class="cl">3</span></td><td><span class="cl">加时、加速、秘密菜谱图标</span></td></tr><tr><td><span class="cl">3D</span></td><td><span class="cl">0</span></td><td><span class="cl">2D 项目</span></td></tr><tr><td><span class="cl">UI</span></td><td><span class="cl">4</span></td><td><span class="cl">道具按钮、锁标、库存角标、转盘底与指针</span></td></tr><tr><td><span class="cl">特效</span></td><td><span class="cl">4</span></td><td><span class="cl">加时绿边、加速拖影、转盘旋转、银两滚动</span></td></tr><tr><td><span class="cl">音效</span></td><td><span class="cl">4</span></td><td><span class="cl">道具使用、转盘转、停靠、入账</span></td></tr><tr><td><span class="cl">UE</span></td><td><span class="cl">1</span></td><td><span class="cl">结算页走查稿</span></td></tr></tbody></table>
+<h3>11.1动效需求</h3>
+<p><strong>通用要求</strong>：</p>
+<ul class="bul"><li>完整流程：入场（渐显）→一次性主体表现→退场（淡出）→资源回收，不循环播放。</li><li>入场时机：道具点击当帧生效，转盘在结算页入场后 300 毫秒开始转。</li><li>时长与强度：转盘 1.2 秒、道具反馈 300 毫秒，强度接近。</li><li>展示与操作：转盘位于结算页中部，不遮挡收入与下一关按钮。</li><li>连续触发：转盘旋转期间再次点击无效，不叠加、不重播。</li><li>中断兜底：离开结算页时立即停止并显示最终结果。</li><li>资源回收：退场完成或中断后统一回收。</li></ul>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:7.08%"><col style="width:11.50%"><col style="width:11.50%"><col style="width:14.16%"><col style="width:23.01%"><col style="width:7.08%"><col style="width:11.50%"><col style="width:7.08%"><col style="width:7.08%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">动效分类</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">动效需求具体数量</span></th><th><span class="cl">流程</span></th><th><span class="cl">适用实验组</span></th><th><span class="cl">完成录屏</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">数值类</span></td><td><span class="cl">加时回满</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：绿边亮起。主体：耐心条 0.2 秒回满。退场：绿边淡出。</span></td><td><span class="cl">×1</span></td><td><span class="cl">加时成功时播放</span></td><td><span class="cl">全部</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">状态类</span></td><td><span class="cl">加速拖影</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：带子边缘拖影。主体：持续 10 秒。退场：淡出。</span></td><td><span class="cl">×1</span></td><td><span class="cl">加速生效期间循环</span></td><td><span class="cl">全部</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">数值类</span></td><td><span class="cl">转盘旋转</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：指针从 0 加速。主体：减速停靠。退场：定格。</span></td><td><span class="cl">×1</span></td><td><span class="cl">结算页播放一次</span></td><td><span class="cl">全部</span></td><td><span class="cl">—</span></td></tr></tbody></table></div>
+<h3>11.2音效需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:8.70%"><col style="width:14.13%"><col style="width:17.39%"><col style="width:14.13%"><col style="width:28.26%"><col style="width:8.70%"><col style="width:8.70%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">音频命名</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">需求数量</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">道具使用</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_powerup_use</span></td><td><span class="cl">短促确认音；约 0.2 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">转盘转动</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_wheel_spin</span></td><td><span class="cl">循环咔哒声，随减速拉长</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">转盘停靠</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_wheel_stop</span></td><td><span class="cl">定格提示；约 0.4 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">银两入账</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_coin_in</span></td><td><span class="cl">清脆入账；约 0.3 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr></tbody></table></div>
+<h3>11.3美术需求</h3>
+<table><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示</span></th><th><span class="cl">说明</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">道具图标</span></td><td><span class="cl">—</span></td><td><span class="cl">加时/加速/秘密菜谱，128px</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">转盘底与指针</span></td><td><span class="cl">—</span></td><td><span class="cl">5 格，含 2/3/5/3/2 刻度</span></td><td><span class="cl">全部</span></td></tr></tbody></table>
+<h3>11.4多语言需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:9.52%"><col style="width:15.48%"><col style="width:19.05%"><col style="width:30.95%"><col style="width:15.48%"><col style="width:9.52%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考视频</span></th><th><span class="cl">说明</span></th><th><span class="cl">多语言Key</span></th><th><span class="cl">涉及实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">加时</span></td><td><span class="cl">—</span></td><td><span class="cl">道具名与说明</span></td><td><span class="cl">powerup.timer_reset</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">加速</span></td><td><span class="cl">—</span></td><td><span class="cl">道具名与说明</span></td><td><span class="cl">powerup.quick_belt</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">秘密菜谱</span></td><td><span class="cl">—</span></td><td><span class="cl">道具名与说明</span></td><td><span class="cl">powerup.secret_dish</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">翻倍</span></td><td><span class="cl">—</span></td><td><span class="cl">广告按钮</span></td><td><span class="cl">result.ad_double</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">5</span></td><td><span class="cl">已领取</span></td><td><span class="cl">—</span></td><td><span class="cl">领取后状态</span></td><td><span class="cl">result.ad_claimed</span></td><td><span class="cl">目标版本</span></td></tr></tbody></table></div>
+<h3>11.5配置表需求</h3>
+<p>新增 <code>powerups.csv</code>：<code>kind</code>、<code>unlock_level</code>、<code>initial_stock</code>、<code>ad_refill</code>。转盘参数进 <code>levels.csv</code> 之外的 <code>economy.csv</code>：<code>base_reward</code>、<code>multipliers</code>。本期可先写代码常量，正式版再迁表。</p>
+<h2 id="sec12">12.打点需求</h2>
+<p>通用参数：<code>level_number</code>、<code>exp_group</code>、<code>config_version</code>、<code>session_id</code>、<code>result_id</code>。</p>
+<table><thead><tr><th><span class="cl">界面名称</span></th><th><span class="cl">界面</span></th><th><span class="cl">具体需求</span></th></tr></thead><tbody><tr><td><span class="cl">局内道具栏</span></td><td><span class="cl">截图（红框标出三个按钮）</span></td><td><span class="cl">1. 道具点击次数。</span><span class="cl">a. 上报时机：点击时。</span><span class="cl">b. 事件名：<code>powerup_click</code></span><span class="cl">附带：<code>kind</code>、<code>stock</code>、<code>unlocked</code>。</span><span class="cl">2. 道具使用成功次数。</span><span class="cl">a. 上报时机：效果生效且扣库存后。</span><span class="cl">b. 事件名：<code>powerup_use</code></span><span class="cl">附带：<code>kind</code>、<code>remain_seconds</code>、<code>target_order_id</code>。</span></td></tr><tr><td><span class="cl">结算页</span></td><td><span class="cl">截图（红框标出转盘与广告按钮）</span></td><td><span class="cl">1. 转盘结果。</span><span class="cl">a. 上报时机：停靠完成时。</span><span class="cl">b. 事件名：<code>wheel_result</code></span><span class="cl">附带：<code>index</code>、<code>multiplier</code>、<code>base</code>、<code>total</code>。</span><span class="cl">2. 广告翻倍点击与完成。</span><span class="cl">a. 上报时机：点击时与回调成功时。</span><span class="cl">b. 事件名：<code>ad_bonus_click</code> / <code>ad_bonus_success</code></span><span class="cl">附带：<code>total_before</code>、<code>total_after</code>。</span></td></tr><tr><td><span class="cl">结算页（逻辑事件）</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 最终入账。</span><span class="cl">a. 上报时机：返回主界面时。</span><span class="cl">b. 事件名：<code>settle_income</code></span><span class="cl">附带：<code>earned</code>、<code>wheel_total</code>、<code>ad_bonus</code>、<code>final</code>。</span></td></tr></tbody></table>
+<h2 id="sec13">13.多端适配</h2>
+<div class="note">期次：横版规则自 P1 生效；文中标「P2」的条目仅冻结规范、本期不实现，细则见 10 号文档 5.8 节。</div>
+<p>三种道具的效果与转盘倍率全端一致，<strong>获取方式按平台分支</strong>。</p>
+<ul class="bul"><li><strong>来源参数</strong>：<code>powerUps</code> 与 <code>rewardWheel</code> 增加 <code>source</code>，取值 <code>ad</code> / <code>coin</code> / <code>free</code>，由 <code>platforms.csv</code> 的 <code>monetization</code> 决定。</li><li><strong>Steam（P2）</strong>：加时、加速改为银两购买；结算翻倍改为「零焦 + 零错过」条件加成，倍率与广告版一致，避免两端数值失衡。<code>source</code> 参数本期就要进签名，<code>coin</code> / <code>free</code> 允许空实现。</li><li><strong>入口位置</strong>：竖版在底部台面右侧，横版收进顶栏（y 0–96），触发逻辑不变。</li><li><strong>文案</strong>：任何「看广告」字样只走 i18n key，不写进领域层。</li></ul>
+<p>细则见 10 第 5.6 节。</p>
+<div class="end">NO CONTENTS BELOW THIS AREA</div>
+</article>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  var heads=links.map(function(a){return document.getElementById(a.dataset.id);}).filter(Boolean);
+  if(!heads.length) return;
+  function onScroll(){
+    var y=window.scrollY+120, cur=heads[0];
+    heads.forEach(function(h){ if(h.offsetTop<=y) cur=h; });
+    links.forEach(function(a){ a.classList.toggle('active', a.dataset.id===cur.id); });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+})();
+</script>
+</body>
+</html>

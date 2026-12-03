@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "note": "策划案双端同步登记表：一行一份 Markdown。feishu_token 为 null 表示只出网页不同步飞书。新增文档请加一行，或直接跑 sync.py --create-missing 自动登记。",
+  "feishu_folder_token": "Hqqift2c1lNHeQdHSOVc5rhUned",
+  "feishu_folder_url": "https://acn7nfbqqo7f.feishu.cn/drive/folder/Hqqift2c1lNHeQdHSOVc5rhUned",
+  "feishu_account": "嘻嘻",
+  "docs": [
+    {
+      "file": "00_策划案总览与索引.md",
+      "key": "doc00",
+      "title": "【TC】策划案总览与索引",
+      "feishu_token": "GAURdQwQuogVwcxA4k1cDBpsnPc"
+    },
+    {
+      "file": "01_核心玩法循环与传送带.md",
+      "key": "doc01",
+      "title": "【TC】核心玩法循环与传送带",
+      "feishu_token": "NlZVdVRhio9AgfxfqtfcXJOAn8d"
+    },
+    {
+      "file": "02_四工作台与两圈火候.md",
+      "key": "doc02",
+      "title": "【TC】四工作台与两圈火候",
+      "feishu_token": "SX0jdP5CKo5AKFx0bkBc5Dvwndg"
+    },
+    {
+      "file": "03_订单生成与顾客耐心.md",
+      "key": "doc03",
+      "title": "【TC】订单生成与顾客耐心",
+      "feishu_token": "TwdpdSbrmoDGEjxFLcrcW7jhnFg"
+    },
+    {
+      "file": "04_容器投递与订单绑定.md",
+      "key": "doc04",
+      "title": "【TC】容器投递与订单绑定",
+      "feishu_token": "PqwfdgLl9oZYS1xaUdWc8IYXned"
+    },
+    {
+      "file": "05_失败判定与复活.md",
+      "key": "doc05",
+      "title": "【TC】失败判定与复活",
+      "feishu_token": "PGTkdNxkYo3Vf3xMSklcZ9mhnmc"
+    },
+    {
+      "file": "06_局内道具与结算流程.md",
+      "key": "doc06",
+      "title": "【TC】局内道具与结算流程",
+      "feishu_token": "TloGdQ8BaoFppFxQppzceebEnJM"
+    },
+    {
+      "file": "07_新手教程与引导.md",
+      "key": "doc07",
+      "title": "【TC】新手教程与引导",
+      "feishu_token": "CUIqdd5w1oSdlIxpyRgcXHplnsc"
+    },
+    {
+      "file": "08_配置表设计与数据校验.md",
+      "key": "doc08",
+      "title": "【TC】配置表设计与数据校验",
+      "feishu_token": "EdfUdvyRtooiSrxaSvOcPR6Bnjb"
+    },
+    {
+      "file": "09_国风甜品美术与音效资源需求.md",
+      "key": "doc09",
+      "title": "【TC】国风甜品美术与音效资源需求",
+      "feishu_token": "VSXudGPWAoKkLqxe75Kc5MtenGc"
+    },
+    {
+      "file": "README.md",
+      "key": "readme",
+      "title": "策划案使用说明（仅网页）",
+      "feishu_token": null
+    },
+    {
+      "file": "10_多平台适配与横版布局.md",
+      "key": "new_af8924eb",
+      "feishu_token": "PN5TdHnmNolyBHxb6kdcn7dAnVg",
+      "title": "多平台适配与横版布局"
+    }
+  ]
+}

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【TC】新手教程与引导</title>
+<style>
+:root{
+  --ink:#1f2329; --sub:#646a73; --hint:#8f959e;
+  --line:#dee0e3; --line-soft:#eff0f1; --head:#f2f3f5;
+  --blue:#3370ff; --red:#e33d3d; --bg:#f2f3f5;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.page{
+  max-width:940px; margin:28px auto 80px; background:#fff;
+  border-radius:8px; padding:56px 72px 72px;
+  box-shadow:0 1px 4px rgba(31,35,41,.08);
+}
+h1.title{font-size:28px; line-height:1.45; font-weight:700; margin:0 0 10px; letter-spacing:.2px}
+.meta{font-size:13px; color:var(--hint); margin:0 0 34px; padding-bottom:18px; border-bottom:1px solid var(--line-soft)}
+.meta span+span::before{content:" ｜ "; color:#c9cdd4}
+h2{font-size:22px; font-weight:700; line-height:1.5; margin:38px 0 14px; scroll-margin-top:24px}
+h3{font-size:17px; font-weight:700; line-height:1.6; margin:26px 0 10px; scroll-margin-top:24px}
+h4{font-size:15px; font-weight:700; line-height:1.6; margin:20px 0 8px}
+p{margin:10px 0}
+ul.bul{margin:8px 0; padding:0; list-style:none}
+ul.bul li{position:relative; padding-left:1.05em; margin:4px 0}
+ul.bul li::before{content:"·"; position:absolute; left:.25em; color:var(--ink); font-weight:700}
+ul.bul ul.bul li::before{content:"·"; color:var(--sub)}
+ul.bul ul.bul{margin:2px 0 2px 1.05em}
+.nums{margin:8px 0}
+.num{position:relative; padding-left:1.15em; margin:5px 0}
+.num>.no{position:absolute; left:0; color:var(--ink)}
+.num.sub{color:var(--ink)}
+.num.sub>.no{color:var(--sub)}
+.note{color:var(--hint); font-size:13.5px; margin:8px 0; padding-left:2px}
+hr{border:0; border-top:1px solid var(--line-soft); margin:22px 0}
+strong{font-weight:600}
+.hl{color:var(--red)!important; font-weight:600}
+mark.yhl{
+  background:#fff3a8; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+mark.rhl{
+  background:#ffd5d5; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+del{color:#8f959e; text-decoration:line-through; text-decoration-thickness:1px}
+code{
+  background:#f5f6f7; border-radius:3px; padding:1px 5px; font-size:13px;
+  overflow-wrap:anywhere; word-break:break-all;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+a{color:var(--blue); text-decoration:none}
+a:hover{text-decoration:underline}
+.cb{color:#8f959e; font-size:15px}
+.cb.on{color:var(--blue)}
+table{width:100%; border-collapse:collapse; margin:12px 0 22px; font-size:14px; table-layout:auto}
+th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; line-height:1.7; overflow-wrap:anywhere; word-break:break-word}
+th{background:var(--head); font-weight:600; color:var(--ink); white-space:nowrap}
+tbody tr:hover{background:#fafbfc}
+.table-wrap{overflow-x:auto; margin:12px 0 22px; padding-bottom:2px}
+.table-wrap table{margin:0}
+table.wide{font-size:13.5px}
+table.wide th{white-space:normal; line-height:1.5}
+table.wide th,table.wide td{padding:8px 10px}
+.cl{display:block}
+.ind1{display:block; padding-left:1.2em}
+.end{
+  margin-top:26px; padding-top:12px; border-top:2px solid var(--red);
+  color:var(--red); font-weight:700; letter-spacing:.4px;
+}
+.fig{margin:20px 0 6px; padding:4px 0; overflow-x:auto}
+.fig svg{width:100%; height:auto; display:block}
+.figcap{color:var(--hint); font-size:13px; margin:0 0 20px; text-align:center}
+pre.code{
+  background:#f5f6f7; border-radius:4px; padding:12px 14px; overflow-x:auto;
+  font-size:13px; line-height:1.6; margin:12px 0 18px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+.toc{
+  position:fixed; top:96px; right:max(20px, calc((100vw - 940px)/2 - 186px));
+  width:170px; font-size:13px; color:var(--hint);
+}
+.toc .t{font-weight:600; color:var(--sub); margin-bottom:8px}
+.toc a{display:block; color:var(--sub); padding:3px 0 3px 10px; border-left:2px solid var(--line); line-height:1.5}
+.toc a:hover{color:var(--blue); border-color:var(--blue); text-decoration:none}
+.toc a.active{color:var(--blue); border-color:var(--blue); font-weight:600}
+@media (max-width:1360px){.toc{display:none}}
+@media (max-width:720px){
+  .page{margin:0; border-radius:0; padding:28px 20px 56px}
+  h1.title{font-size:23px} h2{font-size:19px} h3{font-size:16px}
+  table{font-size:13px} th,td{padding:7px 8px}
+}
+@media print{
+  body{background:#fff}
+  .page{box-shadow:none; margin:0; max-width:none; padding:0}
+  .toc{display:none}
+  h2,h3{break-after:avoid}
+  table,tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<nav class="toc"><div class="t">目录</div><a href="#sec1" data-id="sec1">1.变更记录</a><a href="#sec2" data-id="sec2">2.项目背景</a><a href="#sec3" data-id="sec3">3.方案概述</a><a href="#sec4" data-id="sec4">4.功能流程设计</a><a href="#sec5" data-id="sec5">5.规则定义</a><a href="#sec6" data-id="sec6">6.交互与体验设计</a><a href="#sec7" data-id="sec7">7.异常与边界处理</a><a href="#sec8" data-id="sec8">8.关联系统</a><a href="#sec9" data-id="sec9">9.配置</a><a href="#sec10" data-id="sec10">10.GM工具</a><a href="#sec11" data-id="sec11">11.资源需求</a><a href="#sec12" data-id="sec12">12.打点需求</a><a href="#sec13" data-id="sec13">13.多端适配</a></nav>
+<article class="page">
+<h1 class="title">【TC】新手教程与引导</h1>
+<div class="meta"><span>嘻嘻</span><span>2026年12月02日 创建</span></div>
+<div class="note">本文依据当前工程实现（commit <code>c601b28</code>）重写；教程文案现状与规则存在冲突，本文给出替换方案。</div>
+<h2 id="sec1">1.变更记录</h2>
+<table><thead><tr><th><span class="cl">版本</span></th><th><span class="cl">作者</span></th><th><span class="cl">日期</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">V1.0</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">创建文档，重写第一关四步教程</span></td></tr><tr><td><span class="cl">V1.1</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">增加多端适配：平台矩阵、横版布局与按平台分支的规则（见 10）</span></td></tr><tr><td><span class="cl">V1.2</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">明确平台分期：本期仅竖屏两端，海外 H5 为下一期，Steam 规范冻结不排期</span></td></tr></tbody></table>
+<h2 id="sec2">2.项目背景</h2>
+<p><strong>模块/系统</strong>：新手引导_第一关教程。</p>
+<p><strong>当前现状</strong>：</p>
+<ul class="bul"><li>代码内只有 3 条静态步骤文案（<code>FIRST_ORDER_TUTORIAL</code>）：投小料→被工作台收走→自动送到出餐口。</li><li><code>TutorialSequence</code> 已实现「事件名严格按序推进、可跳过」，但未接入界面（<code>WorldView.advanceTutorial</code> 为空）。</li><li>实际在跑的是 <code>WorldView</code> 的一条常驻提示：「先放容器再投料：容器上台后小料才会被收走；不要的东西拖到右下角垃圾桶」。</li><li>第 1 关首单延迟 0.2 秒，第 2 单 4.0 秒后到；玩家需要在 4 秒内完成「放碗」这一首个正确操作。</li></ul>
+<p><strong>问题/机会点</strong>：</p>
+<ul class="bul"><li>教程文案「点下方小料送上带」与现行规则相反：台上没有容器时小料一律不被接收，照做会看到料转一圈回来，形成错误的第一印象。</li><li>教程文案「做好了会自动送到出餐口」同样与规则相反：成品必须由玩家点击才回带。</li><li>三步教程没有提到「容器」，而容器是当前循环的第一拍；缺这一步，后续三步都学不会。</li></ul>
+<p><strong>目标</strong>：</p>
+<ul class="bul"><li>体验目标：新玩家在第一单内独立完成「放碗→投料→点成品」三次操作，不依赖常驻提示。</li><li>数据目标：观察第一关教程完成率、跳过率、首个成品耗时、第一关流失率。</li></ul>
+<h2 id="sec3">3.方案概述</h2>
+<h3>3.1核心思路</h3>
+<p>把教程从 3 步改为 4 步，顺序与现行规则一致：先放碗、再投料、看火候、点成品回带；第 1 单全程强引导，第 2 单起只保留轻提示。</p>
+<table><thead><tr><th><span class="cl">什么功能</span></th><th><span class="cl">干了什么</span></th><th><span class="cl">具体内容</span></th></tr></thead><tbody><tr><td><span class="cl">新手引导</span></td><td><span class="cl">规则_步骤重排</span></td><td><span class="cl">4 步：容器→小料→火候→点回带</span></td></tr><tr><td><span class="cl">新手引导</span></td><td><span class="cl">交互_遮罩与手指</span></td><td><span class="cl">每步高亮唯一目标，其余区域压暗</span></td></tr><tr><td><span class="cl">新手引导</span></td><td><span class="cl">规则_跳过与重看</span></td><td><span class="cl">可跳过；设置内可重看第一关教程</span></td></tr></tbody></table>
+<h3>3.2基线版本</h3>
+<p>当前实现即底板：3 条静态文案未接入，仅一条常驻提示；文案与规则冲突。</p>
+<h3>3.3方案分组</h3>
+<table><thead><tr><th><span class="cl">分组</span></th><th><span class="cl">实验ID</span></th><th><span class="cl">方案</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">—</span></td><td><span class="cl">常驻提示一句话，无分步引导</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td><td><span class="cl"><strong class="hl">四步强引导＋遮罩手指＋可跳过＋可重看</strong></span></td></tr></tbody></table>
+<h3>3.4应用范围</h3>
+<table><thead><tr><th colspan="2"><span class="cl">用户类型</span></th><th colspan="2"><span class="cl">平台</span></th></tr></thead><tbody><tr><td><span class="cl"><span class="cb on">☑</span> 新增用户</span></td><td><span class="cl"><span class="cb">☐</span> 活跃用户</span></td><td><span class="cl"><span class="cb on">☑</span> 微信小游戏（P0）</span></td><td><span class="cl"><span class="cb on">☑</span> 抖音小游戏（P0）</span></td></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td><span class="cl"><span class="cb on">☑</span> 海外 H5（P1）</span></td><td><span class="cl">◐ Steam（P2）</span></td></tr></tbody></table>
+<div class="note"><span class="cb on">☑</span> = 已排期（P0 本期 / P1 下一期）；◐ = 规范已定义、不排研发排期（P2）。期次定义见 10 号文档 5.8 节。</div>
+<h2 id="sec4">4.功能流程设计</h2>
+<h3>4.1流程描述</h3>
+<p><strong>入口条件</strong>：首次进入第 1 关，且本地未标记教程完成。</p>
+<p><strong>核心流程</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>开局暂停计时，遮罩压暗，高亮底部甜品碗槽，手指指向碗；文案「先放一只碗，碗会自己走到做这道甜品的台子」。</div><div class="num"><span class="no">2.</span>玩家点碗成功 → 推进第 2 步，高亮当前订单需要的第一味小料；文案「再点小料，料会跟着带子转到台子旁边」。</div><div class="num"><span class="no">3.</span>小料被工作台收下 → 推进第 3 步，高亮对应工作台的火候环；文案「料齐了火候会回到中线，看到 √ 就是做好了」。</div><div class="num"><span class="no">4.</span>甜品转 <code>ready</code> → 推进第 4 步，高亮成品；文案「点一下做好的甜品，它会回到带子上，转到上面就交给客人」。</div><div class="num"><span class="no">5.</span>成品在出餐口结算 → 教程结束，遮罩撤除，恢复正常计时与操作。</div></div>
+<p><strong>结束/结算流程</strong>：</p>
+<ul class="bul"><li>教程只在第 1 单生效；第 1 单结算后无论是否完成全部步骤都结束。</li><li>教程结束后写本地标记，后续关卡不再触发。</li><li>设置页提供「重看新手引导」，重看时不清空进度。</li></ul>
+<p><strong>退出与中断</strong>：</p>
+<ul class="bul"><li>教程中切后台，恢复后停留在当前步骤，不重复播已完成的步骤。</li><li>中途退出关卡，下次进入从当前步骤继续（步骤进度本地保存）。</li><li>跳过教程立即撤除遮罩并写完成标记。</li></ul>
+<h2 id="sec5">5.规则定义</h2>
+<h3>5.1步骤与推进</h3>
+<p><strong>【教程步骤】</strong>：定义：按事件名严格顺序推进的四步，只有当前步骤对应事件发生才推进，其他操作不跳步。</p>
+<table><thead><tr><th><span class="cl">步骤</span></th><th><span class="cl">事件名</span></th><th><span class="cl">高亮目标</span></th><th><span class="cl">文案要点</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl"><code>container_dispense</code></span></td><td><span class="cl">底部甜品碗槽</span></td><td><span class="cl">先放碗，碗会走到对应台</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl"><code>station_collect</code></span></td><td><span class="cl">当前第一味小料</span></td><td><span class="cl">点小料，转到台边才被收</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl"><code>dish_ready</code></span></td><td><span class="cl">对应工作台火候环</span></td><td><span class="cl">料齐火候回中线，√ 即完成</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl"><code>dish_claim</code></span></td><td><span class="cl">台上成品</span></td><td><span class="cl">点成品回带，转到出餐口交付</span></td></tr></tbody></table>
+<p><strong>关键状态</strong>：<code>tutorial.stepIndex</code>、<code>tutorial.finished</code>、<code>tutorial.skipped</code>。写入本地存档，跨局保留。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>事件与当前步骤一致 → 推进 1 步，播放下一步高亮。</div><div class="num"><span class="no">2.</span>事件不一致 → 不推进、不提示、不惩罚。</div><div class="num"><span class="no">3.</span>第 4 步完成或第 1 单结算 → 教程结束。</div><div class="num"><span class="no">4.</span>玩家点「跳过」→ 立即结束并写标记。</div></div>
+<h3>5.2遮罩与高亮</h3>
+<p><strong>规则定义</strong>：</p>
+<p><strong>【遮罩洞】</strong>：定义：全屏半透明遮罩上挖出唯一目标区域的圆形或矩形洞，洞内可点击，洞外点击被吞掉。</p>
+<ul class="bul"><li>算什么：目标控件及其外扩 8px 的命中区。</li><li>不算什么：其他按钮、带子、订单卡。</li></ul>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>每步只开一个洞，不叠加多个高亮。</div><div class="num"><span class="no">2.</span>洞外点击不触发任何游戏操作，但算一次「误触」，用于调整文案位置。</div><div class="num"><span class="no">3.</span>教程结束后遮罩完全移除，不保留残影。</div></div>
+<h3>5.3跳过与重看</h3>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>跳过按钮常驻右上角，点击后不再二次确认。</div><div class="num"><span class="no">2.</span>跳过不影响本局继续进行，也不发放任何奖励。</div><div class="num"><span class="no">3.</span>重看入口只在设置页，重看时从第 1 步开始，可再次跳过。</div></div>
+<h2 id="sec6">6.交互与体验设计</h2>
+<p><strong>视觉改动</strong>：</p>
+<ul class="bul"><li>遮罩透明度 0.55，洞边缘 2px 白色描边，洞外不压暗订单卡顶部目标条。</li><li>手指图标为白色描边＋浅蓝填充，点击时下沉 4px 再回弹，周期 1 秒，最多循环 3 次后停住。</li><li>文案气泡固定在高亮目标的对侧，避免遮住目标；气泡最大宽度 320，圆角 12。</li><li>教程期间隐藏底部其他分类页签，只保留当前需要的小料，减少干扰。</li><li>火候环高亮时只描外圈，不改火候颜色。</li></ul>
+<p><strong>交互改动</strong>：</p>
+<ul class="bul"><li>只允许点击洞内目标，洞外点击无效；不锁死整个界面，玩家仍可观察带子运动。</li><li>跳过按钮始终可点，不被遮罩吞掉。</li><li>第 2 步若玩家点了错误小料，不推进也不报错，等正确小料被收下再推进。</li></ul>
+<p><strong>反馈机制</strong>：</p>
+<p><span class="cb on">☑</span>动效：遮罩淡入、洞位切换、手指点击、气泡入场。</p>
+<p><span class="cb on">☑</span>音效：步骤切换、教程完成，遵循项目音效开关。</p>
+<p><span class="cb">☐</span>震动</p>
+<p><span class="cb on">☑</span>高亮提示：目标描边、手指、气泡箭头。</p>
+<h2 id="sec7">7.异常与边界处理</h2>
+<p><strong>网络异常</strong>：教程进度本地保存，断网不影响；重看与完成标记不依赖服务端。</p>
+<p><strong>功能异常</strong>：手指或遮罩资源缺失时退化为纯文字提示＋目标描边，流程继续；文案 Key 缺失时显示中文兜底文案。</p>
+<p><strong>极端操作</strong>：教程中玩家快速连点洞外区域不产生任何操作，也不跳过步骤；同一帧完成两步（如成品点击同时结算）只推进到下一步，不连跳。</p>
+<p><strong>降级策略</strong>：教程配置为空时直接跳过引导并写完成标记；步骤事件名重复或非法时校验层报错，运行期按前 4 步兜底，不阻断开局。</p>
+<h2 id="sec8">8.关联系统</h2>
+<ul class="bul"><li>容器与投料（04）</li><li>工作台与火候（02）</li><li>订单与出餐（03）</li><li>本地存档</li></ul>
+<h2 id="sec9">9.配置</h2>
+<table><thead><tr><th><span class="cl">实验序号</span></th><th><span class="cl">实验内容</span></th><th><span class="cl">配置项1：步骤数</span></th><th><span class="cl">配置项2：遮罩透明度</span></th><th><span class="cl">配置项3：跳过按钮</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">3 条未接入文案</span></td><td><span class="cl">3</span></td><td><span class="cl">0</span></td><td><span class="cl">无</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">四步强引导</span></td><td><span class="cl">4</span></td><td><span class="cl">0.55</span></td><td><span class="cl">常驻</span></td></tr></tbody></table>
+<p>共用配置：只在第 1 关触发；教程期间暂停订单计时；完成后写本地标记。</p>
+<h2 id="sec10">10.GM工具</h2>
+<ul class="bul"><li>教程重置：清除完成与跳过标记，重回第 1 关触发。</li><li>步骤跳转：直接跳到第 n 步，验证高亮与文案。</li><li>强制完成：一键完成教程，验证后续关卡不再触发。</li><li>遮罩检查：显示当前洞位与命中区，验证洞外点击被吞。</li></ul>
+<h2 id="sec11">11.资源需求</h2>
+<table><thead><tr><th><span class="cl">类别</span></th><th><span class="cl">需求量</span></th><th><span class="cl">备注</span></th></tr></thead><tbody><tr><td><span class="cl">多语言</span></td><td><span class="cl">6 条</span></td><td><span class="cl">四步文案、跳过、完成提示</span></td></tr><tr><td><span class="cl">原画</span></td><td><span class="cl">0</span></td><td><span class="cl">无插画</span></td></tr><tr><td><span class="cl">3D</span></td><td><span class="cl">0</span></td><td><span class="cl">2D 项目</span></td></tr><tr><td><span class="cl">UI</span></td><td><span class="cl">3</span></td><td><span class="cl">遮罩、手指、气泡底</span></td></tr><tr><td><span class="cl">特效</span></td><td><span class="cl">2</span></td><td><span class="cl">遮罩淡入、洞位切换</span></td></tr><tr><td><span class="cl">音效</span></td><td><span class="cl">2</span></td><td><span class="cl">步骤切换、完成</span></td></tr><tr><td><span class="cl">UE</span></td><td><span class="cl">1</span></td><td><span class="cl">教程走查稿</span></td></tr></tbody></table>
+<h3>11.1动效需求</h3>
+<p><strong>通用要求</strong>：</p>
+<ul class="bul"><li>完整流程：入场（渐显）→一次性主体表现→退场（淡出）→资源回收，不循环播放。</li><li>入场时机：步骤推进当帧切换洞位，延后不超过 1 帧。</li><li>时长与强度：洞位切换 200 毫秒、手指循环 1 秒、气泡入场 180 毫秒。</li><li>展示与操作：遮罩覆盖全屏但不遮挡跳过按钮；气泡不压住高亮目标。</li><li>连续触发：连续推进时只保留最新洞位，不叠加旧遮罩。</li><li>中断兜底：跳过或结束时 150 毫秒淡出，不硬切。</li><li>资源回收：退场完成或中断后统一回收。</li></ul>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:7.08%"><col style="width:11.50%"><col style="width:11.50%"><col style="width:14.16%"><col style="width:23.01%"><col style="width:7.08%"><col style="width:11.50%"><col style="width:7.08%"><col style="width:7.08%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">动效分类</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">动效需求具体数量</span></th><th><span class="cl">流程</span></th><th><span class="cl">适用实验组</span></th><th><span class="cl">完成录屏</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">转场类</span></td><td><span class="cl">洞位切换</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：旧洞收拢。主体：新洞展开。退场：无。</span></td><td><span class="cl">×1</span></td><td><span class="cl">每步推进时播放</span></td><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">提示类</span></td><td><span class="cl">手指点击</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：淡入。主体：下沉回弹循环 3 次。退场：淡出。</span></td><td><span class="cl">×1</span></td><td><span class="cl">每步停留时播放</span></td><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td></tr></tbody></table></div>
+<h3>11.2音效需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:8.70%"><col style="width:14.13%"><col style="width:17.39%"><col style="width:14.13%"><col style="width:28.26%"><col style="width:8.70%"><col style="width:8.70%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">音频命名</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">需求数量</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">步骤切换</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_tutorial_step</span></td><td><span class="cl">轻提示；约 0.2 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">教程完成</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_tutorial_done</span></td><td><span class="cl">上扬短音；约 0.4 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr></tbody></table></div>
+<h3>11.3美术需求</h3>
+<table><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示</span></th><th><span class="cl">说明</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">手指图标</span></td><td><span class="cl">—</span></td><td><span class="cl">白色描边＋浅蓝填充，128px</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">气泡底</span></td><td><span class="cl">—</span></td><td><span class="cl">圆角 12，可九宫格</span></td><td><span class="cl">目标版本</span></td></tr></tbody></table>
+<h3>11.4多语言需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:9.52%"><col style="width:15.48%"><col style="width:19.05%"><col style="width:30.95%"><col style="width:15.48%"><col style="width:9.52%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考视频</span></th><th><span class="cl">说明</span></th><th><span class="cl">多语言Key</span></th><th><span class="cl">涉及实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">第一步</span></td><td><span class="cl">—</span></td><td><span class="cl">放碗</span></td><td><span class="cl">tutorial.step_container</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">第二步</span></td><td><span class="cl">—</span></td><td><span class="cl">投料</span></td><td><span class="cl">tutorial.step_ingredient</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">第三步</span></td><td><span class="cl">—</span></td><td><span class="cl">火候</span></td><td><span class="cl">tutorial.step_heat</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">第四步</span></td><td><span class="cl">—</span></td><td><span class="cl">点成品</span></td><td><span class="cl">tutorial.step_claim</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">5</span></td><td><span class="cl">跳过</span></td><td><span class="cl">—</span></td><td><span class="cl">按钮</span></td><td><span class="cl">tutorial.skip</span></td><td><span class="cl">目标版本</span></td></tr></tbody></table></div>
+<h3>11.5配置表需求</h3>
+<p>新增 <code>tutorial.csv</code>：<code>step</code>、<code>event</code>、<code>highlight_key</code>、<code>text_key</code>、<code>level</code>。首版只填第 1 关 4 行。</p>
+<h2 id="sec12">12.打点需求</h2>
+<p>通用参数：<code>level_number</code>、<code>exp_group</code>、<code>config_version</code>、<code>session_id</code>。</p>
+<table><thead><tr><th><span class="cl">界面名称</span></th><th><span class="cl">界面</span></th><th><span class="cl">具体需求</span></th></tr></thead><tbody><tr><td><span class="cl">教程遮罩</span></td><td><span class="cl">截图（红框标出高亮目标与跳过按钮）</span></td><td><span class="cl">1. 步骤展示次数。</span><span class="cl">a. 上报时机：每步遮罩出现时。</span><span class="cl">b. 事件名：<code>tutorial_step_show</code></span><span class="cl">附带：<code>step</code>、<code>event</code>。</span><span class="cl">2. 步骤完成次数。</span><span class="cl">a. 上报时机：对应事件发生时。</span><span class="cl">b. 事件名：<code>tutorial_step_complete</code></span><span class="cl">附带：<code>step</code>、<code>duration_seconds</code>。</span></td></tr><tr><td><span class="cl">教程遮罩（跳过）</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 跳过次数。</span><span class="cl">a. 上报时机：点击跳过时。</span><span class="cl">b. 事件名：<code>tutorial_skip</code></span><span class="cl">附带：<code>step</code>。</span><span class="cl">2. 教程整体完成。</span><span class="cl">a. 上报时机：第 4 步完成或第 1 单结算时。</span><span class="cl">b. 事件名：<code>tutorial_finish</code></span><span class="cl">附带：<code>completed</code>、<code>total_seconds</code>。</span></td></tr></tbody></table>
+<h2 id="sec13">13.多端适配</h2>
+<div class="note">期次：横版规则自 P1 生效；文中标「P2」的条目仅冻结规范、本期不实现，细则见 10 号文档 5.8 节。</div>
+<p>教程四步的顺序与遮罩逻辑全端一致，只换指代物与文案。</p>
+<ul class="bul"><li><strong>指代物</strong>：竖版是手指点击图；横版换鼠标指针图（P1），Steam 补键位提示（Tab / 空格 / 1–4，P2）。</li><li><strong>文案</strong>：「点一下」在键鼠端改为「点击」，不出现「触摸」字样；<code>ui.world.tutorial_*</code> 按语言集分别维护。</li><li><strong>遮罩</strong>：按 L1 安全框定位，不按屏幕边缘，超宽屏不跑位。</li><li><strong>键位提示</strong>：Steam 首次进入显示一次，可在设置里关闭，不重复弹（P2）。</li></ul>
+<p>细则见 10 第 5.4 节。</p>
+<div class="end">NO CONTENTS BELOW THIS AREA</div>
+</article>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  var heads=links.map(function(a){return document.getElementById(a.dataset.id);}).filter(Boolean);
+  if(!heads.length) return;
+  function onScroll(){
+    var y=window.scrollY+120, cur=heads[0];
+    heads.forEach(function(h){ if(h.offsetTop<=y) cur=h; });
+    links.forEach(function(a){ a.classList.toggle('active', a.dataset.id===cur.id); });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+})();
+</script>
+</body>
+</html>
