@@ -13,12 +13,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    BELT_CENTER_LENGTH,
     ISO_BELT_ART,
     WORLD_HALF_WIDTH,
     clampLabelX,
     fitWorldScale,
     isoBeltArtPos,
     isoBeltArtSize,
+    beltPoint,
     seamSegment,
     setLayoutMode,
     setViewport,
@@ -31,6 +33,7 @@ import {
     worldScaleValue,
 } from '../../assets/scripts/presentation/world/layout';
 import { STATION_ART } from '../../assets/scripts/presentation/world/stationArt';
+import { CONVEYOR_SLOT_COUNT } from '../../assets/scripts/domain/conveyor/conveyor';
 
 setLayoutMode('iso');
 
@@ -231,5 +234,52 @@ test('一个工序摆两台时，两台沿带边并排、都还在原来那一�
         const dot = (p.x - center.x) * dirOne.x + (p.y - center.y) * dirOne.y;
         assert.ok(dot > 0, `${name}台被投到了环心的另一侧`);
     }
+    resetScale();
+});
+
+test('14 格沿周长平均切分，转角处不压扁、也不出半截线', () => {
+    setViewport(DESIGN_HEIGHT * (9 / 16));
+    const count = CONVEYOR_SLOT_COUNT;
+    assert.equal(count, 14, `传送带格数应该是 14（现在是 ${count}）`);
+
+    const segs = [];
+    for (let slot = 0; slot < count; slot++) {
+        const seg = seamSegment(slot / count + 0.5 / count);
+        assert.ok(seg, `第 ${slot} 格的分格线没有生成`);
+        segs.push(seg!);
+    }
+
+    // 每条线都得是完整的一刀。顶点处相邻两条美术缝的外沿差 90°，
+    // 早期版本直接插值端点，插出来的线只有 15px，画面上是「半截线」。
+    for (let i = 0; i < segs.length; i++) {
+        assert.ok(segs[i].length > 30, `第 ${i} 格的分格线只有 ${segs[i].length.toFixed(1)}px，像半截线`);
+    }
+
+    // 线中点必须压在物品走的那条中心线上，否则物品会偏到格子边上。
+    for (let i = 0; i < segs.length; i++) {
+        const seg = segs[i];
+        const mid = { x: (seg.inner.x + seg.outer.x) / 2, y: (seg.inner.y + seg.outer.y) / 2 };
+        const onBelt = beltPoint(i / count + 0.5 / count);
+        const off = Math.hypot(mid.x - onBelt.x, mid.y - onBelt.y);
+        assert.ok(off < 6, `第 ${i} 格的线中点离中心线 ${off.toFixed(1)}px`);
+    }
+
+    // 相邻两格的长度要接近：沿弧长等分之后，弦长在转角处会略小，但不该差出一大截。
+    const gaps: number[] = [];
+    for (let i = 0; i < segs.length; i++) {
+        const a = segs[i];
+        const b = segs[(i + 1) % segs.length];
+        const ma = { x: (a.inner.x + a.outer.x) / 2, y: (a.inner.y + a.outer.y) / 2 };
+        const mb = { x: (b.inner.x + b.outer.x) / 2, y: (b.inner.y + b.outer.y) / 2 };
+        gaps.push(Math.hypot(mb.x - ma.x, mb.y - ma.y));
+    }
+    const min = Math.min(...gaps);
+    const max = Math.max(...gaps);
+    assert.ok(max / min < 1.2, `格距不均匀：最短 ${min.toFixed(1)}、最长 ${max.toFixed(1)}`);
+    // 平均值应该接近「周长 / 14」——差太多说明相位不是按弧长走的。
+    const avg = gaps.reduce((x, y) => x + y, 0) / gaps.length;
+    const expected = BELT_CENTER_LENGTH / count;
+    assert.ok(Math.abs(avg - expected) / expected < 0.08, `平均格距 ${avg.toFixed(1)}，期望约 ${expected.toFixed(1)}`);
+
     resetScale();
 });
