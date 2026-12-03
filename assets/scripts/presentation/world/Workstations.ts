@@ -10,6 +10,7 @@ import {
     type Workstation,
 } from '../../domain/station/workstation';
 import {
+    STATION_BELT_LAYER,
     STATION_LAYOUT,
     STATION_SLOT,
     STATION_STOCK,
@@ -23,7 +24,6 @@ import {
     stationTitlePoint,
     worldScaleValue,
 } from './layout';
-import { BELT_CENTER } from './beltArt';
 
 const { ccclass } = _decorator;
 
@@ -95,8 +95,10 @@ function mix(from: Color, to: Color, t: number): Color {
 @ccclass('Workstations')
 export class Workstations extends Component {
     private graphics: Graphics | null = null;
-    private backHost: Node | null = null;
-    private frontHost: Node | null = null;
+    /** 压在整条带子后面的台子（环外的灶台 / 蒸笼）。 */
+    private farHost: Node | null = null;
+    /** 夹在传送带前后两片之间的台子（环内的备料台 / 炸炉）。 */
+    private nearHost: Node | null = null;
     private titleLabels: Label[] = [];
     private coreLabels: Label[] = [];
     private nameLabels: Label[] = [];
@@ -108,13 +110,10 @@ export class Workstations extends Component {
     init(): void {
         this.node.layer = Layers.Enum.UI_2D;
 
-        // 两套精灵容器：
-        // - back：位于带子**后面**的台子（画面靠上那两台），由 WorldView 插到
-        //   「背景之后、传送带贴图之前」，这样带子的栏杆会挡住台脚，读起来才是"在后面"；
-        // - front：位于带子前面、离镜头更近的台子，压在最上层。
-        // 只用一个容器的话，后排台子会整块盖在带子上，看起来像站在带面上。
-        this.backHost = this.makeHost('StationArtBack');
-        this.frontHost = this.makeHost('StationArtFront');
+        // 三层容器：后片带子之前的远台、前后片之间的近台。
+        // 由 WorldView 把两个容器分别插到「传送带后片之前」和「传送带前片之前」。
+        this.farHost = this.makeHost('StationArtFar');
+        this.nearHost = this.makeHost('StationArtNear');
 
         const graphicsNode = new Node('WorkstationGraphics');
         graphicsNode.layer = Layers.Enum.UI_2D;
@@ -123,12 +122,19 @@ export class Workstations extends Component {
         this.graphics = graphicsNode.addComponent(Graphics);
     }
 
-    /** 把「后排台子」的容器挂进场景底图那一层（传送带之前），由 WorldView 调用。 */
-    mountBackHost(parent: Node, before: Node | null): void {
-        if (!this.backHost || !before) return;
-        this.backHost.removeFromParent();
-        const index = before.parent === parent ? before.getSiblingIndex() : parent.children.length;
-        parent.insertChild(this.backHost, index);
+    /**
+     * 把两个台子容器挂进场景底图那一层：
+     * - 远台插在传送带**后片**之前，被后片挡住台脚；
+     * - 近台插在传送带**前片**之前，台面压住后片、台脚被前片挡住。
+     */
+    mountHosts(parent: Node, beforeBack: Node | null, beforeFront: Node | null): void {
+        const insertBefore = (host: Node | null, before: Node | null) => {
+            if (!host || !before || before.parent !== parent) return;
+            host.removeFromParent();
+            parent.insertChild(host, before.getSiblingIndex());
+        };
+        insertBefore(this.farHost, beforeBack);
+        insertBefore(this.nearHost, beforeFront);
     }
 
     private makeHost(name: string): Node {
@@ -150,7 +156,11 @@ export class Workstations extends Component {
      * 位置不是「台子中心」，而是由 `stationSpritePos` 从「底面菱形中心」反算出来的
      * 图片中心 —— 立方体只有前脚那一小块真的落地，直接按图片中心摆会整台下沉半截。
      */
-    private placeArt(placement: { role: StationRole; center: { x: number; y: number } }, index: number, active: boolean): boolean {
+    private placeArt(
+        placement: { role: StationRole; center: { x: number; y: number } },
+        index: number,
+        active: boolean,
+    ): boolean {
         const frame = this.frames[placement.role] ?? null;
         if (!frame) return false;
 
@@ -163,8 +173,8 @@ export class Workstations extends Component {
             this.sprites.push(sprite);
         }
         const sprite = this.sprites[index];
-        // 台心比环心高 = 在带子后面，挂到后排容器；否则挂前排。
-        const host = placement.center.y > BELT_CENTER.y ? this.backHost : this.frontHost;
+        // 环内台夹在带子前后两片之间；环外台压在整条带子后面。
+        const host = STATION_BELT_LAYER[placement.role] === 'near' ? this.nearHost : this.farHost;
         if (host && sprite.node.parent !== host) {
             sprite.node.removeFromParent();
             host.addChild(sprite.node);
@@ -214,8 +224,25 @@ export class Workstations extends Component {
                 this.drawCard(g, placement.role, x, y, active, station ? station.usedSlots > 0 : false);
             }
 
-            // 并排的副本只出美术：玩法侧每个工序仍只有一个 Workstation，
-            // 在副本上再画一套火候环会和本体重复、读起来自相矛盾。
+            // 2 槽 + 2 台的工序（灶台 / 备料台）：一个火候环画在每一台上；
+            // 其余情况把该台的槽都画在主台上。
+            const capacity = STATION_SLOT_CAPACITY[placement.role];
+            const paired = placement.count > 1 && capacity > 1 && placement.count === capacity;
+            if (paired) {
+                if (placement.index < capacity) {
+                    const slot = station ? station.slotAt(placement.index) : null;
+                    const center = stationSlotCenter(placement.role, placement.index, capacity);
+                    this.drawSlot(g, center.x, center.y, slot, active, slotLabelIndex++);
+                }
+            } else if (placement.index === 0) {
+                for (let index = 0; index < capacity; index++) {
+                    const slot = station ? station.slotAt(index) : null;
+                    const center = stationSlotCenter(placement.role, index, capacity);
+                    this.drawSlot(g, center.x, center.y, slot, active, slotLabelIndex++);
+                }
+            }
+
+            // 台名与料槽只在主台上画一次。
             if (placement.index !== 0) return;
 
             const titlePoint = stationTitlePoint(placement.role);
@@ -244,13 +271,6 @@ export class Workstations extends Component {
             title.node.setPosition(titleX, titlePoint.y, 0);
             title.node.active = true;
             slotLabelOwner++;
-
-            const capacity = STATION_SLOT_CAPACITY[placement.role];
-            for (let index = 0; index < capacity; index++) {
-                const slot = station ? station.slotAt(index) : null;
-                const center = stationSlotCenter(placement.role, index, capacity);
-                this.drawSlot(g, center.x, center.y, slot, active, slotLabelIndex++);
-            }
 
             this.drawStock(g, placement.role, station, active, slotLabelOwner - 1);
         });

@@ -8,6 +8,7 @@ import {
     Label,
     Layers,
     Node,
+    Rect,
     resources,
     Sprite,
     SpriteFrame,
@@ -25,6 +26,7 @@ import { ui } from '../i18n/ui';
 import { ModalPanel } from '../popups/ModalPanel';
 import { ResultOverlay, type ResultReason } from '../hud/ResultOverlay';
 import { Sfx } from '../audio/Sfx';
+import { beltPartArtRect } from './beltArt';
 import { Workstations } from './Workstations';
 import { OrderCards, type DishCardInfo } from './OrderCards';
 import { PantryBar, type PantrySlot, type PantryTab } from './PantryBar';
@@ -35,14 +37,13 @@ import {
     BIN,
     CARD,
     setWorldScale,
-    isoBeltArtSize,
+    isoBeltPartLayout,
     PORT_POINTS,
     beltPoint,
     containerIndexAt,
     isBinDropHit,
     isBinHit,
     isPauseButtonHit,
-    isoBeltArtPos,
     layoutMode,
     pantryIndexAt,
     powerUpIndexAt,
@@ -185,7 +186,9 @@ export class WorldView extends Component {
 
     private bgWallSprite: Sprite | null = null;
     private bgFloorSprite: Sprite | null = null;
-    private beltArtSprite: Sprite | null = null;
+    /** 传送带贴图拆成前后两片：远台画在后片之前，环内台夹在两片之间。 */
+    private beltBackSprite: Sprite | null = null;
+    private beltFrontSprite: Sprite | null = null;
     private sceneArtHost: Node | null = null;
 
     private beltGraphics: Graphics | null = null;
@@ -280,9 +283,13 @@ export class WorldView extends Component {
 
         this.workstations = this.node.getComponent(Workstations) ?? this.node.addComponent(Workstations);
         this.workstations.init();
-        // 后排台子要塞进场景底图里、传送带贴图之前，才会被带子的栏杆挡住。
+        // 远台要塞进场景底图里、传送带后片之前；近台夹在带子前后两片之间。
         if (this.sceneArtHost) {
-            this.workstations.mountBackHost(this.sceneArtHost, this.beltArtSprite?.node ?? null);
+            this.workstations.mountHosts(
+                this.sceneArtHost,
+                this.beltBackSprite?.node ?? null,
+                this.beltFrontSprite?.node ?? null,
+            );
         }
         this.loadStationArt();
 
@@ -387,9 +394,11 @@ export class WorldView extends Component {
         this.bgFloorSprite = make('BgFloor', 0, L.bgFloorY, L.bgWidth, L.bgHeight);
 
         // 传送带图带一圈投影留白，位置要按「带体中心」倒算，不能直接摆在带心。
-        // 具体位置/尺寸交给 layoutBeltArt：窄屏整体缩放后还要再摆一次。
-        const beltSize = isoBeltArtSize();
-        this.beltArtSprite = make('BeltArt', 0, 0, beltSize.width, beltSize.height);
+        // 拆成前后两片：后片先画（远台也在它之前），前片后画（盖住环内台的台脚）。
+        const back = isoBeltPartLayout('back');
+        const front = isoBeltPartLayout('front');
+        this.beltBackSprite = make('BeltArtBack', 0, 0, back.size.width, back.size.height);
+        this.beltFrontSprite = make('BeltArtFront', 0, 0, front.size.width, front.size.height);
         this.layoutBeltArt();
 
         this.loadSceneArt();
@@ -403,14 +412,16 @@ export class WorldView extends Component {
      * 看起来像台子陷进带子里，其实只是两套坐标没同步。
      */
     private layoutBeltArt(): void {
-        const sprite = this.beltArtSprite;
-        if (!sprite) return;
-        // 位置和尺寸都已经是缩放后的值（`layout.isoBeltArtPos/Size` 里套过了），这里不要再乘。
-        const pos = isoBeltArtPos();
-        const size = isoBeltArtSize();
-        sprite.node.setPosition(pos.x, pos.y, 0);
-        const transform = sprite.node.getComponent(UITransform);
-        if (transform) transform.setContentSize(size.width, size.height);
+        const place = (sprite: Sprite | null, part: 'back' | 'front') => {
+            if (!sprite) return;
+            // 位置和尺寸都已经是缩放后的值（`layout.isoBeltPartLayout` 里套过了），这里不要再乘。
+            const { pos, size } = isoBeltPartLayout(part);
+            sprite.node.setPosition(pos.x, pos.y, 0);
+            const transform = sprite.node.getComponent(UITransform);
+            if (transform) transform.setContentSize(size.width, size.height);
+        };
+        place(this.beltBackSprite, 'back');
+        place(this.beltFrontSprite, 'front');
     }
 
     /** 端口标注同理：位置由 `portLabelPos` 算，缩放变了要重摆。 */
@@ -433,7 +444,32 @@ export class WorldView extends Component {
         };
         apply(SCENE_ART.bgWall, this.bgWallSprite);
         apply(SCENE_ART.bgFloor, this.bgFloorSprite);
-        apply(SCENE_ART.belt, this.beltArtSprite);
+
+        // 传送带一张图拆成前后两片：两片共用同一张纹理，只是 rect 不同。
+        // Cocos 的 SpriteFrame.rect 以纹理**左下角**为原点（见 `beltPartArtRect` 的注释）。
+        resources.load(SCENE_ART.belt, SpriteFrame, (err, frame) => {
+            if (err || !frame) {
+                console.warn(`[WorldView] 场景图加载失败：${SCENE_ART.belt}`, err);
+                return;
+            }
+            const part = (side: 'back' | 'front'): SpriteFrame => {
+                const cut = beltPartArtRect('back').height;
+                const base = frame.rect;
+                // 以加载到的帧 rect 为基准（这张图 trimType=none，正好是整图），
+                // 上方片在纹理坐标里从 frame.y + h - cut 起。
+                const rect =
+                    side === 'back'
+                        ? new Rect(base.x, base.y + base.height - cut, base.width, cut)
+                        : new Rect(base.x, base.y, base.width, base.height - cut);
+                const sliced = new SpriteFrame();
+                sliced.texture = frame.texture;
+                sliced.rect = rect;
+                sliced.packable = false;
+                return sliced;
+            };
+            if (this.beltBackSprite) this.beltBackSprite.spriteFrame = part('back');
+            if (this.beltFrontSprite) this.beltFrontSprite.spriteFrame = part('front');
+        });
     }
 
     /**

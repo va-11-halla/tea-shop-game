@@ -18,10 +18,12 @@ export { type StationRole };
 
 /** 四个台的角色与它们在带子上的接触相位（四角，与投料口 0 / 出餐口 0.5 都不重叠）。 */
 export const STATION_CONTACTS: readonly { role: StationRole; phase: number }[] = [
-    { role: 'prepare', phase: 0.125 },
-    { role: 'stove', phase: 0.375 },
-    { role: 'fryer', phase: 0.625 },
-    { role: 'boiler', phase: 0.875 },
+    // 按示意图的方位：炸炉在洞内右侧（0.125），蒸笼在右上（0.375），
+    // 灶台在左上（0.625），备料台在洞内左侧（0.875）。
+    { role: 'fryer', phase: 0.125 },
+    { role: 'boiler', phase: 0.375 },
+    { role: 'stove', phase: 0.625 },
+    { role: 'prepare', phase: 0.875 },
 ];
 
 /** 每个台有几个可以放容器的工作区。灶台 / 备料台台面大，炸炉 / 蒸笼只有一个炉口。 */

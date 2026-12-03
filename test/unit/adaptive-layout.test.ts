@@ -33,6 +33,7 @@ import {
     worldScaleValue,
 } from '../../assets/scripts/presentation/world/layout';
 import { STATION_ART } from '../../assets/scripts/presentation/world/stationArt';
+import { BELT_OUTER_ROWS } from '../../assets/scripts/presentation/world/beltSeams';
 import { CONVEYOR_SLOT_COUNT } from '../../assets/scripts/domain/conveyor/conveyor';
 
 setLayoutMode('iso');
@@ -105,7 +106,7 @@ test('常见机型下四张料理台都完整落在屏内', () => {
     }
 });
 
-test('台子外沿需要的半宽就是 WORLD_HALF_WIDTH 的依据', () => {
+test('台子外沿与带体外沿一起决定 WORLD_HALF_WIDTH', () => {
     setWorldScale(1);
     let extent = 0;
     for (const placement of stationPlacements()) {
@@ -113,7 +114,9 @@ test('台子外沿需要的半宽就是 WORLD_HALF_WIDTH 的依据', () => {
         const size = stationSpriteSize(placement.role);
         extent = Math.max(extent, Math.abs(center.x - size.width / 2), Math.abs(center.x + size.width / 2));
     }
-    // 常量比实测略大一点留余量；但大太多说明有人改了台子却没同步，窄屏会白缩一圈。
+    // 按参考图放大到 0.90 后，最宽的东西变成了带体本身，台子不再是瓶颈。
+    for (const row of BELT_OUTER_ROWS) extent = Math.max(extent, Math.abs(row[0]));
+    // 常量比实测略大一点留余量；但大太多说明有人改了台子/带子却没同步，窄屏会白缩一圈。
     assert.ok(extent <= WORLD_HALF_WIDTH, `实测外沿 ${extent.toFixed(1)} 超过常量 ${WORLD_HALF_WIDTH}`);
     assert.ok(WORLD_HALF_WIDTH - extent < 20, `余量 ${(WORLD_HALF_WIDTH - extent).toFixed(1)} 偏大，常量该更新了`);
     resetScale();
@@ -179,7 +182,7 @@ test('缩放不动「台子相对带子的位置关系」', () => {
 test('四张台子的美术宽度一致，并排时才能真的拼在一起', () => {
     const widths = Object.values(STATION_ART).map((art) => art.cubeW);
     assert.equal(new Set(widths).size, 1, `四张台的 cubeW 不一致：${widths.join(' / ')}`);
-    assert.ok(Math.abs(ISO_BELT_ART.scale - 0.72) < 1e-9, '带子图的缩放变了，分格线表要重新生成');
+    assert.ok(Math.abs(ISO_BELT_ART.scale - 0.96) < 1e-9, '带子图的缩放变了，分格线表要重新生成');
 });
 
 test('最外侧的台名会被收进屏内，不会切掉半个字', () => {
@@ -211,29 +214,22 @@ test('最外侧的台名会被收进屏内，不会切掉半个字', () => {
     resetScale();
 });
 
-test('一个工序摆两台时，两台沿带边并排、都还在原来那一段带子上', () => {
+test('双灶台按示意图一前一后并排，间距和单台尺寸成比例', () => {
     setViewport(DESIGN_HEIGHT * (9 / 16));
-    const center = { x: 0, y: -120 };
-    const one = stationCenterAt('stove', 0, 1);
     const left = stationCenterAt('stove', 0, 2);
     const right = stationCenterAt('stove', 1, 2);
 
-    // 间距约等于一个立方体宽 —— 切边对齐才叫「拼在一起」。
-    // 不要断言「第二台在右边」：切向方向随所在的边而变，灶台这段边是从右上顶点往右下走，
-    // 所以 index 变大的那一台反而在屏幕左边。方向由带子决定，不是固定朝右。
+    // 示意图里两台灶台的炉口中心相距约 105 设计像素（0.85 缩放下约 0.6 个台宽，前后叠一点）。
     const pitch = Math.hypot(right.x - left.x, right.y - left.y);
-    assert.ok(pitch > 150 && pitch < 260, `两台间距 ${pitch.toFixed(1)} 不像「拼在一起」的间距`);
+    assert.ok(pitch > 85 && pitch < 130, `两台间距 ${pitch.toFixed(1)} 与示意图不符`);
 
-    // 两台都要留在原来那一段带子上：不能有一个被投到环的对面去。
-    // 注意**不能**用「到环心距离相等」来判断贴不贴带 —— 菱形边上这个距离本来就不是常数
-    // （顶点处大、边中点处小），拿它当标准反而会误判。
-    const mid = { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 };
-    assert.ok(Math.hypot(mid.x - one.x, mid.y - one.y) < 90, `两台的位置离单台太远：${mid.x.toFixed(1)}, ${mid.y.toFixed(1)}`);
-    const dirOne = { x: one.x - center.x, y: one.y - center.y };
-    for (const [name, p] of [['左', left], ['右', right]] as const) {
-        const dot = (p.x - center.x) * dirOne.x + (p.y - center.y) * dirOne.y;
-        assert.ok(dot > 0, `${name}台被投到了环心的另一侧`);
+    // 两台都在带子的左上段：不能有一个被投到环的对面去。
+    for (const [name, p] of [['前', left], ['后', right]] as const) {
+        assert.ok(p.x < 0 && p.y > -150, `${name}台不在左上：(${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
     }
+    // 前排（y 更低）要压住后排：`stationPlacements()` 按 y 从高到低排。
+    const placements = stationPlacements().filter((p) => p.role === 'stove');
+    assert.ok(placements[0].center.y > placements[1].center.y, '前排应当排在绘制顺序的最后');
     resetScale();
 });
 

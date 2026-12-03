@@ -13,7 +13,10 @@
  */
 import { writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { artToDesign, BELT_CENTER } from '../../assets/scripts/presentation/world/beltArt';
+import { artToDesign, BELT_CENTER, ISO_BELT_ART } from '../../assets/scripts/presentation/world/beltArt';
+
+const PIVOT_X = ISO_BELT_ART.pivotX;
+const PIVOT_Y = ISO_BELT_ART.pivotY;
 
 const ART = 'design/art-spec/generated-concepts/chinese_boba_line/isolated_belt_lines_only.png';
 const BELT_ART = 'assets/resources/art/scene/belt_iso.png';
@@ -59,7 +62,7 @@ belt = np.array(Image.open(${JSON.stringify(BELT_ART)}).convert('RGBA'))[..., 3]
 BH, BW = belt.shape
 
 def raycast(mx, my, dx, dy):
-    """从带面中点沿外法线走，返回最后一个不透明像素。"""
+    """从带面中点沿射线走，返回最后一个不透明像素。"""
     last = (mx, my)
     t = 0.0
     while t < 420:
@@ -82,7 +85,7 @@ for s in out:
     # 否则往洞里走，一出门就撞到内洞的透明区，测出来的「外沿」其实是洞口边。
     # 只影响射线，不改 s[2..5] —— 表里的内/外端点顺序还管着分格线的高光朝向。
     ox, oy = (dx, dy)
-    if dx * (s[0] - 695.7) + dy * (s[1] - 355.9) < 0:
+    if dx * (s[0] - ${PIVOT_X}) + dy * (s[1] - ${PIVOT_Y}) < 0:
         ox, oy = -dx, -dy
     bx, by = raycast(s[0], s[1], ox, oy)
     # 一并带上「向外的单位法线」= 射线的方向，省得运行时再从点序推一次。
