@@ -11,7 +11,6 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { STATION_SLOT_CAPACITY, type StationRole } from '../../assets/scripts/domain/station/workstation';
 import {
-    ISO_BELT_ART,
     PANTRY,
     PORT_POINTS,
     STATION_BOX,
@@ -19,6 +18,7 @@ import {
     beltPoint,
     seamSegment,
     isoBeltArtPos,
+    isoBeltArtSize,
     setLayoutMode,
     stationSlotCenter,
 } from '../../assets/scripts/presentation/world/layout';
@@ -54,6 +54,7 @@ const CLOCK = Number(process.argv[2] ?? 0) || 0;
 const SPEED = 0.07;
 
 const beltPos = isoBeltArtPos();
+const beltSize = isoBeltArtSize();
 
 /** 分格线：相位落在「两格之间」，与 WorldView.drawBeltSeams 完全同源。 */
 const seams = Array.from({ length: 14 }, (_, slot) => {
@@ -65,8 +66,16 @@ const data = {
     bgWall: b64('assets/resources/art/scene/bg_wall.jpg', 'image/jpeg'),
     bgFloor: b64('assets/resources/art/scene/bg_floor.jpg', 'image/jpeg'),
     belt: b64('assets/resources/art/scene/belt_iso.png', 'image/png'),
-    beltArt: { x: px(beltPos.x), y: py(beltPos.y), w: ISO_BELT_ART.width, h: ISO_BELT_ART.height },
-    seams: seams.map((s) => ({ x1: px(s.inner.x), y1: py(s.inner.y), x2: px(s.outer.x), y2: py(s.outer.y) })),
+    beltArt: { x: px(beltPos.x), y: py(beltPos.y), w: beltSize.width, h: beltSize.height },
+    seams: seams.map((s) => ({
+        x1: px(s.inner.x),
+        y1: py(s.inner.y),
+        x2: px(s.outer.x),
+        y2: py(s.outer.y),
+        // 高光沿法线偏移（屏幕坐标系里 y 向下，所以法线的 y 取反）。
+        nx: s.normal.x,
+        ny: -s.normal.y,
+    })),
     items: DEMO_ITEMS.map((item) => {
         const p = beltPoint(item.slot / 14 + SPEED * CLOCK);
         return { x: px(p.x), y: py(p.y), kind: item.kind };
@@ -104,9 +113,10 @@ Promise.all([load(D.bgWall),load(D.bgFloor),load(D.belt)]).then(([wall,floor,bel
 
   for(const s of D.seams){
     g.beginPath(); g.moveTo(s.x1,s.y1); g.lineTo(s.x2,s.y2);
-    g.lineWidth=4; g.strokeStyle='rgba(72,64,56,0.54)'; g.stroke();
-    g.beginPath(); g.moveTo(s.x1,s.y1-2); g.lineTo(s.x2,s.y2-2);
-    g.lineWidth=1; g.strokeStyle='rgba(255,250,240,0.67)'; g.stroke();
+    g.lineWidth=2; g.strokeStyle='rgba(74,68,60,0.80)'; g.stroke();
+    const o=1.4;
+    g.beginPath(); g.moveTo(s.x1+s.nx*o,s.y1+s.ny*o); g.lineTo(s.x2+s.nx*o,s.y2+s.ny*o);
+    g.lineWidth=1; g.strokeStyle='rgba(255,250,240,0.47)'; g.stroke();
   }
   const port=(p,c)=>{g.fillStyle=c;g.beginPath();g.roundRect(p.x-52,p.y-15,104,30,12);g.fill();};
   port(D.ports.input,'rgb(120,200,140)');

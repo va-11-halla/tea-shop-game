@@ -33,7 +33,7 @@ import {
     BELT_ITEM_HIT_RADIUS,
     BIN,
     CARD,
-    ISO_BELT_ART,
+    isoBeltArtSize,
     PORT_POINTS,
     beltPoint,
     containerIndexAt,
@@ -333,7 +333,8 @@ export class WorldView extends Component {
 
         // 传送带图带一圈投影留白，位置要按「带体中心」倒算，不能直接摆在带心。
         const beltPos = isoBeltArtPos();
-        this.beltArtSprite = make('BeltArt', beltPos.x, beltPos.y, ISO_BELT_ART.width, ISO_BELT_ART.height);
+        const beltSize = isoBeltArtSize();
+        this.beltArtSprite = make('BeltArt', beltPos.x, beltPos.y, beltSize.width, beltSize.height);
 
         this.loadSceneArt();
     }
@@ -936,6 +937,10 @@ export class WorldView extends Component {
      * 所以改成**按相位重画**：每格一条线，相位取「两格之间」（+半格），
      * 线的位置来自带子自己的时钟（phaseOf），和物品用的是同一个相位，
      * 因此永远是严格同步的 —— 物品走一格，线也走一格，落地时正好卡在格子中央。
+     *
+     * 线的两端点在 `layout.seamSegment` 里由美术图的分格线表算出，和传送带贴图
+     * 共用 `beltArt` 的同一套 pivot / scale 换算，所以线一定落在带面上，
+     * 换分辨率时贴图和线一起等比缩放，不会出现「线比带子偏一截」。
      */
     private drawBeltSeams(g: Graphics, session: LevelSession): void {
         const count = session.belt.slotCount;
@@ -943,17 +948,23 @@ export class WorldView extends Component {
         for (let slot = 0; slot < count; slot++) {
             const seg = seamSegment(session.belt.phaseOf(slot) + halfCell);
             if (!seg) continue;
-            // 深色缝 + 贴着一侧的高光，读起来像金属带面的接缝，比纯色线更有厚度。
-            g.lineWidth = 4;
-            g.strokeColor = new Color(72, 64, 56, 138);
+
+            // 缝本身：一道深色实线。宽度按美术原线折算（原图约 2.7px × 0.72 ≈ 2），
+            // 太粗会糊成一片脏印，太细在小屏上看不清「一格」。
+            g.lineWidth = 2;
+            g.strokeColor = new Color(74, 68, 60, 205);
             g.moveTo(seg.inner.x, seg.inner.y);
             g.lineTo(seg.outer.x, seg.outer.y);
             g.stroke();
 
+            // 缝的一侧补一条细高光：玻璃带面被划开一道沟，边缘会反光。
+            // 必须沿**法线**偏移，不能直接给端点减一个固定的 y —— 那样高光和缝不平行，
+            // 看上去就是两条错开的线，反而更像「线画歪了」。
+            const off = 1.4;
             g.lineWidth = 1;
-            g.strokeColor = new Color(255, 250, 240, 170);
-            g.moveTo(seg.inner.x, seg.inner.y - 2);
-            g.lineTo(seg.outer.x, seg.outer.y - 2);
+            g.strokeColor = new Color(255, 250, 240, 120);
+            g.moveTo(seg.inner.x + seg.normal.x * off, seg.inner.y + seg.normal.y * off);
+            g.lineTo(seg.outer.x + seg.normal.x * off, seg.outer.y + seg.normal.y * off);
             g.stroke();
         }
     }
