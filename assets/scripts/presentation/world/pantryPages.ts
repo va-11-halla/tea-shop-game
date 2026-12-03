@@ -70,3 +70,15 @@ export function buildPantryPages(
     }
     return pages;
 }
+
+/**
+ * 当前页签下标：只做范围收敛，绝不主动跳到别的页。
+ *
+ * 玩家点了哪页就停在哪页。曾经的规则是「该页没有可用原料就自动退回同分类另一页」，
+ * 但拆页之后「小料 1/2 / 小料 2/2」在部分关卡整类都用不到，于是每点一次都被弹回原页，
+ * 表现就是页签点不动。范围收敛只在切关（页数变少）时兜底。
+ */
+export function resolvePantryIndex(tabs: readonly { id: string }[], current: number): number {
+    if (tabs.length === 0) return 0;
+    return current >= 0 && current < tabs.length ? current : 0;
+}

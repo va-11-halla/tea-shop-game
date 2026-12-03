@@ -102,6 +102,11 @@ export class Workstations extends Component {
         if (!g) return;
         g.clear();
 
+        // 工作区的标签池下标要连续：四个台加起来 6 个槽，用 stationIndex*2+index 会在
+        // 只有 1 个槽的台后面留出空号（5），那个标签被建出来后再没人写过，就带着
+        // Label 的默认文字 "label" 停在带子正中。
+        let slotLabelIndex = 0;
+
         STATION_LAYOUT.forEach((layout, stationIndex) => {
             const station = stations.find((s) => s.role === layout.role);
             const active = activeRoles.has(layout.role);
@@ -141,8 +146,7 @@ export class Workstations extends Component {
             for (let index = 0; index < capacity; index++) {
                 const slot = station ? station.slotAt(index) : null;
                 const center = stationSlotCenter(layout.role, index, capacity);
-                const labelIndex = stationIndex * 2 + index;
-                this.drawSlot(g, center.x, center.y, slot, active, labelIndex);
+                this.drawSlot(g, center.x, center.y, slot, active, slotLabelIndex++);
             }
 
             this.drawStock(g, layout.role, station, active, stationIndex);
