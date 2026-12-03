@@ -27,6 +27,7 @@ import { Sfx } from '../audio/Sfx';
 import { Workstations } from './Workstations';
 import { OrderCards, type DishCardInfo } from './OrderCards';
 import { PantryBar, type PantrySlot, type PantryTab } from './PantryBar';
+import { resolvePantryIndex } from './pantryPages';
 import {
     BELT,
     BELT_ITEM_HIT_RADIUS,
@@ -43,6 +44,7 @@ import {
     layoutMode,
     pantryIndexAt,
     powerUpIndexAt,
+    seamSegment,
     setLayoutMode,
     stationSlotAt,
     stationZonePoints,
@@ -673,24 +675,35 @@ export class WorldView extends Component {
         return true;
     }
 
-    /** 小料台页签：切换分类 / 翻页。整类都用不到时只给提示，不进死胡同。 */
+    /**
+     * 小料台页签：切换分类 / 翻页。
+     *
+     * 只要这一页有槽位就一定翻过去 —— 本关用不到的料是「置灰但仍然看得到」的，
+     * 玩家翻页看到一排灰格子和「本关用不到」，比点了没反应清楚得多。
+     * 之前这里是「整类都用不到就不翻页、只弹一句提示」，配上拆页后的
+     * 「小料 1/2」页签，点下去完全没反应，看起来就像页签坏了。
+     *
+     * 只有真正空页（这一页一个槽位都没有，页签也是灰的）不响应。
+     */
     private hitPantryTab(x: number, y: number): boolean {
         const pages = this.mainScene?.pantryPages ?? [];
         const index = tabIndexAt(x, y, pages.length);
         if (index < 0) return false;
         const page = pages[index];
         if (!page) return true;
-        // 判定按「分类」而不是「这一页」：分类被拆成两页时，某页可能全是置灰料，
-        // 但另一页有本关要用的料，翻过去看是合理的。
-        const usableInCategory = pages
-            .filter((p) => p.category === page.category)
-            .reduce((sum, p) => sum + p.items.filter((item) => item.usable).length, 0);
-        if (usableInCategory === 0) {
+        if (page.items.length === 0) {
             this.toast(ui('ui.pantry.empty'));
             return true;
         }
-        this.pantryTabIndex = index;
-        this.sfx?.play('launch');
+        if (index !== this.pantryTabIndex) {
+            this.pantryTabIndex = index;
+            this.sfx?.play('launch');
+        }
+        // 整类都用不到：照样翻页，但补一句提示，免得玩家以为是自己点错了。
+        const usableInCategory = pages
+            .filter((p) => p.category === page.category)
+            .reduce((sum, p) => sum + p.items.filter((item) => item.usable).length, 0);
+        if (usableInCategory === 0) this.toast(ui('ui.pantry.empty'));
         return true;
     }
 
@@ -856,14 +869,19 @@ export class WorldView extends Component {
             g.stroke();
         }
 
-        // 槽位底座（随带子转动）。正式场景只留一点极淡的暗斑，当作踩在带面上的落点提示。
+        // 槽位底座（随带子转动）。正式场景改画「分格线」：整条带子是一个环，
+        // 把贴图整体平移会在四个转角处错位，所以分格线按相位重画，天然跟着物品走。
         const session = this.session;
         if (session) {
-            for (let slot = 0; slot < session.belt.slotCount; slot++) {
-                const point = beltPoint(session.belt.phaseOf(slot));
-                g.fillColor = formal ? new Color(30, 22, 16, 46) : new Color(64, 57, 51, 255);
-                g.circle(point.x, point.y, formal ? BELT.slotRadius * 0.62 : BELT.slotRadius);
-                g.fill();
+            if (formal) {
+                this.drawBeltSeams(g, session);
+            } else {
+                for (let slot = 0; slot < session.belt.slotCount; slot++) {
+                    const point = beltPoint(session.belt.phaseOf(slot));
+                    g.fillColor = new Color(64, 57, 51, 255);
+                    g.circle(point.x, point.y, BELT.slotRadius);
+                    g.fill();
+                }
             }
             this.drawStationZones(g, session);
         }
@@ -908,6 +926,38 @@ export class WorldView extends Component {
         this.drawBin(g);
     }
 
+    /**
+     * 带面上的分格线（履带节）。
+     *
+     * 为什么不用「把分格线拆成一张图、整层平移」：带子是个闭合的菱形环，贴图只能
+     * 沿直线平移，转过转角就会跑出带面、并在四个角上错开；而要沿环平移就得做
+     * UV 滚动，Cocos 的 Sprite 做不到（要自己写 assembler / 材质）。
+     *
+     * 所以改成**按相位重画**：每格一条线，相位取「两格之间」（+半格），
+     * 线的位置来自带子自己的时钟（phaseOf），和物品用的是同一个相位，
+     * 因此永远是严格同步的 —— 物品走一格，线也走一格，落地时正好卡在格子中央。
+     */
+    private drawBeltSeams(g: Graphics, session: LevelSession): void {
+        const count = session.belt.slotCount;
+        const halfCell = 0.5 / count;
+        for (let slot = 0; slot < count; slot++) {
+            const seg = seamSegment(session.belt.phaseOf(slot) + halfCell);
+            if (!seg) continue;
+            // 深色缝 + 贴着一侧的高光，读起来像金属带面的接缝，比纯色线更有厚度。
+            g.lineWidth = 4;
+            g.strokeColor = new Color(72, 64, 56, 138);
+            g.moveTo(seg.inner.x, seg.inner.y);
+            g.lineTo(seg.outer.x, seg.outer.y);
+            g.stroke();
+
+            g.lineWidth = 1;
+            g.strokeColor = new Color(255, 250, 240, 170);
+            g.moveTo(seg.inner.x, seg.inner.y - 2);
+            g.lineTo(seg.outer.x, seg.outer.y - 2);
+            g.stroke();
+        }
+    }
+
     private drawPortMarker(g: Graphics, point: { x: number; y: number }, color: Color): void {
         g.fillColor = color;
         g.roundRect(point.x - 52, point.y - 15, 104, 30, 12);
@@ -922,7 +972,8 @@ export class WorldView extends Component {
      */
     private drawStationZones(g: Graphics, session: LevelSession): void {
         const activeRoles = session.activeRoles;
-        g.lineWidth = BELT.trackWidth - 8;
+        // 等距的走道只有 40 来像素宽，按原型的 82 铺色会溢到玻璃挡板上。
+        g.lineWidth = layoutMode() === 'iso' ? 30 : BELT.trackWidth - 8;
         g.strokeColor = new Color(206, 158, 92, 52);
         for (const station of session.stationList) {
             if (!activeRoles.has(station.role)) continue;
@@ -1141,17 +1192,12 @@ export class WorldView extends Component {
         this.pantryBar?.renderPauseButton();
     }
 
-    /** 当前页签：记住下标；若该页本关没有原料（例如切关后），先退回同分类的其它页，再落到第一个有货的页。 */
+    /**
+     * 当前页签下标：记住玩家选的那一页，只在下标越界（切关后页数变少）时回到第 0 页。
+     * 判定逻辑在 pantryPages.resolvePantryIndex（纯函数，有单测）。
+     */
     private activePantryIndex(tabs: readonly PantryTab[]): number {
-        if (tabs.length === 0) return 0;
-        const remembered = tabs[this.pantryTabIndex];
-        if (remembered && remembered.count > 0) return this.pantryTabIndex;
-        if (remembered) {
-            const sameCategory = tabs.findIndex((tab) => tab.category === remembered.category && tab.count > 0);
-            if (sameCategory >= 0) return sameCategory;
-        }
-        const firstWithItems = tabs.findIndex((tab) => tab.count > 0);
-        return firstWithItems >= 0 ? firstWithItems : 0;
+        return resolvePantryIndex(tabs, this.pantryTabIndex);
     }
 
     /** 当前页签里的槽位（命中判定用，与绘制同源）。 */

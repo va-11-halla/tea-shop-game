@@ -99,6 +99,9 @@ Bootstrap.services.config  →  MainScene → LevelSession
   单页最多 5 个槽（`PANTRY.maxSlots`）：槽再密就只剩 72px 宽，图标和工序文字都得缩号、手指也点不准，
   所以超过 5 项的**分类拆成多页**（小料 9 项 → `小料 1/2` 5 个 + `小料 2/2` 4 个）。
   分组与拆页规则在 `world/pantryPages.ts`（纯函数，有单测），页签宽度随页数自适应（`layout.tabWidth`）。
+  **页签只要这一页有槽位就一定翻过去**（本关用不到的料是「置灰但仍看得到」的，只补一句提示）；
+  当前页只做范围收敛（`resolvePantryIndex`），不会因为「这一页没有可用料」把玩家弹回别的页 ——
+  那样表现就是页签点不动，拆页后尤其明显。
 - 几何与命中判断集中在 `world/layout.ts`（纯 TS，可用 `node --test` 验证）；美术图由 `art/ArtLibrary` 按 `art_map.csv` 加载，缺失时回退到代码绘制。
 - `layout.ts` 有一个模块级模式开关 `setLayoutMode('proto' | 'iso')`，只改「相位 → 屏幕坐标」这一层映射：
   - `proto`：`beltPoint` 返回正交方环坐标，工作台收在环内侧四角；
@@ -107,8 +110,24 @@ Bootstrap.services.config  →  MainScene → LevelSession
     （每边只有 3.5 格，压掉 1.5 格就有近一半格位在某一刻看不见）。
   切换时 `applyLayoutMode()` 重算 `STATION_BOX` / `STATION_SLOT` / `STATION_STOCK` / `STATION_LAYOUT` / `PORT_POINTS`
   这些派生常量；组件读的是 `export let` 的活绑定，所以不需要各自重算。
+- **走道半径、走道平移、表面菱形是三个概念**（`ISO.walkRatio = 0.94` + `ISO.walkShift = (4, 12)`）：
+  `beltPointAt(phase, 1)` 是美术图里带子的外沿，工作台按它定位（美术校过的位置不跟着走）；
+  `beltPoint(phase)` 是带面中心线，物品、端口、存取区高亮、分格线都在这条线上。
+  早期两者共用 1.0，物品整个骑在玻璃挡板上；0.94 落到带面那一圈。剩下的偏差来自美术图不是严格等距：
+  按「采样点落在浅灰带面上的比例」整圈拟合，还要往右上挪 (4, 12)（57% → 67%），这一项只作用于走道圈。
+- **传送带的分格线是代码画的，不是贴图**：带子是闭合的菱形环，贴图只能平移，转过转角会跑出带面、四个角还会错开；
+  要沿环滚动就得做 UV 偏移（Cocos 的 Sprite 做不到，要自己写 assembler / 材质）。
+  所以 `seamSegment(phase)` 按「走道中心线 + 法线 −30…+26px」算出一条横跨带面的线段，每格一条（14 条），
+  相位取 `phaseOf(slot) + 半格` —— 和物品用的是同一个时钟，物品走一格线就走一格，永远同步。
+  线的长度是拿美术图逐像素量出来的（直边处带面约 −33…+28），按最窄的直边取值，
+  保证任何相位都不会有半截线压到白色高光边或玻璃挡板上；转角处带面更宽，线会略短一点。
+  线是深色缝 + 一条浅色高光（`WorldView.drawBeltSeams`）。
+  已知遗留：美术图自己烘焙了约 28 条分格缝，和代码画的 14 条并存，1:1 下表现为带面上还有一层更淡的细纹；
+  要彻底干净得把走道铺一层不透明带面盖掉（会一并盖掉美术的受光渐变），目前没做。
 - 正式场景的三张图（`art/scene/bg_wall` / `bg_floor` / `belt_iso`）走 `resources.load` 而不是 `art_map.csv`：
   它们是场景底图，不属于内容图。背景切成上下两片 1080×1200，因为单片 1080×2400 超过默认 2048 纹理上限会被压成半分辨率。
+- 版式自查：`npx tsx tools/dev/preview-iso.ts [秒]` 用真几何生一张 1:1 的 1080×1920 预览页（背景 + 传送带 + 分格线 + 工作台 + 带上的物品），
+  传秒数可以逐帧拍出分格线在走的效果；成品图见 `design/art-spec/scene-iso-belt-preview.png` 与 `belt-seams-motion.gif`。
 - 文案统一通过 `presentation/i18n/ui.ts` 按 `ui.*` key 取值；音效由 `audio/Sfx` 按事件名播放，素材缺失时静默。
 - `Workstations` 把四个工作台画在带子内侧的四个角上：每个工作区是一圈两段火候环（内圈 0→50 绿转橙、外圈 50→100 橙转红），
   圆心显示 `已加/共几味`、`√`（做好了）或「焦」；环下是两字甜品名，本关用不到的台画成「本关不用」。`Hud` 显示收入、目标、容器提示与倒计时。

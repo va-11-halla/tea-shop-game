@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PANTRY } from '../../assets/scripts/presentation/world/layout';
-import { PANTRY_CATEGORIES, buildPantryPages } from '../../assets/scripts/presentation/world/pantryPages';
+import { PANTRY_CATEGORIES, buildPantryPages, resolvePantryIndex } from '../../assets/scripts/presentation/world/pantryPages';
 import type { IngredientDef } from '../../assets/scripts/domain/config/types';
 
 function ing(id: string, category: string, preparedResultId: string | null = null): IngredientDef {
@@ -110,4 +110,23 @@ test('分类顺序固定：底料 → 小料 → 果料 → 浇头', () => {
     const pages = buildPantryPages(INGREDIENTS, new Set(), PANTRY.maxSlots);
     const order = pages.map((page) => page.category).filter((c, i, list) => list.indexOf(c) === i);
     assert.deepEqual(order, ['base', 'topping', 'fruit', 'syrup']);
+});
+
+test('页签下标只做范围收敛：玩家选哪页就停在哪页', () => {
+    const pages = buildPantryPages(INGREDIENTS, new Set(), PANTRY.maxSlots);
+    const tabs = pages.map((page) => ({ id: page.id }));
+
+    // 关键回归：翻到「整页都是置灰料」的那一页也要停住，不能被弹回同分类另一页。
+    const toppingPages = pages.filter((page) => page.category === 'topping');
+    assert.ok(toppingPages.length > 1, '小料应被拆成多页（前提）');
+    const secondTopping = pages.findIndex((page) => page.category === 'topping' && page.page === 2);
+    assert.equal(resolvePantryIndex(tabs, secondTopping), secondTopping);
+
+    // 原地：任何合法下标都原样返回。
+    for (let i = 0; i < tabs.length; i++) assert.equal(resolvePantryIndex(tabs, i), i);
+
+    // 越界（切关后页数变少）回到第 0 页。
+    assert.equal(resolvePantryIndex(tabs, tabs.length), 0);
+    assert.equal(resolvePantryIndex(tabs, -1), 0);
+    assert.equal(resolvePantryIndex([], 3), 0);
 });
