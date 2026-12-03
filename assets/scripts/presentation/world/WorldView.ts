@@ -8,6 +8,7 @@ import {
     Label,
     Layers,
     Node,
+    resources,
     Sprite,
     SpriteFrame,
     UITransform,
@@ -31,14 +32,18 @@ import {
     BELT_ITEM_HIT_RADIUS,
     BIN,
     CARD,
+    ISO_BELT_ART,
     PORT_POINTS,
     beltPoint,
     containerIndexAt,
     isBinDropHit,
     isBinHit,
     isPauseButtonHit,
+    isoBeltArtPos,
+    layoutMode,
     pantryIndexAt,
     powerUpIndexAt,
+    setLayoutMode,
     stationSlotAt,
     stationZonePoints,
     tabIndexAt,
@@ -46,6 +51,33 @@ import {
 import { createLabel, createUiNode, labelAt, showSprite, spriteAt } from './widgets';
 
 const { ccclass, property } = _decorator;
+
+/** 正式美术资源（不走 art_map.csv，它们是场景底图而不是内容图）。 */
+const SCENE_ART = {
+    bgWall: 'art/scene/bg_wall/spriteFrame',
+    bgFloor: 'art/scene/bg_floor/spriteFrame',
+    belt: 'art/scene/belt_iso/spriteFrame',
+} as const;
+
+/**
+ * 表现层模式。
+ *
+ * `proto` 是临时原型的全代码色块版（正交方形环）；`formal` 换正式美术
+ * （等距菱形环 + 背景图 + 传送带图）。玩法逻辑与命中判定完全一致，
+ * 只是「相位 → 屏幕坐标」的映射与贴图不同。两个场景各用一个值。
+ */
+export enum ArtMode {
+    proto = 0,
+    formal = 1,
+}
+
+/** 正式美术图在屏幕上的摆放（背景两片各 1080×1200，上下拼满 1080×2400）。 */
+const SCENE_ART_LAYOUT = {
+    bgWidth: 1080,
+    bgHeight: 1200,
+    bgWallY: 600,
+    bgFloorY: -600,
+};
 
 /** 短提示停留时间与飘字时长。 */
 const TOAST_SECONDS = 1.6;
@@ -82,11 +114,26 @@ const REVIVE_FAIL_KEYS = {
     nothing_to_recover: 'ui.revive.nothing_to_recover',
 } as const;
 
-/** 端口文字标注位置（在方形内侧，四个角留给工作台）。 */
-const PORT_LABEL_POS = {
-    input: { x: 0, y: -252 },
-    output: { x: 0, y: 252 },
-};
+/**
+ * 端口文字标注位置。
+ *
+ * 原型是方形环，标注放在环内侧（四个角留给工作台），所以从端口往中心收；
+ * 等距是菱形环，两个端口正好在上下顶点上，标注放到环外侧才不会压在带面上。
+ */
+function portLabelPos(): { input: { x: number; y: number }; output: { x: number; y: number } } {
+    const input = PORT_POINTS.input;
+    const output = PORT_POINTS.output;
+    if (layoutMode() === 'iso') {
+        return {
+            input: { x: input.x, y: input.y - 56 },
+            output: { x: output.x, y: output.y + 56 },
+        };
+    }
+    return {
+        input: { x: input.x, y: input.y + 78 },
+        output: { x: output.x, y: output.y - 78 },
+    };
+}
 
 /** 甜品颜色回退表：美术图缺位时用不同颜色区分不同甜品。 */
 const DISH_COLORS = [
@@ -114,6 +161,20 @@ const PORCELAIN_RIM = new Color(198, 210, 216, 255);
 export class WorldView extends Component {
     @property(MainScene)
     mainScene: MainScene | null = null;
+
+    /**
+     * 正式场景开：切等距布局、加载背景与传送带图。
+     *
+     * 原型场景（`Main.scene`）保持 `false`，一个像素都不变；
+     * 正式场景（`MainFormal.scene`）设为 `true`。两边共用同一套玩法逻辑，
+     * 所以任何功能改动只要在原型里验过，正式场景自然同步。
+     */
+    @property({ tooltip: '正式场景开：等距布局 + 正式美术图' })
+    formalArt = false;
+
+    private bgWallSprite: Sprite | null = null;
+    private bgFloorSprite: Sprite | null = null;
+    private beltArtSprite: Sprite | null = null;
 
     private beltGraphics: Graphics | null = null;
     private flashGraphics: Graphics | null = null;
@@ -163,7 +224,14 @@ export class WorldView extends Component {
             this.mainScene = scene ? scene.getComponentInChildren(MainScene) : null;
         }
 
-        // 节点创建顺序即绘制顺序：先底层图形与精灵，再文字，最后弹窗。
+        // 布局模式必须在任何几何计算之前定下来：STATION_LAYOUT / PORT_POINTS
+        // 与命中判定全都从它派生，晚一步就会「画在新位置、判定还在老位置」。
+        // 显式写两种模式：编辑器里来回切场景时，模块级状态会被上一次预览污染。
+        setLayoutMode(this.formalArt ? 'iso' : 'proto');
+
+        // 节点创建顺序即绘制顺序：背景 → 带子图形 → 精灵 → 文字 → 弹窗。
+        if (this.formalArt) this.createSceneArt();
+
         this.beltGraphics = this.createGraphicsNode('BeltGraphics');
         this.beltSpriteHost = createUiNode(this.node, 'BeltSpriteHost');
         this.beltLabelHost = createUiNode(this.node, 'BeltLabelHost');
@@ -174,11 +242,14 @@ export class WorldView extends Component {
         this.dragGraphics = this.createGraphicsNode('DragGhost');
 
         const portLabelHost = this.beltLabelHost;
+        const portPos = portLabelPos();
         this.portLabels = [
-            createLabel(portLabelHost, 'PortInput', PORT_LABEL_POS.input.x, PORT_LABEL_POS.input.y, 26),
-            createLabel(portLabelHost, 'PortOutput', PORT_LABEL_POS.output.x, PORT_LABEL_POS.output.y, 26),
+            createLabel(portLabelHost, 'PortInput', portPos.input.x, portPos.input.y, 26),
+            createLabel(portLabelHost, 'PortOutput', portPos.output.x, portPos.output.y, 26),
         ];
-        for (const label of this.portLabels) label.color = new Color(200, 190, 170, 255);
+        // 正式场景的地板是浅米色，浅灰字会糊在上面；换成深棕才压得住。
+        const portColor = this.formalArt ? new Color(96, 72, 52, 255) : new Color(200, 190, 170, 255);
+        for (const label of this.portLabels) label.color = portColor;
 
         // 出餐卡下沿在 CARD.y - CARD.height/2 = 481，提示文字要留在它下方。
         this.hintLabel = this.makeLabel('RecipeHint', 0, 420, 30);
@@ -232,6 +303,53 @@ export class WorldView extends Component {
             transform.setContentSize(1080, 1920);
         }
         this.node.layer = Layers.Enum.UI_2D;
+    }
+
+    /**
+     * 正式美术层：背景两片 + 传送带图。
+     *
+     * 这三张图是「场景底图」，不是 `art_map.csv` 里的内容图，所以直接走 `resources.load`。
+     * 加载失败时只打日志、不抛错：原型那套代码绘制仍然兜底，画面不会整片黑。
+     *
+     * 背景必须切成上下两片：单片 1080×2400 超过默认纹理上限 2048，会被自动压成一半分辨率。
+     */
+    private createSceneArt(): void {
+        const host = createUiNode(this.node, 'SceneArt');
+
+        const make = (name: string, x: number, y: number, w: number, h: number): Sprite => {
+            const node = createUiNode(host, name, x, y);
+            const sprite = node.addComponent(Sprite);
+            sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+            const transform = node.getComponent(UITransform);
+            if (transform) transform.setContentSize(w, h);
+            return sprite;
+        };
+
+        const L = SCENE_ART_LAYOUT;
+        this.bgWallSprite = make('BgWall', 0, L.bgWallY, L.bgWidth, L.bgHeight);
+        this.bgFloorSprite = make('BgFloor', 0, L.bgFloorY, L.bgWidth, L.bgHeight);
+
+        // 传送带图带一圈投影留白，位置要按「带体中心」倒算，不能直接摆在带心。
+        const beltPos = isoBeltArtPos();
+        this.beltArtSprite = make('BeltArt', beltPos.x, beltPos.y, ISO_BELT_ART.width, ISO_BELT_ART.height);
+
+        this.loadSceneArt();
+    }
+
+    private loadSceneArt(): void {
+        const apply = (path: string, sprite: Sprite | null): void => {
+            if (!sprite) return;
+            resources.load(path, SpriteFrame, (err, frame) => {
+                if (err || !frame) {
+                    console.warn(`[WorldView] 场景图加载失败：${path}`, err);
+                    return;
+                }
+                sprite.spriteFrame = frame;
+            });
+        };
+        apply(SCENE_ART.bgWall, this.bgWallSprite);
+        apply(SCENE_ART.bgFloor, this.bgFloorSprite);
+        apply(SCENE_ART.belt, this.beltArtSprite);
     }
 
     override onDestroy(): void {
@@ -720,25 +838,31 @@ export class WorldView extends Component {
         if (!g) return;
         g.clear();
 
+        const formal = layoutMode() === 'iso';
         const { cx, cy, half, trackWidth } = BELT;
-        g.lineWidth = trackWidth;
-        g.strokeColor = new Color(46, 40, 36, 255);
-        g.rect(cx - half, cy - half, half * 2, half * 2);
-        g.stroke();
 
-        g.lineWidth = 3;
-        g.strokeColor = new Color(88, 80, 72, 255);
-        const inner = half - trackWidth / 2 + 10;
-        g.rect(cx - inner, cy - inner, inner * 2, inner * 2);
-        g.stroke();
+        // 原型：整条带子用代码画方框。正式场景的带体来自美术图，这里一笔都不该画，
+        // 否则方框会浮在等距菱形上面。
+        if (!formal) {
+            g.lineWidth = trackWidth;
+            g.strokeColor = new Color(46, 40, 36, 255);
+            g.rect(cx - half, cy - half, half * 2, half * 2);
+            g.stroke();
 
-        // 槽位底座（随带子转动）。
+            g.lineWidth = 3;
+            g.strokeColor = new Color(88, 80, 72, 255);
+            const inner = half - trackWidth / 2 + 10;
+            g.rect(cx - inner, cy - inner, inner * 2, inner * 2);
+            g.stroke();
+        }
+
+        // 槽位底座（随带子转动）。正式场景只留一点极淡的暗斑，当作踩在带面上的落点提示。
         const session = this.session;
         if (session) {
             for (let slot = 0; slot < session.belt.slotCount; slot++) {
                 const point = beltPoint(session.belt.phaseOf(slot));
-                g.fillColor = new Color(64, 57, 51, 255);
-                g.circle(point.x, point.y, BELT.slotRadius);
+                g.fillColor = formal ? new Color(30, 22, 16, 46) : new Color(64, 57, 51, 255);
+                g.circle(point.x, point.y, formal ? BELT.slotRadius * 0.62 : BELT.slotRadius);
                 g.fill();
             }
             this.drawStationZones(g, session);

@@ -9,7 +9,7 @@ import {
     type StationSlot,
     type Workstation,
 } from '../../domain/station/workstation';
-import { STATION_BOX, STATION_LAYOUT, STATION_SLOT, STATION_STOCK, stationSlotCenter, stationStockCenter } from './layout';
+import { STATION_BOX, STATION_LAYOUT, STATION_SLOT, STATION_STOCK, layoutMode, stationSlotCenter, stationStockCenter } from './layout';
 
 const { ccclass } = _decorator;
 
@@ -118,10 +118,12 @@ export class Workstations extends Component {
             g.stroke();
 
             // 朝向带子的那条边加一条亮线，提示「这里是接触面」。
+            // 原型台在环内侧，接触面朝外；等距台被推到环外侧，接触面反过来朝内。
             g.lineWidth = 8;
             g.strokeColor = active ? COLORS.contact : COLORS.contactOff;
-            const edgeX = x < 0 ? x - half : x + half;
-            const edgeY = y < 0 ? y - half : y + half;
+            const inward = layoutMode() === 'iso';
+            const edgeX = inward ? (x < 0 ? x + half : x - half) : (x < 0 ? x - half : x + half);
+            const edgeY = inward ? (y < 0 ? y + half : y - half) : (y < 0 ? y - half : y + half);
             g.moveTo(edgeX, y - half + 20);
             g.lineTo(edgeX, y + half - 20);
             g.moveTo(x - half + 20, edgeY);

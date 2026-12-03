@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【TC】配置表设计与数据校验</title>
+<style>
+:root{
+  --ink:#1f2329; --sub:#646a73; --hint:#8f959e;
+  --line:#dee0e3; --line-soft:#eff0f1; --head:#f2f3f5;
+  --blue:#3370ff; --red:#e33d3d; --bg:#f2f3f5;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.page{
+  max-width:940px; margin:28px auto 80px; background:#fff;
+  border-radius:8px; padding:56px 72px 72px;
+  box-shadow:0 1px 4px rgba(31,35,41,.08);
+}
+h1.title{font-size:28px; line-height:1.45; font-weight:700; margin:0 0 10px; letter-spacing:.2px}
+.meta{font-size:13px; color:var(--hint); margin:0 0 34px; padding-bottom:18px; border-bottom:1px solid var(--line-soft)}
+.meta span+span::before{content:" ｜ "; color:#c9cdd4}
+h2{font-size:22px; font-weight:700; line-height:1.5; margin:38px 0 14px; scroll-margin-top:24px}
+h3{font-size:17px; font-weight:700; line-height:1.6; margin:26px 0 10px; scroll-margin-top:24px}
+h4{font-size:15px; font-weight:700; line-height:1.6; margin:20px 0 8px}
+p{margin:10px 0}
+ul.bul{margin:8px 0; padding:0; list-style:none}
+ul.bul li{position:relative; padding-left:1.05em; margin:4px 0}
+ul.bul li::before{content:"·"; position:absolute; left:.25em; color:var(--ink); font-weight:700}
+ul.bul ul.bul li::before{content:"·"; color:var(--sub)}
+ul.bul ul.bul{margin:2px 0 2px 1.05em}
+.nums{margin:8px 0}
+.num{position:relative; padding-left:1.15em; margin:5px 0}
+.num>.no{position:absolute; left:0; color:var(--ink)}
+.num.sub{color:var(--ink)}
+.num.sub>.no{color:var(--sub)}
+.note{color:var(--hint); font-size:13.5px; margin:8px 0; padding-left:2px}
+hr{border:0; border-top:1px solid var(--line-soft); margin:22px 0}
+strong{font-weight:600}
+.hl{color:var(--red)!important; font-weight:600}
+mark.yhl{
+  background:#fff3a8; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+mark.rhl{
+  background:#ffd5d5; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+del{color:#8f959e; text-decoration:line-through; text-decoration-thickness:1px}
+code{
+  background:#f5f6f7; border-radius:3px; padding:1px 5px; font-size:13px;
+  overflow-wrap:anywhere; word-break:break-all;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+a{color:var(--blue); text-decoration:none}
+a:hover{text-decoration:underline}
+.cb{color:#8f959e; font-size:15px}
+.cb.on{color:var(--blue)}
+table{width:100%; border-collapse:collapse; margin:12px 0 22px; font-size:14px; table-layout:auto}
+th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; line-height:1.7; overflow-wrap:anywhere; word-break:break-word}
+th{background:var(--head); font-weight:600; color:var(--ink); white-space:nowrap}
+tbody tr:hover{background:#fafbfc}
+.table-wrap{overflow-x:auto; margin:12px 0 22px; padding-bottom:2px}
+.table-wrap table{margin:0}
+table.wide{font-size:13.5px}
+table.wide th{white-space:normal; line-height:1.5}
+table.wide th,table.wide td{padding:8px 10px}
+.cl{display:block}
+.ind1{display:block; padding-left:1.2em}
+.end{
+  margin-top:26px; padding-top:12px; border-top:2px solid var(--red);
+  color:var(--red); font-weight:700; letter-spacing:.4px;
+}
+.fig{margin:20px 0 6px; padding:4px 0; overflow-x:auto}
+.fig svg{width:100%; height:auto; display:block}
+.figcap{color:var(--hint); font-size:13px; margin:0 0 20px; text-align:center}
+pre.code{
+  background:#f5f6f7; border-radius:4px; padding:12px 14px; overflow-x:auto;
+  font-size:13px; line-height:1.6; margin:12px 0 18px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+.toc{
+  position:fixed; top:96px; right:max(20px, calc((100vw - 940px)/2 - 186px));
+  width:170px; font-size:13px; color:var(--hint);
+}
+.toc .t{font-weight:600; color:var(--sub); margin-bottom:8px}
+.toc a{display:block; color:var(--sub); padding:3px 0 3px 10px; border-left:2px solid var(--line); line-height:1.5}
+.toc a:hover{color:var(--blue); border-color:var(--blue); text-decoration:none}
+.toc a.active{color:var(--blue); border-color:var(--blue); font-weight:600}
+@media (max-width:1360px){.toc{display:none}}
+@media (max-width:720px){
+  .page{margin:0; border-radius:0; padding:28px 20px 56px}
+  h1.title{font-size:23px} h2{font-size:19px} h3{font-size:16px}
+  table{font-size:13px} th,td{padding:7px 8px}
+}
+@media print{
+  body{background:#fff}
+  .page{box-shadow:none; margin:0; max-width:none; padding:0}
+  .toc{display:none}
+  h2,h3{break-after:avoid}
+  table,tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<nav class="toc"><div class="t">目录</div><a href="#sec1" data-id="sec1">1.变更记录</a><a href="#sec2" data-id="sec2">2.项目背景</a><a href="#sec3" data-id="sec3">3.方案概述</a><a href="#sec4" data-id="sec4">4.功能流程设计</a><a href="#sec5" data-id="sec5">5.规则定义</a><a href="#sec6" data-id="sec6">6.交互与体验设计</a><a href="#sec7" data-id="sec7">7.异常与边界处理</a><a href="#sec8" data-id="sec8">8.关联系统</a><a href="#sec9" data-id="sec9">9.配置</a><a href="#sec10" data-id="sec10">10.GM工具</a><a href="#sec11" data-id="sec11">11.资源需求</a><a href="#sec12" data-id="sec12">12.打点需求</a><a href="#sec13" data-id="sec13">13.多端适配</a></nav>
+<article class="page">
+<h1 class="title">【TC】配置表设计与数据校验</h1>
+<div class="meta"><span>嘻嘻</span><span>2026年12月02日 创建</span></div>
+<div class="note">本文依据当前工程实现（commit <code>c601b28</code>）重写，字段以 <code>docs/data-contract/tables.md</code> 与 <code>domain/config/validate.ts</code> 为准。</div>
+<h2 id="sec1">1.变更记录</h2>
+<table><thead><tr><th><span class="cl">版本</span></th><th><span class="cl">作者</span></th><th><span class="cl">日期</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">V1.0</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">创建文档，规范五张 CSV 表、校验规则与导出链路</span></td></tr><tr><td><span class="cl">V1.1</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">增加多端适配：平台矩阵、横版布局与按平台分支的规则（见 10）</span></td></tr><tr><td><span class="cl">V1.2</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">明确平台分期：本期仅竖屏两端，海外 H5 为下一期，Steam 规范冻结不排期</span></td></tr></tbody></table>
+<h2 id="sec2">2.项目背景</h2>
+<p><strong>模块/系统</strong>：数据层_策划配置表与校验。</p>
+<p><strong>当前现状</strong>：</p>
+<ul class="bul"><li>策划维护 5 张 UTF-8 CSV：<code>ingredients.csv</code>（24 行）、<code>dishes.csv</code>（16 行）、<code>levels.csv</code>（3 行）、<code>art_map.csv</code>（40 个 key）、<code>i18n_zh_cn.csv</code>。</li><li>列表字段用竖线 <code>|</code> 分隔，顺序有意义、允许重复；布尔只写 <code>true</code> / <code>false</code>；编码允许 BOM，行尾 LF / CRLF 均可。</li><li>数据流：<code>raw/*.csv</code> → <code>npm run validate:data</code> 解析校验 → <code>npm run export:data</code> 写出 <code>generated/game-config.json</code> → 运行时 <code>resources.load</code> 后再执行一次 <code>assertValidConfig</code>。</li><li>生成的 JSON 不允许手改，所有改动回到 CSV。</li><li>当前 24 种原料中：19 种基础原料、3 种切配产物（芒果粒、西瓜块、雪梨片）、2 种容器（甜品碗、瓷碟）。</li></ul>
+<p><strong>问题/机会点</strong>：</p>
+<ul class="bul"><li><code>art_map.csv</code> 的 40 条路径全部是占位路径，目录下没有文件；游戏能跑是因为代码绘制兜底，但无法从配置看出「美术到底缺哪些」。</li><li>奖励按耐心比例插值属于设计假设，原作公式未证实；该假设未在表结构里标注，容易被后来者当成既定事实。</li><li>第 1～3 关菜单最低收益之和分别为 987 / 1175 / 1148，目标为 360 / 420 / 560，倍率 2.74 / 2.80 / 2.05；第 3 关余量明显更小，但表里没有任何字段提示这一风险。</li></ul>
+<p><strong>目标</strong>：</p>
+<ul class="bul"><li>体验目标：不直接面向玩家；目标是让策划改表后 5 分钟内知道是否可用。</li><li>数据目标：观察配置错误拦截率、导出台数与线上事故数；当前以「零配置事故」为验收口径。</li></ul>
+<h2 id="sec3">3.方案概述</h2>
+<h3>3.1核心思路</h3>
+<p>保留五张表的现有结构，在导出前增加三类校验：引用完整性、数值合法性、可达性（目标金额不超过菜单最低收益之和）；并给 <code>art_map</code> 增加「缺失即报错、占位即警告」的区分。</p>
+<table><thead><tr><th><span class="cl">什么功能</span></th><th><span class="cl">干了什么</span></th><th><span class="cl">具体内容</span></th></tr></thead><tbody><tr><td><span class="cl">数据层_原料表</span></td><td><span class="cl">规范_字段与切配</span></td><td><span class="cl">19 基础 + 3 产物 + 2 容器，产物用 <code>prepared_result</code> 指向</span></td></tr><tr><td><span class="cl">数据层_甜品表</span></td><td><span class="cl">规范_配方与定价</span></td><td><span class="cl">16 道，<code>sequence</code> 有序，<code>station</code> 定台，价格区间与耐心</span></td></tr><tr><td><span class="cl">数据层_关卡表</span></td><td><span class="cl">规范_菜单即序列</span></td><td><span class="cl">3 关，<code>menu</code> 长度即总单数，目标与容器覆盖校验</span></td></tr><tr><td><span class="cl">数据层_校验</span></td><td><span class="cl">规则_三道闸</span></td><td><span class="cl">解析 → 引用/数值 → 可达性</span></td></tr><tr><td><span class="cl">数据层_导出</span></td><td><span class="cl">流程_单一入口</span></td><td><span class="cl">校验通过才写 JSON，运行时再验一次</span></td></tr></tbody></table>
+<h3>3.2基线版本</h3>
+<p>当前实现即底板：五张表、两段校验、单一导出产物、运行时复验。</p>
+<h3>3.3方案分组</h3>
+<table><thead><tr><th><span class="cl">分组</span></th><th><span class="cl">实验ID</span></th><th><span class="cl">方案</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">—</span></td><td><span class="cl">校验缺失只报错，占位路径不区分</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td><td><span class="cl"><strong class="hl">增加占位路径警告＋菜单收益余量提示＋字段变更须同步三处</strong></span></td></tr></tbody></table>
+<h3>3.4应用范围</h3>
+<table><thead><tr><th colspan="2"><span class="cl">用户类型</span></th><th colspan="2"><span class="cl">平台</span></th></tr></thead><tbody><tr><td><span class="cl"><span class="cb">☐</span> 新增用户</span></td><td><span class="cl"><span class="cb">☐</span> 活跃用户</span></td><td><span class="cl"><span class="cb on">☑</span> 微信小游戏（P0）</span></td><td><span class="cl"><span class="cb on">☑</span> 抖音小游戏（P0）</span></td></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td><span class="cl"><span class="cb on">☑</span> 海外 H5（P1）</span></td><td><span class="cl">◐ Steam（P2）</span></td></tr></tbody></table>
+<div class="note"><span class="cb on">☑</span> = 已排期（P0 本期 / P1 下一期）；◐ = 规范已定义、不排研发排期（P2）。期次定义见 10 号文档 5.8 节。</div>
+<div class="note">本需求只影响研发与策划工具链，不区分用户类型；上线范围为全部包体。</div>
+<h2 id="sec4">4.功能流程设计</h2>
+<h3>4.1流程描述</h3>
+<p><strong>入口条件</strong>：策划修改任意 CSV，或程序改了 <code>parse.ts</code> 的字段映射。</p>
+<p><strong>核心流程</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>运行 <code>npm run validate:data</code>：逐表解析，检查字段数量、类型、引用与数值范围。</div><div class="num"><span class="no">2.</span>校验失败：打印「表名 + 行 + 字段 + 原因」，退出码 1，不生成 JSON。</div><div class="num"><span class="no">3.</span>校验通过：运行 <code>npm run export:data</code>，写出 <code>generated/game-config.json</code>。</div><div class="num"><span class="no">4.</span>运行时 <code>resources.load</code> 加载 JSON，执行 <code>assertValidConfig</code> 复验；失败则阻断进入关卡并提示版本不匹配。</div><div class="num"><span class="no">5.</span>进入关卡后由 <code>LevelSession</code> 按表构建订单、甜品、工作台与传送带。</div></div>
+<p><strong>结束/结算流程</strong>：</p>
+<ul class="bul"><li>导出成功后旧 JSON 被整体替换，不做增量合并。</li><li>校验失败时保留上一版 JSON，线上包不受影响。</li><li>字段变更必须同时改 <code>tables.md</code>、<code>parse.ts</code>、<code>validate.ts</code> 三处，缺一处视为未完成。</li></ul>
+<p><strong>退出与中断</strong>：</p>
+<ul class="bul"><li>导出中断不写半成品文件。</li><li>运行期复验失败直接回主界面，不进入残局。</li><li>热更新只替换 CSV 与 JSON，不改代码常量。</li></ul>
+<h3>4.2流程图</h3>
+<div class="fig"><svg viewBox="0 0 880 220" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ah6" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#8f959e"/>
+    </marker>
+  </defs>
+  <rect x="20" y="35" width="150" height="52" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="95" y="57" text-anchor="middle" font-size="13" fill="#1f2329">raw/*.csv</text>
+  <text x="95" y="74" text-anchor="middle" font-size="12" fill="#646a73">策划维护</text>
+  <line x1="170" y1="61" x2="218" y2="61" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah6)"/>
+  <rect x="218" y="35" width="160" height="52" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="298" y="57" text-anchor="middle" font-size="13" fill="#1f2329">validate:data</text>
+  <text x="298" y="74" text-anchor="middle" font-size="12" fill="#646a73">引用 / 数值 / 可达性</text>
+  <line x1="378" y1="61" x2="426" y2="61" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah6)"/>
+  <polygon points="500,27 574,61 500,95 426,61" fill="#fff" stroke="#3370ff"/>
+  <text x="500" y="57" text-anchor="middle" font-size="12" fill="#1f2329">全部通过</text>
+  <text x="500" y="72" text-anchor="middle" font-size="12" fill="#1f2329">？</text>
+  <line x1="574" y1="61" x2="632" y2="61" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah6)"/>
+  <text x="602" y="53" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">是</text>
+  <rect x="632" y="35" width="200" height="52" rx="9" fill="#f2f7ff" stroke="#a9c4ff"/>
+  <text x="732" y="57" text-anchor="middle" font-size="13" fill="#1f2329">export:data</text>
+  <text x="732" y="74" text-anchor="middle" font-size="12" fill="#646a73">写 game-config.json</text>
+  <path d="M500 95 L500 140" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah6)"/>
+  <text x="522" y="122" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">否</text>
+  <rect x="390" y="140" width="220" height="52" rx="9" fill="#fff5f5" stroke="#eeb4b4"/>
+  <text x="500" y="162" text-anchor="middle" font-size="13" fill="#1f2329">打印表名/行/字段</text>
+  <text x="500" y="179" text-anchor="middle" font-size="12" fill="#646a73">退出码 1，保留旧 JSON</text>
+  <path d="M732 87 L732 140 L610 160" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah6)"/>
+  <rect x="632" y="140" width="200" height="52" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="732" y="162" text-anchor="middle" font-size="13" fill="#1f2329">运行时复验</text>
+  <text x="732" y="179" text-anchor="middle" font-size="12" fill="#646a73">assertValidConfig</text>
+</svg></div>
+<div class="figcap">图 4-1　配置校验与导出链路</div>
+<h2 id="sec5">5.规则定义</h2>
+<h3>5.1原料表</h3>
+<p><strong>【原料】</strong>：定义：<code>ingredients.csv</code> 一行一种可投物料，含基础原料、切配产物与容器三类。</p>
+<table><thead><tr><th><span class="cl">字段</span></th><th><span class="cl">类型</span></th><th><span class="cl">规则</span></th></tr></thead><tbody><tr><td><span class="cl"><code>id</code></span></td><td><span class="cl">字符串</span></td><td><span class="cl">全表唯一，不用中文</span></td></tr><tr><td><span class="cl"><code>name_key</code></span></td><td><span class="cl">字符串</span></td><td><span class="cl">必须存在于 <code>i18n_zh_cn.csv</code></span></td></tr><tr><td><span class="cl"><code>category</code></span></td><td><span class="cl">字符串</span></td><td><span class="cl">base / topping / syrup / fruit / container，仅用于底部分类页</span></td></tr><tr><td><span class="cl"><code>requires_cooking</code></span></td><td><span class="cl">布尔</span></td><td><span class="cl">只有为 <code>true</code> 才进工作台加工</span></td></tr><tr><td><span class="cl"><code>cook_seconds</code></span></td><td><span class="cl">数字</span></td><td><span class="cl">≥ 0；需烹饪时必须 &gt; 0</span></td></tr><tr><td><span class="cl"><code>prep_step</code></span></td><td><span class="cl">字符串</span></td><td><span class="cl">none / chop</span></td></tr><tr><td><span class="cl"><code>prep_seconds</code></span></td><td><span class="cl">数字</span></td><td><span class="cl"><code>chop</code> 时必须 &gt; 0，否则必须为 0</span></td></tr><tr><td><span class="cl"><code>prepared_result</code></span></td><td><span class="cl">字符串</span></td><td><span class="cl"><code>chop</code> 时必填，指向另一行，不能指向自身</span></td></tr></tbody></table>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span><code>chop</code> 且缺 <code>prepared_result</code> → 报错；指向不存在的 id → 报错。</div><div class="num"><span class="no">2.</span><code>none</code> 且填了 <code>prepared_result</code> 或 <code>prep_seconds &gt; 0</code> → 报错。</div><div class="num"><span class="no">3.</span>容器行必须同时存在 <code>bowl</code> 与 <code>plate</code> 两种，且 <code>category=container</code>。</div></div>
+<h3>5.2甜品表</h3>
+<p><strong>【甜品】</strong>：定义：<code>dishes.csv</code> 一行一道成品，配方是有序原料列表。</p>
+<table><thead><tr><th><span class="cl">字段</span></th><th><span class="cl">类型</span></th><th><span class="cl">规则</span></th></tr></thead><tbody><tr><td><span class="cl"><code>id</code></span></td><td><span class="cl">字符串</span></td><td><span class="cl">唯一</span></td></tr><tr><td><span class="cl"><code>sequence</code></span></td><td><span class="cl">列表</span></td><td><span class="cl">非空；每项必须存在；不能是需要先切配的原料；不能是容器</span></td></tr><tr><td><span class="cl"><code>container</code></span></td><td><span class="cl">字符串</span></td><td><span class="cl">bowl / plate</span></td></tr><tr><td><span class="cl"><code>station</code></span></td><td><span class="cl">字符串</span></td><td><span class="cl">prepare / stove / fryer / boiler</span></td></tr><tr><td><span class="cl"><code>min_price</code> / <code>max_price</code></span></td><td><span class="cl">整数</span></td><td><span class="cl">≥ 0，且 min ≤ max</span></td></tr><tr><td><span class="cl"><code>patience_seconds</code></span></td><td><span class="cl">数字</span></td><td><span class="cl">&gt; 0</span></td></tr><tr><td><span class="cl"><code>grace_seconds</code></span></td><td><span class="cl">数字</span></td><td><span class="cl">≥ 0</span></td></tr></tbody></table>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span><code>sequence</code> 引用切配前原料 → 报错，提示改用产物 id。</div><div class="num"><span class="no">2.</span><code>sequence</code> 含容器 → 报错，容器由 <code>container</code> 列单独指定。</div><div class="num"><span class="no">3.</span>同一甜品配方允许重复同一原料（当前 16 道均无重复）。</div></div>
+<h3>5.3关卡表</h3>
+<p><strong>【菜单】</strong>：定义：<code>levels.csv</code> 的 <code>menu</code> 列，是有序订单序列，长度即本关总订单数。</p>
+<table><thead><tr><th><span class="cl">字段</span></th><th><span class="cl">类型</span></th><th><span class="cl">规则</span></th></tr></thead><tbody><tr><td><span class="cl"><code>number</code></span></td><td><span class="cl">整数</span></td><td><span class="cl">唯一</span></td></tr><tr><td><span class="cl"><code>chapter</code></span></td><td><span class="cl">整数</span></td><td><span class="cl">当前全为 1</span></td></tr><tr><td><span class="cl"><code>target_money</code></span></td><td><span class="cl">整数</span></td><td><span class="cl">&gt; 0，且 ≤ 菜单最低收益之和</span></td></tr><tr><td><span class="cl"><code>first_order_delay_s</code></span></td><td><span class="cl">数字</span></td><td><span class="cl">≥ 0，当前 0.2</span></td></tr><tr><td><span class="cl"><code>initial_order_delay_s</code></span></td><td><span class="cl">数字</span></td><td><span class="cl">≥ 0，当前 4.0 / 5.0</span></td></tr><tr><td><span class="cl"><code>order_spawn_gap_s</code></span></td><td><span class="cl">数字</span></td><td><span class="cl">&gt; 0，当前 3.0 / 2.8 / 2.6</span></td></tr><tr><td><span class="cl"><code>roster_size</code></span></td><td><span class="cl">整数</span></td><td><span class="cl">≥ 1，运行时压到 3</span></td></tr><tr><td><span class="cl"><code>menu</code></span></td><td><span class="cl">列表</span></td><td><span class="cl">非空，每项必须是存在的甜品 id</span></td></tr></tbody></table>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>菜单里两种容器都要出现，否则提示「容器按钮会有一半用不上」。</div><div class="num"><span class="no">2.</span>目标金额超过菜单最低收益之和 → 报错「不可能达成」。</div><div class="num"><span class="no">3.</span>关卡号重复 → 报错。</div></div>
+<h3>5.4美术映射与文案</h3>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span><code>art_map.csv</code> 必须覆盖全部原料 id 与甜品 id，缺一报错。</div><div class="num"><span class="no">2.</span>路径存在但文件缺失 → 目标版本降级为警告，运行期回退代码绘制。</div><div class="num"><span class="no">3.</span><code>i18n_zh_cn.csv</code> 的 key 必须覆盖所有 <code>name_key</code>，缺一报错。</div></div>
+<h2 id="sec6">6.交互与体验设计</h2>
+<p>本需求面向内部工具，无玩家侧交互。工具输出要求：</p>
+<ul class="bul"><li>报错格式统一为 <code>表名「id」: 字段 + 原因</code>，一行一条，可直接跳转。</li><li>一次运行列出全部错误，不在第一条处中断。</li><li>成功时输出导出行数与生成文件路径，便于确认版本。</li></ul>
+<h2 id="sec7">7.异常与边界处理</h2>
+<p><strong>网络异常</strong>：校验与导出全本地执行，不依赖网络；不涉及服务端下发。</p>
+<p><strong>功能异常</strong>：CSV 编码非 UTF-8 时按 UTF-8 强读并对乱码行报错；字段数少于表头时按缺失处理并报错。</p>
+<p><strong>极端操作</strong>：空表、只有表头、菜单引用自身关卡不存在的甜品，均在校验阶段拦截，不生成 JSON。</p>
+<p><strong>降级策略</strong>：运行期 JSON 复验失败时回退到内置最小配置（第 1 关）并提示，不白屏；任何配置异常不阻断主界面进入。</p>
+<h2 id="sec8">8.关联系统</h2>
+<ul class="bul"><li>传送带（01）</li><li>工作台（02）</li><li>订单（03）</li><li>容器（04）</li><li>美术资源（09）</li></ul>
+<h2 id="sec9">9.配置</h2>
+<table><thead><tr><th><span class="cl">实验序号</span></th><th><span class="cl">实验内容</span></th><th><span class="cl">配置项1：表数量</span></th><th><span class="cl">配置项2：校验层级</span></th><th><span class="cl">配置项3：产物</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">5 张 CSV</span></td><td><span class="cl">5</span></td><td><span class="cl">引用＋数值</span></td><td><span class="cl">game-config.json</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">同上＋占位警告</span></td><td><span class="cl">5</span></td><td><span class="cl">引用＋数值＋可达性</span></td><td><span class="cl">同上</span></td></tr></tbody></table>
+<p>共用配置：编码 UTF-8（允许 BOM）；列表分隔符 <code>|</code>；布尔 <code>true</code> / <code>false</code>；生成物禁止手改。</p>
+<h2 id="sec10">10.GM工具</h2>
+<ul class="bul"><li>一键校验：等同 <code>npm run validate:data</code>，输出全部错误。</li><li>一键导出：等同 <code>npm run export:data</code>，成功后打印行数。</li><li>数据对比：对比当前 CSV 与上一版 JSON 的差异行。</li><li>强制重载：运行期重新加载 JSON，验证热更新。</li></ul>
+<h2 id="sec11">11.资源需求</h2>
+<table><thead><tr><th><span class="cl">类别</span></th><th><span class="cl">需求量</span></th><th><span class="cl">备注</span></th></tr></thead><tbody><tr><td><span class="cl">多语言</span></td><td><span class="cl">·</span></td><td><span class="cl">由 <code>i18n_zh_cn.csv</code> 统一维护，本需求不新增</span></td></tr><tr><td><span class="cl">原画</span></td><td><span class="cl">0</span></td><td><span class="cl">无</span></td></tr><tr><td><span class="cl">3D</span></td><td><span class="cl">0</span></td><td><span class="cl">无</span></td></tr><tr><td><span class="cl">UI</span></td><td><span class="cl">0</span></td><td><span class="cl">无</span></td></tr><tr><td><span class="cl">特效</span></td><td><span class="cl">0</span></td><td><span class="cl">无</span></td></tr><tr><td><span class="cl">音效</span></td><td><span class="cl">0</span></td><td><span class="cl">无</span></td></tr><tr><td><span class="cl">UE</span></td><td><span class="cl">0</span></td><td><span class="cl">无</span></td></tr></tbody></table>
+<h2 id="sec12">12.打点需求</h2>
+<p>12.打点需求 <strong class="hl">【本需求无需打点，下面内容仅作留档使用】</strong></p>
+<p>通用参数：无。</p>
+<table><thead><tr><th><span class="cl">界面名称</span></th><th><span class="cl">界面</span></th><th><span class="cl">具体需求</span></th></tr></thead><tbody><tr><td><span class="cl">无</span></td><td><span class="cl">—</span></td><td><span class="cl">本需求为内部数据工具，不产生玩家侧事件。</span></td></tr></tbody></table>
+<h2 id="sec13">13.多端适配</h2>
+<div class="note">期次：横版规则自 P1 生效；文中标「P2」的条目仅冻结规范、本期不实现，细则见 10 号文档 5.8 节。</div>
+<p>配置表从「单端五张」扩为「四端共用 + 一张平台表」，表结构不按平台分叉。</p>
+<ul class="bul"><li><strong>新增 `platforms.csv`</strong>：一行一个平台，列定义与 6 条校验规则见 10 第 9 节。<strong>四行本期就写满</strong>，含 <code>phase</code>（P0 / P1 / P2）列，P2 行字段必须填齐但允许不实现。</li><li><strong>`art_map.csv` 增加 `variant` 列</strong>：取值 <code>base</code> / <code>landscape</code> / <code>hd</code>，路径规则 <code>art/{variant}/...</code>，同一 id 不新增 key。<code>hd</code> 本期只登记路径、不出图。</li><li><strong>新增校验</strong>：横屏平台必须 <code>base_width &gt; base_height</code>；<code>art_variant</code> 必须在取值集合内；<code>monetization = premium</code> 不得引用广告文案 key；安全框必须小于等于基准画布；四个 <code>id</code> 与 <code>phase</code> 各自唯一。</li><li><strong>导出</strong>：一次校验，本期只出 <code>wxs</code> / <code>dys</code> 两份 bundle，配置内容完全相同，只有 <code>platform_id</code> 注入不同。<code>h5</code> / <code>steam</code> 的导出目标先留空跑通校验，P1 再启用。</li></ul>
+<p><strong>为什么 P2 的表要先写</strong>：<code>platforms.csv</code> 是读表入口，少一行就要在 P2 改表结构与读表逻辑，还会牵连存档字段与打点参数。P0 阶段多填两行成本近乎为零，这是分期里唯一「现在就做、以后不做」的例外。</p>
+<p>细则见 10 第 9 节。</p>
+<div class="end">NO CONTENTS BELOW THIS AREA</div>
+</article>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  var heads=links.map(function(a){return document.getElementById(a.dataset.id);}).filter(Boolean);
+  if(!heads.length) return;
+  function onScroll(){
+    var y=window.scrollY+120, cur=heads[0];
+    heads.forEach(function(h){ if(h.offsetTop<=y) cur=h; });
+    links.forEach(function(a){ a.classList.toggle('active', a.dataset.id===cur.id); });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+})();
+</script>
+</body>
+</html>

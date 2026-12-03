@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【TC】策划案总览与索引</title>
+<style>
+:root{
+  --ink:#1f2329; --sub:#646a73; --hint:#8f959e;
+  --line:#dee0e3; --line-soft:#eff0f1; --head:#f2f3f5;
+  --blue:#3370ff; --red:#e33d3d; --bg:#f2f3f5;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.page{
+  max-width:940px; margin:28px auto 80px; background:#fff;
+  border-radius:8px; padding:56px 72px 72px;
+  box-shadow:0 1px 4px rgba(31,35,41,.08);
+}
+h1.title{font-size:28px; line-height:1.45; font-weight:700; margin:0 0 10px; letter-spacing:.2px}
+.meta{font-size:13px; color:var(--hint); margin:0 0 34px; padding-bottom:18px; border-bottom:1px solid var(--line-soft)}
+.meta span+span::before{content:" ｜ "; color:#c9cdd4}
+h2{font-size:22px; font-weight:700; line-height:1.5; margin:38px 0 14px; scroll-margin-top:24px}
+h3{font-size:17px; font-weight:700; line-height:1.6; margin:26px 0 10px; scroll-margin-top:24px}
+h4{font-size:15px; font-weight:700; line-height:1.6; margin:20px 0 8px}
+p{margin:10px 0}
+ul.bul{margin:8px 0; padding:0; list-style:none}
+ul.bul li{position:relative; padding-left:1.05em; margin:4px 0}
+ul.bul li::before{content:"·"; position:absolute; left:.25em; color:var(--ink); font-weight:700}
+ul.bul ul.bul li::before{content:"·"; color:var(--sub)}
+ul.bul ul.bul{margin:2px 0 2px 1.05em}
+.nums{margin:8px 0}
+.num{position:relative; padding-left:1.15em; margin:5px 0}
+.num>.no{position:absolute; left:0; color:var(--ink)}
+.num.sub{color:var(--ink)}
+.num.sub>.no{color:var(--sub)}
+.note{color:var(--hint); font-size:13.5px; margin:8px 0; padding-left:2px}
+hr{border:0; border-top:1px solid var(--line-soft); margin:22px 0}
+strong{font-weight:600}
+.hl{color:var(--red)!important; font-weight:600}
+mark.yhl{
+  background:#fff3a8; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+mark.rhl{
+  background:#ffd5d5; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+del{color:#8f959e; text-decoration:line-through; text-decoration-thickness:1px}
+code{
+  background:#f5f6f7; border-radius:3px; padding:1px 5px; font-size:13px;
+  overflow-wrap:anywhere; word-break:break-all;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+a{color:var(--blue); text-decoration:none}
+a:hover{text-decoration:underline}
+.cb{color:#8f959e; font-size:15px}
+.cb.on{color:var(--blue)}
+table{width:100%; border-collapse:collapse; margin:12px 0 22px; font-size:14px; table-layout:auto}
+th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; line-height:1.7; overflow-wrap:anywhere; word-break:break-word}
+th{background:var(--head); font-weight:600; color:var(--ink); white-space:nowrap}
+tbody tr:hover{background:#fafbfc}
+.table-wrap{overflow-x:auto; margin:12px 0 22px; padding-bottom:2px}
+.table-wrap table{margin:0}
+table.wide{font-size:13.5px}
+table.wide th{white-space:normal; line-height:1.5}
+table.wide th,table.wide td{padding:8px 10px}
+.cl{display:block}
+.ind1{display:block; padding-left:1.2em}
+.end{
+  margin-top:26px; padding-top:12px; border-top:2px solid var(--red);
+  color:var(--red); font-weight:700; letter-spacing:.4px;
+}
+.fig{margin:20px 0 6px; padding:4px 0; overflow-x:auto}
+.fig svg{width:100%; height:auto; display:block}
+.figcap{color:var(--hint); font-size:13px; margin:0 0 20px; text-align:center}
+pre.code{
+  background:#f5f6f7; border-radius:4px; padding:12px 14px; overflow-x:auto;
+  font-size:13px; line-height:1.6; margin:12px 0 18px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+.toc{
+  position:fixed; top:96px; right:max(20px, calc((100vw - 940px)/2 - 186px));
+  width:170px; font-size:13px; color:var(--hint);
+}
+.toc .t{font-weight:600; color:var(--sub); margin-bottom:8px}
+.toc a{display:block; color:var(--sub); padding:3px 0 3px 10px; border-left:2px solid var(--line); line-height:1.5}
+.toc a:hover{color:var(--blue); border-color:var(--blue); text-decoration:none}
+.toc a.active{color:var(--blue); border-color:var(--blue); font-weight:600}
+@media (max-width:1360px){.toc{display:none}}
+@media (max-width:720px){
+  .page{margin:0; border-radius:0; padding:28px 20px 56px}
+  h1.title{font-size:23px} h2{font-size:19px} h3{font-size:16px}
+  table{font-size:13px} th,td{padding:7px 8px}
+}
+@media print{
+  body{background:#fff}
+  .page{box-shadow:none; margin:0; max-width:none; padding:0}
+  .toc{display:none}
+  h2,h3{break-after:avoid}
+  table,tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<nav class="toc"><div class="t">目录</div><a href="#sec1" data-id="sec1">一、这套文档是什么</a><a href="#sec2" data-id="sec2">二、建议阅读顺序</a><a href="#sec3" data-id="sec3">三、系统与代码对应</a><a href="#sec4" data-id="sec4">四、关键数值一览</a><a href="#sec5" data-id="sec5">五、本轮识别的关键问题</a><a href="#sec6" data-id="sec6">六、待确认项</a><a href="#sec7" data-id="sec7">七、多端适配（V1.1，分期见 V1.2）</a><a href="#sec8" data-id="sec8">八、文档双端同步</a></nav>
+<article class="page">
+<h1 class="title">【TC】策划案总览与索引</h1>
+
+<div class="note">基线：<code>teacooking_project</code> commit <code>c601b28</code>（2026-12-02）。本套文档按当前代码实现重写，数值以 <code>assets/resources/configs/raw/*.csv</code> 与 <code>assets/scripts/domain</code> 为准。</div>
+<h2 id="sec1">一、这套文档是什么</h2>
+<p>国风甜品店（时间管理）当前处于「可玩原型 + 零正式美术」阶段：核心循环、四工作台、订单与耐心、容器绑定、失败与复活、道具与结算均已跑通，教程未接、付费未接、美术与音效全部走代码兜底。</p>
+<p>V1.1 起项目从「竖屏双端小游戏」扩展为<strong>四端</strong>：微信小游戏、抖音小游戏（竖屏 9:16），海外 H5、Steam（横屏 16:9）。玩法逻辑不分叉，只加布局、输入、美术倍率与变现入口四层适配，规则统一定义在 10 号文档。</p>
+<p><strong>V1.2 起四端按三期推进，不再同版本交付</strong>：P0 本期只做竖屏两端；P1 下一期做海外 H5（横版布局在此落地）；<strong>P2 的 Steam 只冻结规范、不排研发排期</strong>。Steam 的规则仍然写全，但文档中凡标 <code>P2</code> 的条目一律视为「本期不实现」，不计工时与包体预算。分期边界与「现在必须遵守」的七项约束见 10 号文档 5.8 节。</p>
+<p>本套文档把「代码实际怎么跑」翻译成可评审、可验收、可下发的策划案，共 10 份，按系统拆分，不按版本拆分。每份都含：变更记录、项目背景、方案与分组、流程、规则、交互、异常边界、关联系统、配置、GM、资源、打点。</p>
+<table><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">文档</span></th><th><span class="cl">覆盖系统</span></th><th><span class="cl">档位</span></th></tr></thead><tbody><tr><td><span class="cl">01</span></td><td><span class="cl">核心玩法循环与传送带</span></td><td><span class="cl">14 格闭环、双端口、存取区、堵带</span></td><td><span class="cl">完整档</span></td></tr><tr><td><span class="cl">02</span></td><td><span class="cl">四工作台与两圈火候</span></td><td><span class="cl">工作区、料槽、逐味下锅、ready/burnt</span></td><td><span class="cl">完整档</span></td></tr><tr><td><span class="cl">03</span></td><td><span class="cl">订单生成与顾客耐心</span></td><td><span class="cl">菜单序列、同屏 3 张、耐心与奖励</span></td><td><span class="cl">标准档</span></td></tr><tr><td><span class="cl">04</span></td><td><span class="cl">容器投递与订单绑定</span></td><td><span class="cl">碗/碟、最急绑定、在途上限、底部台面</span></td><td><span class="cl">标准档</span></td></tr><tr><td><span class="cl">05</span></td><td><span class="cl">失败判定与复活</span></td><td><span class="cl">两种失败、3s/32s 死锁、复活定价</span></td><td><span class="cl">标准档</span></td></tr><tr><td><span class="cl">06</span></td><td><span class="cl">局内道具与结算流程</span></td><td><span class="cl">加时/加速/秘密菜谱、转盘、广告翻倍</span></td><td><span class="cl">标准档</span></td></tr><tr><td><span class="cl">07</span></td><td><span class="cl">新手教程与引导</span></td><td><span class="cl">四步教程、遮罩手指、跳过重看</span></td><td><span class="cl">轻量档</span></td></tr><tr><td><span class="cl">08</span></td><td><span class="cl">配置表设计与数据校验</span></td><td><span class="cl">5 张 CSV、校验、导出链路</span></td><td><span class="cl">标准档</span></td></tr><tr><td><span class="cl">09</span></td><td><span class="cl">国风甜品美术与音效资源需求</span></td><td><span class="cl">24 原料、16 甜品、四台、UI、音效</span></td><td><span class="cl">完整档</span></td></tr><tr><td><span class="cl">10</span></td><td><span class="cl">多平台适配与横版布局</span></td><td><span class="cl">四端矩阵、安全框、横版分区、输入、倍率、变现分支</span></td><td><span class="cl">完整档</span></td></tr></tbody></table>
+<h2 id="sec2">二、建议阅读顺序</h2>
+<ul class="bul"><li><strong>新人/评审</strong>：01 → 02 → 03 → 04，先建立「投料—上台—做好—回带—出餐」一条链。</li><li><strong>程序</strong>：08 → 01 → 02，先看数据结构与校验，再看时序与边界。</li><li><strong>美术/音效</strong>：09 → 03（订单卡）→ 02（火候环），先看资源清单与状态表达。</li><li><strong>数值</strong>：03 → 05 → 06，耐心、目标、复活价、转盘四组数值相互影响。</li></ul>
+<h2 id="sec3">三、系统与代码对应</h2>
+<table><thead><tr><th><span class="cl">系统</span></th><th><span class="cl">代码位置</span></th><th><span class="cl">配置</span></th></tr></thead><tbody><tr><td><span class="cl">传送带与端口</span></td><td><span class="cl"><code>domain/conveyor/conveyor.ts</code>、<code>belt.ts</code></span></td><td><span class="cl">代码常量 14 格 / 0.07 圈每秒</span></td></tr><tr><td><span class="cl">工作台与火候</span></td><td><span class="cl"><code>domain/station/workstation.ts</code></span></td><td><span class="cl"><code>dishes.csv</code> 的 <code>station</code>、<code>sequence</code></span></td></tr><tr><td><span class="cl">订单与耐心</span></td><td><span class="cl"><code>domain/order/order.ts</code>、<code>level/levelRules.ts</code></span></td><td><span class="cl"><code>levels.csv</code>、<code>dishes.csv</code></span></td></tr><tr><td><span class="cl">容器绑定</span></td><td><span class="cl"><code>domain/level/levelSession.ts</code> 的 <code>dispenseContainer</code></span></td><td><span class="cl"><code>dishes.csv</code> 的 <code>container</code></span></td></tr><tr><td><span class="cl">失败与复活</span></td><td><span class="cl"><code>domain/level/levelSession.ts</code>、<code>revive/playOn.ts</code></span></td><td><span class="cl">代码常量 3s / 32s / 50+25</span></td></tr><tr><td><span class="cl">道具与转盘</span></td><td><span class="cl"><code>domain/powerup/powerUps.ts</code>、<code>level/rewardWheel.ts</code></span></td><td><span class="cl">代码常量 2×10s、70×[2,3,5,3,2]</span></td></tr><tr><td><span class="cl">教程</span></td><td><span class="cl"><code>domain/tutorial/tutorial.ts</code></span></td><td><span class="cl">当前未接界面</span></td></tr><tr><td><span class="cl">数据校验</span></td><td><span class="cl"><code>domain/config/validate.ts</code>、<code>tools/</code></span></td><td><span class="cl"><code>npm run validate:data</code></span></td></tr></tbody></table>
+<h2 id="sec4">四、关键数值一览</h2>
+<table><thead><tr><th><span class="cl">项目</span></th><th><span class="cl">当前值</span></th><th><span class="cl">出处</span></th></tr></thead><tbody><tr><td><span class="cl">传送带</span></td><td><span class="cl">14 格，0.07 圈/秒，约 14.3 秒一圈</span></td><td><span class="cl"><code>CONVEYOR_*</code></span></td></tr><tr><td><span class="cl">工作区</span></td><td><span class="cl">备料 2、灶 2、炸 1、蒸 1</span></td><td><span class="cl"><code>STATION_SLOT_CAPACITY</code></span></td></tr><tr><td><span class="cl">料槽</span></td><td><span class="cl">每台 4 份，记 <code>dishId</code></span></td><td><span class="cl"><code>STATION_STOCK_CAPACITY</code></span></td></tr><tr><td><span class="cl">火候</span></td><td><span class="cl">5 度/秒，50 ready，100 burnt</span></td><td><span class="cl"><code>COOK_*</code></span></td></tr><tr><td><span class="cl">退火量</span></td><td><span class="cl"><code>6 + 工时 × 2.5</code>，上限 46</span></td><td><span class="cl"><code>knockOf</code></span></td></tr><tr><td><span class="cl">同屏订单</span></td><td><span class="cl">3 张</span></td><td><span class="cl"><code>MAX_OPEN_ORDERS</code></span></td></tr><tr><td><span class="cl">耐心 / 宽限</span></td><td><span class="cl">50～76 秒 / 8 秒</span></td><td><span class="cl"><code>dishes.csv</code></span></td></tr><tr><td><span class="cl">目标金额</span></td><td><span class="cl">360 / 420 / 560</span></td><td><span class="cl"><code>levels.csv</code></span></td></tr><tr><td><span class="cl">堵带判负</span></td><td><span class="cl">硬 3 秒 / 软 32 秒</span></td><td><span class="cl"><code>HARD_DEADLOCK_*</code></span></td></tr><tr><td><span class="cl">复活</span></td><td><span class="cl">50 起，每次 +25，恢复 60%</span></td><td><span class="cl"><code>DEFAULT_PLAY_ON</code></span></td></tr><tr><td><span class="cl">结算</span></td><td><span class="cl">基础 70 × [2,3,5,3,2]，广告再 ×2</span></td><td><span class="cl"><code>rewardWheel.ts</code></span></td></tr></tbody></table>
+<h2 id="sec5">五、本轮识别的关键问题</h2>
+<div class="nums"><div class="num"><span class="no">1.</span><strong>教程文案与规则相反</strong>：现文案让玩家先投料、并称成品会自动送走；实际必须先放容器，成品必须点击回带。已在 07 给出四步替换方案。</div><div class="num"><span class="no">2.</span><strong>第 3 关容错过低</strong>：菜单最低收益 1148、目标 560（2.05×），炸炉/蒸笼单味菜耐心 54/56 秒，机器人仍错过 3 单。03 给出「+8 秒耐心」备选。</div><div class="num"><span class="no">3.</span><strong>道具未扣库存</strong>：加时与加速可无限使用，秘密菜谱无入口。06 给出接入方案。</div><div class="num"><span class="no">4.</span><strong>美术零资源</strong>：<code>art_map.csv</code> 40 个 key 全部是占位路径，旧美术清单仍是奶茶主题。09 已按国风甜品重做。</div><div class="num"><span class="no">5.</span><strong>竖屏分辨率不一致</strong>：设计意图 1080×1920，构建记录为 1280×720，批量出图前必须统一。</div></div>
+<h2 id="sec6">六、待确认项</h2>
+<ul class="bul"><li>待确认：第 3 关是否放宽炸炉/蒸笼单耐心（影响：错过率与难度曲线 / 建议：先 +8 秒，观察 7 日留存）。</li><li>待确认：复活定价是否改为目标金额的 14%（影响：复活率与银两回收 / 建议：与第 6 章转盘一起做小规模对照）。</li><li>待确认：容器是否要支持手动选单（影响：<code>dispenseContainer</code> 入参与底部交互 / 建议：先看 04 的在途角标数据再定）。</li><li>待确认：美术风格采用「暖木青瓷」还是「宣纸淡彩」（影响：09 全部色板与场景 / 建议：先出 3 张风格板择 1）。</li><li>待确认：教程是否在第 2 单再补一条「垃圾桶」提示（影响：堵带判负率 / 建议：先看首日丢弃率）。</li><li>待确认：海外渠道具体签哪几家（影响：广告 SDK 接入与包体上限 / 建议：先按 Poki + CrazyGames 两家 16:9 IAA 对齐，规则不变）。</li><li><strong>P2 议题（不阻塞本期）</strong>：Steam 走买断还是免费内购（影响：复活与道具的收入模型 / 建议：买断 + DLC，避免与广告版数值打架）。P2 启动前再定即可，<code>platforms.csv</code> 的 <code>monetization</code> 列已按 <code>premium</code> 预填。</li><li>待确认：横版是否也回灌给微信 / 抖音做「横屏模式」（影响：多一套布局的验收量 / 建议：首期不做，先保各端一形态）。</li><li>待确认：P2 的四个启动条件是否再加一条「Steam 商店页预约量」（影响：立项触发器 / 建议：先按现有四条跑，预约量作为加分项不作硬门槛）。</li></ul>
+<h2 id="sec7">七、多端适配（V1.1，分期见 V1.2）</h2>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:12.50%"><col style="width:12.50%"><col style="width:12.50%"><col style="width:12.50%"><col style="width:12.50%"><col style="width:12.50%"><col style="width:12.50%"><col style="width:12.50%"></colgroup><thead><tr><th><span class="cl">平台</span></th><th><span class="cl">代号</span></th><th><span class="cl">期次</span></th><th><span class="cl">形态</span></th><th><span class="cl">基准画布</span></th><th><span class="cl">输入</span></th><th><span class="cl">变现</span></th><th><span class="cl">语言</span></th></tr></thead><tbody><tr><td><span class="cl">微信小游戏</span></td><td><span class="cl"><code>wxs</code></span></td><td><span class="cl">P0 本期</span></td><td><span class="cl">竖 9:16</span></td><td><span class="cl">1080×1920</span></td><td><span class="cl">触摸</span></td><td><span class="cl">广告</span></td><td><span class="cl">zh-CN</span></td></tr><tr><td><span class="cl">抖音小游戏</span></td><td><span class="cl"><code>dys</code></span></td><td><span class="cl">P0 本期</span></td><td><span class="cl">竖 9:16</span></td><td><span class="cl">1080×1920</span></td><td><span class="cl">触摸</span></td><td><span class="cl">广告</span></td><td><span class="cl">zh-CN</span></td></tr><tr><td><span class="cl">海外 H5</span></td><td><span class="cl"><code>h5</code></span></td><td><span class="cl">P1 下一期</span></td><td><span class="cl">横 16:9</span></td><td><span class="cl">1920×1080</span></td><td><span class="cl">指针 / 触摸</span></td><td><span class="cl">广告</span></td><td><span class="cl">8 语言</span></td></tr><tr><td><span class="cl">Steam</span></td><td><span class="cl"><code>steam</code></span></td><td><span class="cl">P2 仅规范</span></td><td><span class="cl">横 16:9</span></td><td><span class="cl">1920×1080</span></td><td><span class="cl">键鼠 / 手柄</span></td><td><span class="cl">买断</span></td><td><span class="cl">8 语言</span></td></tr></tbody></table></div>
+<p>四条硬规则：</p>
+<div class="nums"><div class="num"><span class="no">1.</span><strong>玩法不分叉</strong>：14 格传送带、两端口、四工作台、同屏 3 单、耐心与火候，四端完全一致，只改画框。</div><div class="num"><span class="no">2.</span><strong>安全框</strong>：横屏 1536×864、竖屏 864×1536，所有可点可读元素必须在框内；超宽屏只延展背景。</div><div class="num"><span class="no">3.</span><strong>单源多倍率</strong>：美术只画一次，<strong>母版本期就按 4× 存档</strong>（不进包），入库仍是 2×，竖版跑 1×、Steam 跑 2×——入库的 2× 正好等于 Steam 尺寸，所以 P2 不缺图；横版背景是左右展开构图，不是旋转竖版。</div><div class="num"><span class="no">4.</span><strong>变现按平台分支</strong>：广告 / 银两 / 免费由 <code>platforms.csv</code> 决定，规则层不写死「看广告」；Steam 的复活与翻倍换成银两或条件加成。</div></div>
+<p><strong>分期口径</strong>：P0 只做竖屏两端；P1 做横版与海外 H5；P2 的 Steam 规范已冻结但<strong>不进研发版本</strong>。P2 启动需同时满足四个条件（横版上线满 1 个月、体验不劣于竖版、商务确认、美术完成度 ≥70%），详见 10 号文档 5.8 节。</p>
+<p>完整定义（分区坐标、输入映射、倍率表、冻结边界、校验规则）见 10 号文档。</p>
+<h2 id="sec8">八、文档双端同步</h2>
+<p>本套文档只有 <code>design/gdd/*.md</code> 一个源文件，网页与飞书云文档都是它的产物，<strong>不要直接改网页或飞书正文</strong>，否则下次同步会把改动冲掉。</p>
+<ul class="bul"><li>手动同步：<code>python design/gdd/_sync/sync.py</code></li><li>自动同步：WorkBuddy 每 6 小时兜底跑一次，只推改过的文档</li><li>冲突保护：飞书正文若被人工编辑过，同步器默认跳过并告警，不覆盖</li><li>规则、接入方式与其他主机如何复用：见 <code>_sync/自动化说明.md</code></li></ul>
+<div class="end">NO CONTENTS BELOW THIS AREA</div>
+</article>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  var heads=links.map(function(a){return document.getElementById(a.dataset.id);}).filter(Boolean);
+  if(!heads.length) return;
+  function onScroll(){
+    var y=window.scrollY+120, cur=heads[0];
+    heads.forEach(function(h){ if(h.offsetTop<=y) cur=h; });
+    links.forEach(function(a){ a.classList.toggle('active', a.dataset.id===cur.id); });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+})();
+</script>
+</body>
+</html>

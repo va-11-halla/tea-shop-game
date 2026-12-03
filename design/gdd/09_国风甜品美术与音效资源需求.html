@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【TC】国风甜品美术与音效资源需求</title>
+<style>
+:root{
+  --ink:#1f2329; --sub:#646a73; --hint:#8f959e;
+  --line:#dee0e3; --line-soft:#eff0f1; --head:#f2f3f5;
+  --blue:#3370ff; --red:#e33d3d; --bg:#f2f3f5;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.page{
+  max-width:940px; margin:28px auto 80px; background:#fff;
+  border-radius:8px; padding:56px 72px 72px;
+  box-shadow:0 1px 4px rgba(31,35,41,.08);
+}
+h1.title{font-size:28px; line-height:1.45; font-weight:700; margin:0 0 10px; letter-spacing:.2px}
+.meta{font-size:13px; color:var(--hint); margin:0 0 34px; padding-bottom:18px; border-bottom:1px solid var(--line-soft)}
+.meta span+span::before{content:" ｜ "; color:#c9cdd4}
+h2{font-size:22px; font-weight:700; line-height:1.5; margin:38px 0 14px; scroll-margin-top:24px}
+h3{font-size:17px; font-weight:700; line-height:1.6; margin:26px 0 10px; scroll-margin-top:24px}
+h4{font-size:15px; font-weight:700; line-height:1.6; margin:20px 0 8px}
+p{margin:10px 0}
+ul.bul{margin:8px 0; padding:0; list-style:none}
+ul.bul li{position:relative; padding-left:1.05em; margin:4px 0}
+ul.bul li::before{content:"·"; position:absolute; left:.25em; color:var(--ink); font-weight:700}
+ul.bul ul.bul li::before{content:"·"; color:var(--sub)}
+ul.bul ul.bul{margin:2px 0 2px 1.05em}
+.nums{margin:8px 0}
+.num{position:relative; padding-left:1.15em; margin:5px 0}
+.num>.no{position:absolute; left:0; color:var(--ink)}
+.num.sub{color:var(--ink)}
+.num.sub>.no{color:var(--sub)}
+.note{color:var(--hint); font-size:13.5px; margin:8px 0; padding-left:2px}
+hr{border:0; border-top:1px solid var(--line-soft); margin:22px 0}
+strong{font-weight:600}
+.hl{color:var(--red)!important; font-weight:600}
+mark.yhl{
+  background:#fff3a8; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+mark.rhl{
+  background:#ffd5d5; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+del{color:#8f959e; text-decoration:line-through; text-decoration-thickness:1px}
+code{
+  background:#f5f6f7; border-radius:3px; padding:1px 5px; font-size:13px;
+  overflow-wrap:anywhere; word-break:break-all;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+a{color:var(--blue); text-decoration:none}
+a:hover{text-decoration:underline}
+.cb{color:#8f959e; font-size:15px}
+.cb.on{color:var(--blue)}
+table{width:100%; border-collapse:collapse; margin:12px 0 22px; font-size:14px; table-layout:auto}
+th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; line-height:1.7; overflow-wrap:anywhere; word-break:break-word}
+th{background:var(--head); font-weight:600; color:var(--ink); white-space:nowrap}
+tbody tr:hover{background:#fafbfc}
+.table-wrap{overflow-x:auto; margin:12px 0 22px; padding-bottom:2px}
+.table-wrap table{margin:0}
+table.wide{font-size:13.5px}
+table.wide th{white-space:normal; line-height:1.5}
+table.wide th,table.wide td{padding:8px 10px}
+.cl{display:block}
+.ind1{display:block; padding-left:1.2em}
+.end{
+  margin-top:26px; padding-top:12px; border-top:2px solid var(--red);
+  color:var(--red); font-weight:700; letter-spacing:.4px;
+}
+.fig{margin:20px 0 6px; padding:4px 0; overflow-x:auto}
+.fig svg{width:100%; height:auto; display:block}
+.figcap{color:var(--hint); font-size:13px; margin:0 0 20px; text-align:center}
+pre.code{
+  background:#f5f6f7; border-radius:4px; padding:12px 14px; overflow-x:auto;
+  font-size:13px; line-height:1.6; margin:12px 0 18px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+.toc{
+  position:fixed; top:96px; right:max(20px, calc((100vw - 940px)/2 - 186px));
+  width:170px; font-size:13px; color:var(--hint);
+}
+.toc .t{font-weight:600; color:var(--sub); margin-bottom:8px}
+.toc a{display:block; color:var(--sub); padding:3px 0 3px 10px; border-left:2px solid var(--line); line-height:1.5}
+.toc a:hover{color:var(--blue); border-color:var(--blue); text-decoration:none}
+.toc a.active{color:var(--blue); border-color:var(--blue); font-weight:600}
+@media (max-width:1360px){.toc{display:none}}
+@media (max-width:720px){
+  .page{margin:0; border-radius:0; padding:28px 20px 56px}
+  h1.title{font-size:23px} h2{font-size:19px} h3{font-size:16px}
+  table{font-size:13px} th,td{padding:7px 8px}
+}
+@media print{
+  body{background:#fff}
+  .page{box-shadow:none; margin:0; max-width:none; padding:0}
+  .toc{display:none}
+  h2,h3{break-after:avoid}
+  table,tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<nav class="toc"><div class="t">目录</div><a href="#sec1" data-id="sec1">1.变更记录</a><a href="#sec2" data-id="sec2">2.项目背景</a><a href="#sec3" data-id="sec3">3.方案概述</a><a href="#sec4" data-id="sec4">4.功能流程设计</a><a href="#sec5" data-id="sec5">5.规则定义</a><a href="#sec6" data-id="sec6">6.交互与体验设计</a><a href="#sec7" data-id="sec7">7.异常与边界处理</a><a href="#sec8" data-id="sec8">8.关联系统</a><a href="#sec9" data-id="sec9">9.配置</a><a href="#sec10" data-id="sec10">10.GM工具</a><a href="#sec11" data-id="sec11">11.资源需求</a><a href="#sec12" data-id="sec12">12.打点需求</a><a href="#sec13" data-id="sec13">13.多端适配</a></nav>
+<article class="page">
+<h1 class="title">【TC】国风甜品美术与音效资源需求</h1>
+<div class="meta"><span>嘻嘻</span><span>2026年12月02日 创建</span></div>
+<div class="note">本文依据当前工程实现（commit <code>c601b28</code>）与 <code>art_map.csv</code> 重写；<code>design/art-spec/奶茶主题视觉设计与美术资源总清单.md</code> 为上一主题遗留，本文取代其资源口径。</div>
+<h2 id="sec1">1.变更记录</h2>
+<table><thead><tr><th><span class="cl">版本</span></th><th><span class="cl">作者</span></th><th><span class="cl">日期</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">V1.0</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">创建文档，按国风甜品重做资源清单</span></td></tr><tr><td><span class="cl">V1.1</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">增加多端适配：平台矩阵、横版布局与按平台分支的规则（见 10）</span></td></tr><tr><td><span class="cl">V1.2</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">明确平台分期：本期仅竖屏两端，海外 H5 为下一期，Steam 规范冻结不排期</span></td></tr></tbody></table>
+<h2 id="sec2">2.项目背景</h2>
+<p><strong>模块/系统</strong>：资源_局内美术、UI、动效、音效。</p>
+<p><strong>当前现状</strong>：</p>
+<ul class="bul"><li><code>art_map.csv</code> 列出 40 个 key（24 原料 + 16 甜品），路径全部指向 <code>art/sprites/...</code>，目录下没有任何图片。</li><li>所有物件当前由代码绘制兜底：碗、碟、原料块、工作台圆环、传送带轨道，缺图时游戏可正常运行。</li><li>场景为竖屏，<code>settings.json</code> 记录的构建分辨率为 1280×720，与竖屏 1080×1920 的设计意图不一致。</li><li>旧美术清单按「7 种原料、3 款饮品、奶茶主题」编写，与现在的 24 原料、16 甜品、国风甜品主题不匹配。</li><li><code>design/art-spec/asset-inventory.csv</code> 共 125 条资源项：121 条「待制作」、4 条「待验收」；P0 69 条、P1 46 条、P2 10 条。清单仍按旧主题编排，需要按本文重排。</li><li><code>design/art-spec/generated-concepts/</code> 有 33 张风格、角色与订单卡概念稿，属于方向探索，未进入 <code>art_map</code>，不能直接当生产资源。</li><li>字体、图集、VFX、音频目录均已建好空目录与 README，尚无正式资源。</li></ul>
+<p><strong>问题/机会点</strong>：</p>
+<ul class="bul"><li>40 个配置 key 没有任何一张图，玩法可读性完全依赖代码色块，无法判断正式美术的风格与信息层级是否成立。</li><li>竖屏设计分辨率与构建分辨率不一致，UI 安全区、字号线、订单卡 344 宽都会在实际机型上返工。</li><li>甜品按碗 / 碟两类各 8 道，若不定统一的容器与摆盘规范，16 张成品图会各画各的，订单卡缩略图无法辨认。</li></ul>
+<p><strong>目标</strong>：</p>
+<ul class="bul"><li>体验目标：在 64×64 缩略图下能分辨 19 种原料与 16 道甜品；四台工作区三态可辨。</li><li>数据目标：观察资源齐套率、缺图回退率、首包体大小、低端机帧率。</li></ul>
+<h2 id="sec3">3.方案概述</h2>
+<h3>3.1核心思路</h3>
+<p>以「先让局内看得懂」为第一优先级，按 P0/P1/P2 三批交付：P0 覆盖 40 个配置 key 与四台三态，P1 补顾客、UI 与结算，P2 做主题扩展；所有资源沿用配置 id 命名，不随美术改名。</p>
+<table><thead><tr><th><span class="cl">什么功能</span></th><th><span class="cl">干了什么</span></th><th><span class="cl">具体内容</span></th></tr></thead><tbody><tr><td><span class="cl">资源_原料</span></td><td><span class="cl">美术_19 基础＋3 产物</span></td><td><span class="cl">每项 1 图标＋1 世界图，切配前后轮廓可辨</span></td></tr><tr><td><span class="cl">资源_甜品</span></td><td><span class="cl">美术_16 成品</span></td><td><span class="cl">碗 8 道、碟 8 道，统一容器与摆盘</span></td></tr><tr><td><span class="cl">资源_工作台</span></td><td><span class="cl">美术_四台三态</span></td><td><span class="cl">空台 / 在制 / 不用，火候环由程序绘制</span></td></tr><tr><td><span class="cl">资源_UI</span></td><td><span class="cl">美术_订单卡与底部台面</span></td><td><span class="cl">344×210 卡、双容器槽、四页签</span></td></tr><tr><td><span class="cl">资源_音效</span></td><td><span class="cl">音频_操作与订单</span></td><td><span class="cl">事件驱动，单次播放，循环音可暂停</span></td></tr></tbody></table>
+<h3>3.2基线版本</h3>
+<p>当前实现即底板：零正式资源，全部代码绘制；音效缺失时静默。</p>
+<h3>3.3方案分组</h3>
+<table><thead><tr><th><span class="cl">分组</span></th><th><span class="cl">实验ID</span></th><th><span class="cl">方案</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">—</span></td><td><span class="cl">代码绘制色块，无音效</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td><td><span class="cl"><strong class="hl">P0 资源齐套：40 个 key 全部有图，四台三态可辨，基础操作音齐全</strong></span></td></tr></tbody></table>
+<h3>3.4应用范围</h3>
+<table><thead><tr><th colspan="2"><span class="cl">用户类型</span></th><th colspan="2"><span class="cl">平台</span></th></tr></thead><tbody><tr><td><span class="cl"><span class="cb on">☑</span> 新增用户</span></td><td><span class="cl"><span class="cb on">☑</span> 活跃用户</span></td><td><span class="cl"><span class="cb on">☑</span> 微信小游戏（P0）</span></td><td><span class="cl"><span class="cb on">☑</span> 抖音小游戏（P0）</span></td></tr><tr><td><span class="cl"><span class="cb on">☑</span> 回流用户</span></td><td>&nbsp;</td><td><span class="cl"><span class="cb on">☑</span> 海外 H5（P1）</span></td><td><span class="cl">◐ Steam（P2）</span></td></tr></tbody></table>
+<div class="note"><span class="cb on">☑</span> = 已排期（P0 本期 / P1 下一期）；◐ = 规范已定义、不排研发排期（P2）。期次定义见 10 号文档 5.8 节。</div>
+<h2 id="sec4">4.功能流程设计</h2>
+<h3>4.1流程描述</h3>
+<p><strong>入口条件</strong>：美术按清单交付 PNG / WAV，程序把文件放入 <code>assets/resources/art/</code> 与 <code>assets/resources/audio/</code> 对应目录。</p>
+<p><strong>核心流程</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>策划按本文与 <code>art_map.csv</code> 确认 id 与用途，不改 id。</div><div class="num"><span class="no">2.</span>美术先交线框与色稿，确认风格后再精修。</div><div class="num"><span class="no">3.</span>按命名、尺寸、pivot、透明边缘导出，源稿留在源目录，不进运行时。</div><div class="num"><span class="no">4.</span>文件放入对应目录，Cocos 生成 <code>.meta</code> 并随资源提交。</div><div class="num"><span class="no">5.</span>运行 <code>npm run validate:data</code>，确认 <code>art_map</code> 覆盖完整。</div><div class="num"><span class="no">6.</span>进游戏逐项对照验收：64×64 可辨、三态可辨、状态不只靠颜色。</div></div>
+<p><strong>结束/结算流程</strong>：</p>
+<ul class="bul"><li>单批资源验收通过后更新本文「完成情况」列（美术回填）。</li><li>缺图仍回退代码绘制，不阻断测试。</li><li>资源替换不改配置 id，不触发数据迁移。</li></ul>
+<p><strong>退出与中断</strong>：</p>
+<ul class="bul"><li>资源加载失败时按单个资源回退，不做整包回退。</li><li>切场景时释放未使用的图集与音频，避免常驻内存。</li><li>中断下载（若走热更）不写入半包。</li></ul>
+<h2 id="sec5">5.规则定义</h2>
+<h3>5.1命名与 id</h3>
+<p><strong>【配置 id】</strong>：定义：<code>ingredients.csv</code> 与 <code>dishes.csv</code> 的 <code>id</code> 列，是程序与美术的共同键，任何情况下不改名。</p>
+<ul class="bul"><li>算什么：<code>ing_*</code>、<code>ctn_*</code>、<code>dish_*</code> 三类前缀。</li><li>不算什么：美术文件名、图集内名称、展示名。</li></ul>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>文件名使用 <code>ING_对象_状态_变体.png</code>、<code>DRK_对象_状态.png</code>、<code>UI_对象_状态.9.png</code>。</div><div class="num"><span class="no">2.</span><code>art_map.csv</code> 一行一个 id 对应一个路径，不按用途拆多行。</div><div class="num"><span class="no">3.</span>同一 id 需要缩略图与世界图时，用同一母图裁切，不新增 id。</div></div>
+<h3>5.2尺寸与画布</h3>
+<table><thead><tr><th><span class="cl">类型</span></th><th><span class="cl">起步规格</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">背景</span></td><td><span class="cl">1080×1920 或可拼接模块</span></td><td><span class="cl">分前景 / 后景，不塞 UI</span></td></tr><tr><td><span class="cl">原料图标</span></td><td><span class="cl">128×128</span></td><td><span class="cl">透明 PNG，pivot 居中</span></td></tr><tr><td><span class="cl">原料世界图</span></td><td><span class="cl">256×256</span></td><td><span class="cl">与图标同视觉中心</span></td></tr><tr><td><span class="cl">甜品成品</span></td><td><span class="cl">256×256</span></td><td><span class="cl">碗 / 碟统一杯口尺寸与 pivot</span></td></tr><tr><td><span class="cl">顾客头像</span></td><td><span class="cl">256×256</span></td><td><span class="cl">4 态同视角</span></td></tr><tr><td><span class="cl">工作台</span></td><td><span class="cl">512×512</span></td><td><span class="cl">三态分层，火候环不下沉到图里</span></td></tr><tr><td><span class="cl">UI 图标</span></td><td><span class="cl">64 / 128 / 256</span></td><td><span class="cl">多倍图</span></td></tr><tr><td><span class="cl">主弹窗插画</span></td><td><span class="cl">768×1024</span></td><td><span class="cl">不烘焙文字</span></td></tr></tbody></table>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>设计画布按 1080×1920；构建分辨率必须先改为竖屏再批量出图。</div><div class="num"><span class="no">2.</span>所有文字、金额、倒计时由 UI 渲染，不烘焙进图片。</div><div class="num"><span class="no">3.</span>图集按 UI / 原料 / 甜品 / 角色 / VFX 分开，单张不超过 2048×2048。</div></div>
+<h3>5.3视觉规范</h3>
+<p><strong>规则定义</strong>：</p>
+<p><strong>【国风甜品基调】</strong>：定义：暖木柜台、青瓷容器、宣纸质感、低饱和自然色；不用高饱和霓虹与强反光金属。</p>
+<table><thead><tr><th><span class="cl">用途</span></th><th><span class="cl">色值</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">木柜台</span></td><td><span class="cl"><code>#8C5A3C</code></span></td><td><span class="cl">主体结构</span></td></tr><tr><td><span class="cl">青瓷</span></td><td><span class="cl"><code>#7FA9A3</code></span></td><td><span class="cl">碗、碟、蒸笼</span></td></tr><tr><td><span class="cl">宣纸底</span></td><td><span class="cl"><code>#F5EFE3</code></span></td><td><span class="cl">背景与卡片</span></td></tr><tr><td><span class="cl">朱砂</span></td><td><span class="cl"><code>#C0392B</code></span></td><td><span class="cl">警告、焦掉、目标未达成</span></td></tr><tr><td><span class="cl">藕粉</span></td><td><span class="cl"><code>#E7C6C6</code></span></td><td><span class="cl">甜品点缀</span></td></tr><tr><td><span class="cl">抹茶</span></td><td><span class="cl"><code>#8FA96B</code></span></td><td><span class="cl">完成、正常状态</span></td></tr></tbody></table>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>状态不能只靠颜色：完成用 √、焦掉用「焦」字、不可用用置灰＋「本关不用」。</div><div class="num"><span class="no">2.</span>背景对比度低于交互物件，不抢视觉焦点。</div><div class="num"><span class="no">3.</span>2D 统一 3/4 俯视，不在同一场景混用透视。</div></div>
+<h2 id="sec6">6.交互与体验设计</h2>
+<p><strong>视觉改动</strong>：</p>
+<ul class="bul"><li>原料图标在小尺寸下靠「轮廓＋主色」双通道区分：红豆圆、西米小颗粒、仙草方块、银耳片状。</li><li>切配前后必须不同轮廓：整颗芒果 vs 芒果粒、整块西瓜 vs 西瓜块、整只雪梨 vs 雪梨片。</li><li>碗装 8 道共用同一碗型，碟装 8 道共用同一碟型；内容物分层绘制，液体、颗粒、点缀各自可辨。</li><li>工作台三态：空台（无容器）、在制（容器＋火候环）、不用（置灰＋文字），不靠单一颜色。</li><li>订单卡缩略图取成品母图中心 60% 区域，保证 64×64 下仍能看出容器类型。</li></ul>
+<p><strong>交互改动</strong>：</p>
+<ul class="bul"><li>无新增交互；资源替换不改变命中区与点击逻辑。</li><li>拖入垃圾桶时物品跟随手指，松手判定按物品实例，不按格子。</li></ul>
+<p><strong>反馈机制</strong>：</p>
+<p><span class="cb on">☑</span>动效：投料落格、吸附、下锅、ready 收束、焦掉红闪、结算转盘。</p>
+<p><span class="cb on">☑</span>音效：投料、吸附、下锅、完成、焦掉、出餐、新单、超时、转盘。</p>
+<p><span class="cb">☐</span>震动</p>
+<p><span class="cb on">☑</span>高亮提示：可投原料描边、存取区暖色底、焦品红环、在途角标。</p>
+<h2 id="sec7">7.异常与边界处理</h2>
+<p><strong>网络异常</strong>：资源随包体或热更下发；下载失败时保留旧资源并按单资源回退代码绘制，不阻断进入关卡。</p>
+<p><strong>功能异常</strong>：单张图缺失只影响该物件，其余正常；音频缺失时静默；图集加载失败时逐张回退，不整包失败。</p>
+<p><strong>极端操作</strong>：快速切换场景时取消未完成的加载回调，避免资源重复实例化；同一资源被多处引用时只加载一份。</p>
+<p><strong>降级策略</strong>：低端机可关闭粒子与拖影，保留核心状态反馈；内存不足时优先释放背景与结算插画，保留局内原料与甜品。</p>
+<h2 id="sec8">8.关联系统</h2>
+<ul class="bul"><li>传送带（01）</li><li>工作台（02）</li><li>订单卡（03）</li><li>容器（04）</li><li>配置表与校验（08）</li></ul>
+<h2 id="sec9">9.配置</h2>
+<table><thead><tr><th><span class="cl">实验序号</span></th><th><span class="cl">实验内容</span></th><th><span class="cl">配置项1：原料资源</span></th><th><span class="cl">配置项2：甜品资源</span></th><th><span class="cl">配置项3：音频</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">代码绘制</span></td><td><span class="cl">0</span></td><td><span class="cl">0</span></td><td><span class="cl">0</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">P0 齐套</span></td><td><span class="cl">24 套</span></td><td><span class="cl">16 套</span></td><td><span class="cl">12 条</span></td></tr></tbody></table>
+<p>共用配置：设计画布 1080×1920；图集单张 ≤ 2048；命名不改配置 id；文字全部 UI 渲染。</p>
+<h2 id="sec10">10.GM工具</h2>
+<ul class="bul"><li>资源覆盖检查：列出 <code>art_map</code> 中缺失文件与占位路径。</li><li>强制回退：临时隐藏指定资源，验证代码绘制兜底。</li><li>分辨率预览：在 1080×1920 / 720×1280 / 1280×720 三种画布下预览安全区。</li><li>音频开关：单独开关 BGM / SFX，验证静音与恢复。</li></ul>
+<h2 id="sec11">11.资源需求</h2>
+<table><thead><tr><th><span class="cl">类别</span></th><th><span class="cl">需求量</span></th><th><span class="cl">备注</span></th></tr></thead><tbody><tr><td><span class="cl">多语言</span></td><td><span class="cl">6 条</span></td><td><span class="cl">台名、本关不用、焦了、容器不限、等待客人</span></td></tr><tr><td><span class="cl">原画</span></td><td><span class="cl">43 套</span></td><td><span class="cl">24 原料（含 2 容器）＋16 甜品＋3 场景</span></td></tr><tr><td><span class="cl">3D</span></td><td><span class="cl">0</span></td><td><span class="cl">2D 项目</span></td></tr><tr><td><span class="cl">UI</span></td><td><span class="cl">1 套</span></td><td><span class="cl">订单卡、底部台面、弹窗、按钮、图标</span></td></tr><tr><td><span class="cl">特效</span></td><td><span class="cl">10</span></td><td><span class="cl">投料、吸附、下锅、ready、焦掉、超时、转盘、银两、堵带、庆祝</span></td></tr><tr><td><span class="cl">音效</span></td><td><span class="cl">18</span></td><td><span class="cl">操作 8、订单 4、结算 4、环境 2</span></td></tr><tr><td><span class="cl">UE</span></td><td><span class="cl">3</span></td><td><span class="cl">局内、结算、教程走查稿</span></td></tr></tbody></table>
+<h3>11.1动效需求</h3>
+<p><strong>通用要求</strong>：</p>
+<ul class="bul"><li>完整流程：入场（渐显）→一次性主体表现→退场（淡出）→资源回收，不循环播放。</li><li>入场时机：与领域事件同帧，最迟延后 2 帧。</li><li>时长与强度：操作类 100～200 毫秒、状态类 300 毫秒、结算类 1200 毫秒，同类强度接近。</li><li>展示与操作：不遮挡订单卡与底部台面，不阻断点击。</li><li>连续触发：同类反馈只播最近一次，不叠加、不排队。</li><li>中断兜底：切场景、结算、复活时立即淡出回收，不硬切。</li><li>资源回收：退场完成或中断后统一回收。</li></ul>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:7.08%"><col style="width:11.50%"><col style="width:11.50%"><col style="width:14.16%"><col style="width:23.01%"><col style="width:7.08%"><col style="width:11.50%"><col style="width:7.08%"><col style="width:7.08%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">动效分类</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">动效需求具体数量</span></th><th><span class="cl">流程</span></th><th><span class="cl">适用实验组</span></th><th><span class="cl">完成录屏</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">交互类</span></td><td><span class="cl">投料落格</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：物品从底部飞向投料口。主体：落格压缩。退场：无。</span></td><td><span class="cl">×1</span></td><td><span class="cl">投放成功时播放</span></td><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">状态类</span></td><td><span class="cl">火候环收束</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：双环合拢到 50。主体：√ 弹出。退场：保持。</span></td><td><span class="cl">×1</span></td><td><span class="cl">转 ready 时播放</span></td><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">警告类</span></td><td><span class="cl">焦掉红闪</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：红环闪 2 次。主体：显示「焦」。退场：常亮。</span></td><td><span class="cl">×1</span></td><td><span class="cl">转 burnt 时播放</span></td><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">数值类</span></td><td><span class="cl">结算转盘</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：加速旋转。主体：减速停靠。退场：定格。</span></td><td><span class="cl">×1</span></td><td><span class="cl">胜利结算播放一次</span></td><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td></tr></tbody></table></div>
+<h3>11.2音效需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:8.70%"><col style="width:14.13%"><col style="width:17.39%"><col style="width:14.13%"><col style="width:28.26%"><col style="width:8.70%"><col style="width:8.70%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">音频命名</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">需求数量</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">投料</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_belt_launch</span></td><td><span class="cl">短促落格；0.15 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">吸附收取</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_station_collect</span></td><td><span class="cl">轻吸附；0.2 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">下锅</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_station_feed</span></td><td><span class="cl">入锅短音；0.15 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">完成</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_dish_ready</span></td><td><span class="cl">轻升阶；0.4 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">5</span></td><td><span class="cl">焦掉</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_dish_burnt</span></td><td><span class="cl">低沉失败；0.5 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">6</span></td><td><span class="cl">出餐</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_order_served</span></td><td><span class="cl">清脆入账；0.3 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">7</span></td><td><span class="cl">新单</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_order_new</span></td><td><span class="cl">轻快提示；0.3 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">8</span></td><td><span class="cl">超时</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_order_expired</span></td><td><span class="cl">下沉短音；0.4 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">9</span></td><td><span class="cl">转盘</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_wheel_spin</span></td><td><span class="cl">循环咔哒，随减速拉长</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">10</span></td><td><span class="cl">停靠</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_wheel_stop</span></td><td><span class="cl">定格提示；0.4 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">11</span></td><td><span class="cl">银两入账</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_coin_in</span></td><td><span class="cl">清脆入账；0.3 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">12</span></td><td><span class="cl">店内 BGM</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_bgm_shop_loop</span></td><td><span class="cl">轻松循环，可暂停</span></td><td><span class="cl">×1</span></td><td><span class="cl">目标版本</span></td></tr></tbody></table></div>
+<h3>11.3美术需求</h3>
+<table><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示</span></th><th><span class="cl">说明</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">19 种基础原料</span></td><td><span class="cl">—</span></td><td><span class="cl">图标＋世界图，轮廓可辨</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">3 种切配产物</span></td><td><span class="cl">—</span></td><td><span class="cl">与整料轮廓区分</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">碗 / 碟容器</span></td><td><span class="cl">—</span></td><td><span class="cl">空 / 带料两态</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">16 道甜品</span></td><td><span class="cl">—</span></td><td><span class="cl">碗 8、碟 8，统一摆盘</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">5</span></td><td><span class="cl">四台工作台</span></td><td><span class="cl">—</span></td><td><span class="cl">空 / 在制 / 不用三态</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">6</span></td><td><span class="cl">6 名顾客</span></td><td><span class="cl">—</span></td><td><span class="cl">4 态头像</span></td><td><span class="cl">目标版本</span></td></tr></tbody></table>
+<h3>11.4多语言需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:9.52%"><col style="width:15.48%"><col style="width:19.05%"><col style="width:30.95%"><col style="width:15.48%"><col style="width:9.52%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考视频</span></th><th><span class="cl">说明</span></th><th><span class="cl">多语言Key</span></th><th><span class="cl">涉及实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">台名 ×4</span></td><td><span class="cl">—</span></td><td><span class="cl">备料台 / 灶台 / 炸炉 / 蒸笼</span></td><td><span class="cl">station.*</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">本关不用</span></td><td><span class="cl">—</span></td><td><span class="cl">置灰态</span></td><td><span class="cl">station.unused</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">焦了</span></td><td><span class="cl">—</span></td><td><span class="cl">焦品标签</span></td><td><span class="cl">station.burned</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">容器不限</span></td><td><span class="cl">—</span></td><td><span class="cl">底部副标</span></td><td><span class="cl">hud.containers</span></td><td><span class="cl">目标版本</span></td></tr></tbody></table></div>
+<h3>11.5配置表需求</h3>
+<p>沿用 <code>art_map.csv</code> 的 <code>key</code>、<code>path</code> 两列，覆盖 40 个 id；新增音频映射表 <code>audio_map.csv</code>（<code>event</code> → <code>path</code>），首版 12 条。</p>
+<h2 id="sec12">12.打点需求</h2>
+<p>通用参数：<code>level_number</code>、<code>config_version</code>、<code>device_tier</code>。</p>
+<table><thead><tr><th><span class="cl">界面名称</span></th><th><span class="cl">界面</span></th><th><span class="cl">具体需求</span></th></tr></thead><tbody><tr><td><span class="cl">局内（逻辑事件）</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 资源回退次数。</span><span class="cl">a. 上报时机：回退到代码绘制时。</span><span class="cl">b. 事件名：<code>art_fallback</code></span><span class="cl">附带：<code>asset_key</code>、<code>reason</code>。</span><span class="cl">2. 音效缺失次数。</span><span class="cl">a. 上报时机：事件触发但资源为空时。</span><span class="cl">b. 事件名：<code>sfx_missing</code></span><span class="cl">附带：<code>event_name</code>。</span></td></tr></tbody></table>
+<h2 id="sec13">13.多端适配</h2>
+<div class="note">期次：横版规则自 P1 生效；文中标「P2」的条目仅冻结规范、本期不实现，细则见 10 号文档 5.8 节。</div>
+<p>美术规格从「单端 1×」扩为「一套 4× 源稿 + 两端倍率」，横版另需一套横向构图，不是把竖版旋转或裁切。</p>
+<ul class="bul"><li><strong>倍率</strong>：母版 4×（原料 512²、甜品 1024²、工作台 2048²）<strong>本期即按 4× 存档</strong>，不交付、不进包；入库仍 2×（与 <code>美术资源规范与资源表.md</code> 2.2 一致）；竖版跑 1×，Steam 跑 2×（P2）。</li><li><strong>横版背景</strong>：2520×1080，左右展开构图（两侧货架、窗棂、灯笼分列），按 21:9 出图供超宽裁切；竖版仍是纵深构图，两套并存（P1）。</li><li><strong>横版 UI</strong>：顶栏、订单栏（700×230 竖排）、底栏三件套（P1），另配 Steam 悬停信息条 1 套（P2）。</li><li><strong>图集</strong>：小游戏单张 ≤2048 且总量受 20MB 限制；4096 图集与 mipmap 仅 P2 使用。</li><li><strong>特效分级</strong>：高（P2：粒子、拖影、景深）/ 中（P1 横版：粒子简化）/ 低（P0 竖版：纯色反馈）。</li></ul>
+<p>细则见 10 第 5.5 节。</p>
+<div class="end">NO CONTENTS BELOW THIS AREA</div>
+</article>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  var heads=links.map(function(a){return document.getElementById(a.dataset.id);}).filter(Boolean);
+  if(!heads.length) return;
+  function onScroll(){
+    var y=window.scrollY+120, cur=heads[0];
+    heads.forEach(function(h){ if(h.offsetTop<=y) cur=h; });
+    links.forEach(function(a){ a.classList.toggle('active', a.dataset.id===cur.id); });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+})();
+</script>
+</body>
+</html>

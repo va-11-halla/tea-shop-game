@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【TC】多平台适配与横版布局</title>
+<style>
+:root{
+  --ink:#1f2329; --sub:#646a73; --hint:#8f959e;
+  --line:#dee0e3; --line-soft:#eff0f1; --head:#f2f3f5;
+  --blue:#3370ff; --red:#e33d3d; --bg:#f2f3f5;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.page{
+  max-width:940px; margin:28px auto 80px; background:#fff;
+  border-radius:8px; padding:56px 72px 72px;
+  box-shadow:0 1px 4px rgba(31,35,41,.08);
+}
+h1.title{font-size:28px; line-height:1.45; font-weight:700; margin:0 0 10px; letter-spacing:.2px}
+.meta{font-size:13px; color:var(--hint); margin:0 0 34px; padding-bottom:18px; border-bottom:1px solid var(--line-soft)}
+.meta span+span::before{content:" ｜ "; color:#c9cdd4}
+h2{font-size:22px; font-weight:700; line-height:1.5; margin:38px 0 14px; scroll-margin-top:24px}
+h3{font-size:17px; font-weight:700; line-height:1.6; margin:26px 0 10px; scroll-margin-top:24px}
+h4{font-size:15px; font-weight:700; line-height:1.6; margin:20px 0 8px}
+p{margin:10px 0}
+ul.bul{margin:8px 0; padding:0; list-style:none}
+ul.bul li{position:relative; padding-left:1.05em; margin:4px 0}
+ul.bul li::before{content:"·"; position:absolute; left:.25em; color:var(--ink); font-weight:700}
+ul.bul ul.bul li::before{content:"·"; color:var(--sub)}
+ul.bul ul.bul{margin:2px 0 2px 1.05em}
+.nums{margin:8px 0}
+.num{position:relative; padding-left:1.15em; margin:5px 0}
+.num>.no{position:absolute; left:0; color:var(--ink)}
+.num.sub{color:var(--ink)}
+.num.sub>.no{color:var(--sub)}
+.note{color:var(--hint); font-size:13.5px; margin:8px 0; padding-left:2px}
+hr{border:0; border-top:1px solid var(--line-soft); margin:22px 0}
+strong{font-weight:600}
+.hl{color:var(--red)!important; font-weight:600}
+mark.yhl{
+  background:#fff3a8; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+mark.rhl{
+  background:#ffd5d5; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+del{color:#8f959e; text-decoration:line-through; text-decoration-thickness:1px}
+code{
+  background:#f5f6f7; border-radius:3px; padding:1px 5px; font-size:13px;
+  overflow-wrap:anywhere; word-break:break-all;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+a{color:var(--blue); text-decoration:none}
+a:hover{text-decoration:underline}
+.cb{color:#8f959e; font-size:15px}
+.cb.on{color:var(--blue)}
+table{width:100%; border-collapse:collapse; margin:12px 0 22px; font-size:14px; table-layout:auto}
+th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; line-height:1.7; overflow-wrap:anywhere; word-break:break-word}
+th{background:var(--head); font-weight:600; color:var(--ink); white-space:nowrap}
+tbody tr:hover{background:#fafbfc}
+.table-wrap{overflow-x:auto; margin:12px 0 22px; padding-bottom:2px}
+.table-wrap table{margin:0}
+table.wide{font-size:13.5px}
+table.wide th{white-space:normal; line-height:1.5}
+table.wide th,table.wide td{padding:8px 10px}
+.cl{display:block}
+.ind1{display:block; padding-left:1.2em}
+.end{
+  margin-top:26px; padding-top:12px; border-top:2px solid var(--red);
+  color:var(--red); font-weight:700; letter-spacing:.4px;
+}
+.fig{margin:20px 0 6px; padding:4px 0; overflow-x:auto}
+.fig svg{width:100%; height:auto; display:block}
+.figcap{color:var(--hint); font-size:13px; margin:0 0 20px; text-align:center}
+pre.code{
+  background:#f5f6f7; border-radius:4px; padding:12px 14px; overflow-x:auto;
+  font-size:13px; line-height:1.6; margin:12px 0 18px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+.toc{
+  position:fixed; top:96px; right:max(20px, calc((100vw - 940px)/2 - 186px));
+  width:170px; font-size:13px; color:var(--hint);
+}
+.toc .t{font-weight:600; color:var(--sub); margin-bottom:8px}
+.toc a{display:block; color:var(--sub); padding:3px 0 3px 10px; border-left:2px solid var(--line); line-height:1.5}
+.toc a:hover{color:var(--blue); border-color:var(--blue); text-decoration:none}
+.toc a.active{color:var(--blue); border-color:var(--blue); font-weight:600}
+@media (max-width:1360px){.toc{display:none}}
+@media (max-width:720px){
+  .page{margin:0; border-radius:0; padding:28px 20px 56px}
+  h1.title{font-size:23px} h2{font-size:19px} h3{font-size:16px}
+  table{font-size:13px} th,td{padding:7px 8px}
+}
+@media print{
+  body{background:#fff}
+  .page{box-shadow:none; margin:0; max-width:none; padding:0}
+  .toc{display:none}
+  h2,h3{break-after:avoid}
+  table,tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<nav class="toc"><div class="t">目录</div><a href="#sec1" data-id="sec1">1.变更记录</a><a href="#sec2" data-id="sec2">2.项目背景</a><a href="#sec3" data-id="sec3">3.方案概述</a><a href="#sec4" data-id="sec4">4.功能流程设计</a><a href="#sec5" data-id="sec5">5.规则定义</a><a href="#sec6" data-id="sec6">6.交互与体验设计</a><a href="#sec7" data-id="sec7">7.异常与边界处理</a><a href="#sec8" data-id="sec8">8.关联系统</a><a href="#sec9" data-id="sec9">9.配置</a><a href="#sec10" data-id="sec10">10.GM工具</a><a href="#sec11" data-id="sec11">11.资源需求</a><a href="#sec12" data-id="sec12">12.打点需求</a></nav>
+<article class="page">
+<h1 class="title">【TC】多平台适配与横版布局</h1>
+<div class="meta"><span>嘻嘻</span><span>2026年12月02日 创建</span></div>
+<div class="note">本文确立项目从「竖屏双端小游戏」扩展为「竖屏 + 横屏 + Steam」的适配规则。数值与布局坐标以 1920×1080 / 1080×1920 两套基准画布为准；玩法逻辑一行不改，改的只有画框、输入、美术倍率与变现入口。</div>
+<div class="note"></div>
+<div class="note"><strong>分期前提（V1.1）</strong>：四端不在同一版本交付。本期只做竖屏两端；横版随海外 H5 在下一期落地；<strong>Steam 优先级最低，规范在此冻结但不排研发排期</strong>，见 5.8 节。</div>
+<h2 id="sec1">1.变更记录</h2>
+<table><thead><tr><th><span class="cl">版本</span></th><th><span class="cl">作者</span></th><th><span class="cl">日期</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">V1.0</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">创建文档，确立四端平台矩阵、横版布局与按平台分支的规则</span></td></tr><tr><td><span class="cl">V1.1</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">明确平台分期：本期 P0 竖屏两端、P1 海外 H5、P2 Steam 规范冻结不排期；新增 5.8 节界定「现在必须遵守」与「P2 再做」的边界</span></td></tr></tbody></table>
+<h2 id="sec2">2.项目背景</h2>
+<p><strong>模块/系统</strong>：平台适配层（布局、输入、美术变体、变现入口、多语言），横跨全部 01–09 系统。</p>
+<p><strong>当前现状</strong>：</p>
+<ul class="bul"><li>只规划了微信小游戏与抖音小游戏两端，均为竖屏 9:16、触摸输入、IAA 变现、仅中文。</li><li>设计画布 1080×1920，构建记录仍是 1280×720，二者尚未对齐。</li><li>全部 UI 位置以竖屏绝对坐标写死（订单卡 344×210、底部台面、右下角垃圾桶）。</li><li><code>art_map.csv</code> 40 个 key 只有一套路径，没有倍率与横竖变体概念。</li><li>三种局内道具与结算翻倍均按「看广告」设计，规则层直接写广告入口。</li><li><code>i18n_zh_cn.csv</code> 只有中文一张表。</li></ul>
+<p><strong>问题/机会点</strong>：</p>
+<ul class="bul"><li>新增海外小游戏与 Steam 后，只做「放大竖屏」会同时踩两个坑：海外 H5 平台普遍是 16:9 横屏，Steam 玩家不接受竖条画面。</li><li>若为 Steam 单独做一套横版玩法，等于第二个项目；本项目传送带是<strong>方形闭环</strong>，横竖两版可以共用同一套相位模型。</li><li>Steam 没有广告，现有「看广告复活/翻倍」的数值链在那边直接断掉，必须在规则层抽象出「道具来源」。</li><li>美术目前零正式资源，是唯一一次能用最低成本把倍率与变体做对的时间窗；等 40 张图出完再改，等于重做。</li></ul>
+<p><strong>目标</strong>：</p>
+<ul class="bul"><li>体验目标：同一关在手机竖屏（P0）、网页横屏（P1）、Steam 窗口（P2）三种形态下，玩法信息量一致、可点区域不缩水、不出现横向滚动或裁切。</li><li>数据目标：观察各端布局溢出率、分辨率回落次数、按平台的复活与道具使用率、多语言文本溢出率。</li></ul>
+<h2 id="sec3">3.方案概述</h2>
+<h3>3.1核心思路</h3>
+<p><strong>一套逻辑、两种画框、四端配置</strong>：玩法层（传送带相位、工作台火候、订单绑定）完全与平台解耦；布局层按 <code>portrait</code> / <code>landscape</code> 两套坐标；平台层用一张 <code>platforms.csv</code> 决定分辨率、倍率、输入、变现、语言。新增渠道只加一行配置，不改代码分支。</p>
+<table><thead><tr><th><span class="cl">什么功能</span></th><th><span class="cl">干了什么</span></th><th><span class="cl">具体内容</span></th></tr></thead><tbody><tr><td><span class="cl">平台适配</span></td><td><span class="cl">配置_四端一张表</span></td><td><span class="cl">分辨率、安全框、美术变体、输入、变现、语言全部配置化</span></td></tr><tr><td><span class="cl">布局</span></td><td><span class="cl">规则_两套画框</span></td><td><span class="cl">竖屏 1080×1920、横屏 1920×1080，玩法区落在安全框内</span></td></tr><tr><td><span class="cl">美术</span></td><td><span class="cl">规则_母版 4× 入库 2×</span></td><td><span class="cl">母版按 4× 存档不进包，入库导出 2×，P2 直接复用</span></td></tr><tr><td><span class="cl">输入</span></td><td><span class="cl">规则_指针统一</span></td><td><span class="cl">触摸与鼠标同源；键盘手柄只做快捷键，不引入独占操作</span></td></tr><tr><td><span class="cl">变现</span></td><td><span class="cl">规则_道具来源可配</span></td><td><span class="cl">广告 / 银两 / 免费由平台决定，规则层不写死广告</span></td></tr></tbody></table>
+<h3>3.2基线版本</h3>
+<p>当前实现即底板：仅竖屏、仅触摸、UI 绝对坐标、单套美术路径、广告写死在道具逻辑里。</p>
+<h3>3.3方案分组</h3>
+<p>四端不按「一个版本全上」规划，按<strong>期次</strong>推进。同一份规则文档覆盖全期，研发只认本期范围内的条目。</p>
+<table><thead><tr><th><span class="cl">分组</span></th><th><span class="cl">期次</span></th><th><span class="cl">平台</span></th><th><span class="cl">交付状态</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">本期（研发范围）</span></td><td><span class="cl">P0</span></td><td><span class="cl"><code>wxs</code> <code>dys</code></span></td><td><span class="cl">研发中</span></td><td><span class="cl">竖屏 9:16，触摸，广告变现，仅中文。<strong>本版本唯一交付目标</strong></span></td></tr><tr><td><span class="cl">下一期</span></td><td><span class="cl">P1</span></td><td><span class="cl"><code>h5</code></span></td><td><span class="cl">待启动</span></td><td><span class="cl">横版 16:9 在此落地；海外 H5，指针/触摸，广告，8 语言。横版布局一次做对，P2 直接复用</span></td></tr><tr><td><span class="cl">规划中（不排期）</span></td><td><span class="cl">P2</span></td><td><span class="cl"><code>steam</code></span></td><td><span class="cl"><strong>规范冻结，不进研发版本</strong></span></td><td><span class="cl">复用 P1 横版布局，加买断变现、2× 美术、键鼠/手柄、云存档、8 语言全量</span></td></tr><tr><td><span class="cl">备选</span></td><td><span class="cl">—</span></td><td><span class="cl"><code>h5</code> 单渠道</span></td><td><span class="cl">视签约情况</span></td><td><span class="cl">若海外只签一家 H5 平台，P1 范围不变，仅广告 SDK 少接一家</span></td></tr></tbody></table>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>本期研发只读 P0 行。文档里凡标「P2」的条目属规范储备，不进本期排期、不计入本期工时与包体预算。</div><div class="num"><span class="no">2.</span>P2 的启动条件写在 5.8 节，不由「文档写完了」触发，而由 P1 上线后的数据触发。</div><div class="num"><span class="no">3.</span>期次只影响「做不做、什么时候做」，不影响规则本身——同一平台在任何期次下的规则完全一致，不允许出现「P0 版规则」和「P2 版规则」两套。</div></div>
+<h3>3.4应用范围</h3>
+<table><thead><tr><th colspan="2"><span class="cl">用户类型</span></th><th colspan="2"><span class="cl">平台</span></th></tr></thead><tbody><tr><td><span class="cl"><span class="cb on">☑</span> 新增用户</span></td><td><span class="cl"><span class="cb on">☑</span> 活跃用户</span></td><td><span class="cl"><span class="cb on">☑</span> 微信小游戏（P0）</span></td><td><span class="cl"><span class="cb on">☑</span> 抖音小游戏（P0）</span></td></tr><tr><td><span class="cl"><span class="cb on">☑</span> 回流用户</span></td><td>&nbsp;</td><td><span class="cl"><span class="cb on">☑</span> 海外 H5（P1）</span></td><td><span class="cl">◐ Steam（P2）</span></td></tr></tbody></table>
+<div class="note"><span class="cb on">☑</span> = 已排期（P0 本期 / P1 下一期）；◐ = 规范已定义、不排研发排期（P2）。期次定义见 5.8 节。</div>
+<h2 id="sec4">4.功能流程设计</h2>
+<h3>4.1流程描述</h3>
+<p><strong>入口条件</strong>：启动时读取构建注入的 <code>platform_id</code>，从 <code>platforms.csv</code> 取该端的一行配置。</p>
+<p><strong>核心流程</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>读 <code>platform_id</code>，取平台配置（形态、画布、安全框、倍率、输入、变现、语言）。</div><div class="num"><span class="no">2.</span>按 <code>orientation</code> 装载对应布局：<code>layout_portrait.json</code> 或 <code>layout_landscape.json</code>。</div><div class="num"><span class="no">3.</span>按 <code>art_variant</code> 装载图集：P0 取 <code>base</code> 1×，P1 横版取 <code>landscape</code> 1×，<code>hd</code> 2× 留给 P2。</div><div class="num"><span class="no">4.</span>按 <code>input_profile</code> 初始化输入层：触摸/指针/键鼠三档，指针类额外开 hover。</div><div class="num"><span class="no">5.</span>按 <code>monetization</code> 初始化道具与结算入口：<code>ads</code> 出广告按钮，<code>premium</code> 出银两按钮，<code>none</code> 只出免费次数。</div><div class="num"><span class="no">6.</span>按 <code>lang_set</code> 装载语言包，缺 key 回落 en，再缺回落 zh-CN。</div><div class="num"><span class="no">7.</span>进关前做一次布局自检：所有交互元素是否在安全框内，溢出项写日志并打点。</div></div>
+<p><strong>结束/结算流程</strong>：</p>
+<ul class="bul"><li>结算页按 <code>monetization</code> 决定是否出现翻倍入口。</li><li>退出时按平台写存档：P0 / P1 写本地 + 平台托管；云存档（Steam）属 P2，本期只保证字段预留。</li></ul>
+<p><strong>退出与中断</strong>：</p>
+<ul class="bul"><li>窗口尺寸变化时只重排布局，不重载场景。</li><li>切换语言不重启，重刷文案并重算文本宽度。</li></ul>
+<h3>4.2流程图</h3>
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 300" width="100%">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="#8f959e" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="20" y="120" width="120" height="56" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="80" y="142" text-anchor="middle" font-size="13" fill="#1f2329">启动</text>
+  <text x="80" y="161" text-anchor="middle" font-size="11" fill="#646a73">读 platform_id</text>
+  <path d="M140 148 L180 148" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah)"/>
+  <rect x="180" y="108" width="150" height="80" rx="9" fill="#f2f7ff" stroke="#a9c4ff"/>
+  <text x="255" y="132" text-anchor="middle" font-size="13" fill="#1f2329">platforms.csv</text>
+  <text x="255" y="152" text-anchor="middle" font-size="11" fill="#646a73">形态 / 画布 / 倍率</text>
+  <text x="255" y="170" text-anchor="middle" font-size="11" fill="#646a73">输入 / 变现 / 语言</text>
+  <path d="M330 148 L370 148" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah)"/>
+  <rect x="370" y="72" width="150" height="60" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="445" y="96" text-anchor="middle" font-size="12" fill="#1f2329">竖版布局</text>
+  <text x="445" y="115" text-anchor="middle" font-size="11" fill="#646a73">1080×1920</text>
+  <rect x="370" y="164" width="150" height="60" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="445" y="188" text-anchor="middle" font-size="12" fill="#1f2329">横版布局</text>
+  <text x="445" y="207" text-anchor="middle" font-size="11" fill="#646a73">1920×1080</text>
+  <path d="M370 148 L355 102 L370 102" fill="none" stroke="#8f959e" stroke-width="1.2"/>
+  <path d="M370 148 L355 194 L370 194" fill="none" stroke="#8f959e" stroke-width="1.2"/>
+  <path d="M520 102 L560 102 L560 148 L570 148" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah)"/>
+  <path d="M520 194 L560 194 L560 148" fill="none" stroke="#8f959e" stroke-width="1.4"/>
+  <rect x="570" y="108" width="170" height="80" rx="9" fill="#fff8ee" stroke="#d9b98a"/>
+  <text x="655" y="132" text-anchor="middle" font-size="13" fill="#1f2329">玩法层</text>
+  <text x="655" y="152" text-anchor="middle" font-size="11" fill="#646a73">14 格相位 / 火候 / 订单</text>
+  <text x="655" y="170" text-anchor="middle" font-size="11" fill="#646a73">两版完全相同</text>
+  <path d="M740 148 L775 148" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah)"/>
+  <text x="790" y="152" text-anchor="middle" font-size="11" fill="#c0392b">进关</text>
+  <text x="410" y="270" text-anchor="middle" font-size="11" fill="#8f959e">平台配置只决定「怎么摆、怎么点、怎么收钱」，不决定「怎么玩」</text>
+</svg></div>
+<h2 id="sec5">5.规则定义</h2>
+<h3>5.1平台矩阵</h3>
+<p><strong>【平台】</strong>：定义：一个可上线的渠道组合，用 <code>platforms.csv</code> 的一行描述，代号一旦分配不再变更。平台名后的 <code>P0/P1/P2</code> 是期次，P0 为本期研发范围。</p>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:12.50%"><col style="width:12.50%"><col style="width:12.50%"><col style="width:12.50%"><col style="width:12.50%"><col style="width:12.50%"><col style="width:12.50%"><col style="width:12.50%"></colgroup><thead><tr><th><span class="cl">平台</span></th><th><span class="cl">代号</span></th><th><span class="cl">形态</span></th><th><span class="cl">基准画布</span></th><th><span class="cl">主输入</span></th><th><span class="cl">变现</span></th><th><span class="cl">语言集</span></th><th><span class="cl">包体约束</span></th></tr></thead><tbody><tr><td><span class="cl">微信小游戏（P0）</span></td><td><span class="cl"><code>wxs</code></span></td><td><span class="cl">竖 9:16</span></td><td><span class="cl">1080×1920</span></td><td><span class="cl">触摸</span></td><td><span class="cl"><code>ads</code></span></td><td><span class="cl">zh-CN</span></td><td><span class="cl">主包 4MB / 总 20MB</span></td></tr><tr><td><span class="cl">抖音小游戏（P0）</span></td><td><span class="cl"><code>dys</code></span></td><td><span class="cl">竖 9:16</span></td><td><span class="cl">1080×1920</span></td><td><span class="cl">触摸</span></td><td><span class="cl"><code>ads</code></span></td><td><span class="cl">zh-CN</span></td><td><span class="cl">总 20MB</span></td></tr><tr><td><span class="cl">海外小游戏（P1）</span></td><td><span class="cl"><code>h5</code></span></td><td><span class="cl">横 16:9</span></td><td><span class="cl">1920×1080</span></td><td><span class="cl">指针 / 触摸</span></td><td><span class="cl"><code>ads</code></span></td><td><span class="cl">8 语言</span></td><td><span class="cl">首屏 ≤15MB</span></td></tr><tr><td><span class="cl">Steam（P2）</span></td><td><span class="cl"><code>steam</code></span></td><td><span class="cl">横 16:9</span></td><td><span class="cl">1920×1080</span></td><td><span class="cl">键鼠 / 手柄</span></td><td><span class="cl"><code>premium</code></span></td><td><span class="cl">8 语言</span></td><td><span class="cl">无硬限</span></td></tr></tbody></table></div>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>海外 H5 以 Poki / CrazyGames / Yandex Games 这类平台为主，均为 16:9 横屏、英文优先、IAA；若后续换成 YouTube Playables 或 AppLovin，形态仍是 16:9，本表不变。</div><div class="num"><span class="no">2.</span>四个平台共用一份 <code>dishes.csv</code> / <code>levels.csv</code> / <code>ingredients.csv</code>，不按平台分叉配置。</div><div class="num"><span class="no">3.</span>Steam 首版不做独占内容，DLC 另立配置表，不进主表（P2）。</div><div class="num"><span class="no">4.</span><strong>`platforms.csv` 现在就写满四行</strong>，<code>steam</code> 行按本表填齐字段但标记 <code>enabled=false</code>。先有表结构，P2 开启时只翻开关，不改代码读表逻辑。</div></div>
+<h3>5.2分辨率与安全框</h3>
+<p><strong>【基准画布】</strong>：定义：竖屏 1080×1920、横屏 1920×1080。所有布局坐标以基准画布为准，运行时按窗口等比缩放。</p>
+<p><strong>【安全框 L1】</strong>：定义：横屏 1536×864、竖屏 864×1536，居中放置。所有可点、可读元素必须落在 L1 内。</p>
+<p><strong>【延展区 L2】</strong>：定义：L1 到基准画布之间的区域。只放背景、装饰、非交互插画。</p>
+<p><strong>【超宽区 L3】</strong>：定义：宽高比大于 16:9 的部分（21:9、32:9）。只延展背景，UI 与玩法区不动。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>UI 一律以 L1 四边为锚点，不写绝对屏幕坐标；锚点用百分比，不用像素。</div><div class="num"><span class="no">2.</span>背景按 21:9（2520×1080）出图，16:9 裁两侧、超宽补两侧，<strong>任何情况不拉伸</strong>。</div><div class="num"><span class="no">3.</span>最小窗口 1280×720；低于此尺寸不缩放，提示「请放大窗口」并锁定最小尺寸。</div><div class="num"><span class="no">4.</span>竖版与横版共用同一套逻辑坐标：格子索引一律 0–13，不因布局改变。</div></div>
+<h3>5.3横版布局</h3>
+<p><strong>【布局不变量】</strong>：定义：14 格方形传送带、四角工作台、投料口在正下方（相位 0）、出餐口在正上方（相位 0.5）。这四项在横竖两版完全相同，<code>conveyor.ts</code>、<code>belt.ts</code> 的常量一个都不改。</p>
+<p><strong>【横版分区】</strong>：定义：1920×1080 下四个区域的位置与内容。</p>
+<table><thead><tr><th><span class="cl">区域</span></th><th><span class="cl">范围</span></th><th><span class="cl">内容</span></th></tr></thead><tbody><tr><td><span class="cl">顶栏</span></td><td><span class="cl">y 0–96</span></td><td><span class="cl">目标金额、银两、暂停、道具入口</span></td></tr><tr><td><span class="cl">传送带区</span></td><td><span class="cl">x 0–1180，y 96–840</span></td><td><span class="cl">带子 720×720 居中于 (590, 468)，四角工作台外扩 90</span></td></tr><tr><td><span class="cl">订单栏</span></td><td><span class="cl">x 1180–1920，y 96–840</span></td><td><span class="cl">3 张卡 700×230 竖排，间距 20</span></td></tr><tr><td><span class="cl">底栏</span></td><td><span class="cl">y 840–1080</span></td><td><span class="cl">容器 2 个 + 小料 4 页签 + 垃圾桶（最右）</span></td></tr></tbody></table>
+<p><strong>【竖版对照】</strong>：定义：订单 3 张横排 344×210 置于顶部，带子 640 居中，底部台面 260 高。两版只有排布不同，卡片信息层级完全一致。</p>
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 440" width="100%">
+  <rect x="60" y="70" width="169" height="300" fill="#fff" stroke="#c9cdd4"/>
+  <rect x="60" y="70" width="169" height="16" fill="#fff3f0" stroke="none"/>
+  <rect x="60" y="86" width="169" height="50" fill="#eaf2fb" stroke="none"/>
+  <rect x="84" y="150" width="121" height="121" fill="#f5f3ee" stroke="#d9b98a"/>
+  <rect x="73" y="139" width="22" height="22" fill="#fff8ee" stroke="#d9b98a"/>
+  <rect x="194" y="139" width="22" height="22" fill="#fff8ee" stroke="#d9b98a"/>
+  <rect x="73" y="260" width="22" height="22" fill="#fff8ee" stroke="#d9b98a"/>
+  <rect x="194" y="260" width="22" height="22" fill="#fff8ee" stroke="#d9b98a"/>
+  <rect x="60" y="280" width="169" height="90" fill="#f2f4f7" stroke="none"/>
+  <text x="144" y="118" text-anchor="middle" font-size="11" fill="#1f2329">订单 ×3 横排</text>
+  <text x="144" y="215" text-anchor="middle" font-size="11" fill="#646a73">传送带 640</text>
+  <text x="144" y="330" text-anchor="middle" font-size="11" fill="#646a73">底栏 260</text>
+  <text x="144" y="392" text-anchor="middle" font-size="12" fill="#1f2329">竖版 1080×1920</text>
+  <rect x="300" y="70" width="533" height="300" fill="#fff" stroke="#c9cdd4"/>
+  <rect x="300" y="70" width="533" height="16" fill="#fff3f0" stroke="none"/>
+  <rect x="300" y="86" width="340" height="214" fill="#fafaf8" stroke="none"/>
+  <rect x="390" y="100" width="160" height="160" fill="#f5f3ee" stroke="#d9b98a"/>
+  <rect x="376" y="86" width="26" height="26" fill="#fff8ee" stroke="#d9b98a"/>
+  <rect x="538" y="86" width="26" height="26" fill="#fff8ee" stroke="#d9b98a"/>
+  <rect x="376" y="248" width="26" height="26" fill="#fff8ee" stroke="#d9b98a"/>
+  <rect x="538" y="248" width="26" height="26" fill="#fff8ee" stroke="#d9b98a"/>
+  <rect x="645" y="90" width="188" height="66" fill="#eaf2fb" stroke="#c9d9f0"/>
+  <rect x="645" y="160" width="188" height="66" fill="#eaf2fb" stroke="#c9d9f0"/>
+  <rect x="645" y="230" width="188" height="66" fill="#eaf2fb" stroke="#c9d9f0"/>
+  <rect x="300" y="300" width="533" height="70" fill="#f2f4f7" stroke="none"/>
+  <text x="470" y="185" text-anchor="middle" font-size="11" fill="#646a73">传送带 720 + 四台</text>
+  <text x="739" y="124" text-anchor="middle" font-size="11" fill="#1f2329">订单 ×3 竖排</text>
+  <text x="566" y="342" text-anchor="middle" font-size="11" fill="#646a73">底栏：容器 / 小料 / 垃圾桶</text>
+  <text x="566" y="392" text-anchor="middle" font-size="12" fill="#1f2329">横版 1920×1080</text>
+  <rect x="60" y="414" width="10" height="10" fill="#fff3f0" stroke="#e8b4a8"/>
+  <text x="78" y="423" font-size="11" fill="#646a73">顶栏</text>
+  <rect x="140" y="414" width="10" height="10" fill="#eaf2fb" stroke="#c9d9f0"/>
+  <text x="158" y="423" font-size="11" fill="#646a73">订单区</text>
+  <rect x="230" y="414" width="10" height="10" fill="#f5f3ee" stroke="#d9b98a"/>
+  <text x="248" y="423" font-size="11" fill="#646a73">传送带 + 四工作台</text>
+  <rect x="410" y="414" width="10" height="10" fill="#f2f4f7" stroke="#c9cdd4"/>
+  <text x="428" y="423" font-size="11" fill="#646a73">底栏</text>
+</svg></div>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>订单卡由横排改竖排后，卡内信息层级不变（容器图标、小料序列、耐心条、金额），只调宽高比。</div><div class="num"><span class="no">2.</span>垃圾桶在横版落底栏最右，竖版落右下角；两版命中区不小于 96×96。</div><div class="num"><span class="no">3.</span>工作台随带子等比缩放：带子 720 时台面 180，带子 640 时台面 160。</div><div class="num"><span class="no">4.</span>出餐口与投料口的装饰件随带子缩放，不单独定位。</div><div class="num"><span class="no">5.</span>横版订单卡宽 700，允许菜名两行；竖版 344 只允许一行，文案超长时缩小字号，不换行。</div></div>
+<h3>5.4输入映射</h3>
+<p><strong>【输入档位】</strong>：定义：<code>touch</code>（纯触摸）、<code>pointer</code>（鼠标 + 触摸）、<code>kbm</code>（键鼠 + 手柄）。由平台配置指定。</p>
+<table><thead><tr><th><span class="cl">操作</span></th><th><span class="cl">触摸</span></th><th><span class="cl">鼠标</span></th><th><span class="cl">键盘</span></th><th><span class="cl">手柄</span></th></tr></thead><tbody><tr><td><span class="cl">放容器</span></td><td><span class="cl">点底部碗 / 碟</span></td><td><span class="cl">左键点</span></td><td><span class="cl">Tab 切容器 + 空格放</span></td><td><span class="cl">十字键选 + A</span></td></tr><tr><td><span class="cl">投料</span></td><td><span class="cl">点小料</span></td><td><span class="cl">左键点</span></td><td><span class="cl">1–4 切页签，空格投</span></td><td><span class="cl">十字键 + A</span></td></tr><tr><td><span class="cl">取成品</span></td><td><span class="cl">点成品</span></td><td><span class="cl">左键点</span></td><td><span class="cl">空格</span></td><td><span class="cl">A</span></td></tr><tr><td><span class="cl">丢垃圾桶</span></td><td><span class="cl">拖到右下</span></td><td><span class="cl">拖拽</span></td><td><span class="cl">Delete</span></td><td><span class="cl">X</span></td></tr><tr><td><span class="cl">暂停</span></td><td><span class="cl">点暂停</span></td><td><span class="cl">Esc / 点按钮</span></td><td><span class="cl">Esc</span></td><td><span class="cl">Start</span></td></tr><tr><td><span class="cl">重开</span></td><td><span class="cl">结算页按钮</span></td><td><span class="cl">同</span></td><td><span class="cl">R</span></td><td><span class="cl">Y</span></td></tr><tr><td><span class="cl">看信息</span></td><td><span class="cl">无</span></td><td><span class="cl">悬停显示名称与工序</span></td><td><span class="cl">同鼠标</span></td><td><span class="cl">光标停留</span></td></tr></tbody></table>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>所有输入走同一套 Pointer 抽象，触摸与鼠标不写两套逻辑。</div><div class="num"><span class="no">2.</span>键盘与手柄只做快捷键，不引入触摸端做不到的操作；任何功能都必须能用鼠标完成。</div><div class="num"><span class="no">3.</span>悬停提示只在 <code>input.hasHover = true</code> 时开启；触摸端不得出现悬停态。</div></div>
+<h3>5.5美术变体与倍率</h3>
+<p><strong>【单源多倍率】</strong>：定义：每件美术只画一次母版，母版按 4× 保存，运行时按平台倍率导出，不做两套画。<strong>4× 是母版尺寸，不进包</strong>；入库仍是 2×（与美术规范 <code>美术资源规范与资源表.md</code> 2.2 一致）。</p>
+<table><thead><tr><th><span class="cl">类型</span></th><th><span class="cl">母版 4×（源文件）</span></th><th><span class="cl">竖版 1× 运行</span></th><th><span class="cl">Steam 2× 运行（P2）</span></th></tr></thead><tbody><tr><td><span class="cl">原料图标</span></td><td><span class="cl">512×512</span></td><td><span class="cl">128×128</span></td><td><span class="cl">256×256</span></td></tr><tr><td><span class="cl">原料世界图</span></td><td><span class="cl">1024×1024</span></td><td><span class="cl">256×256</span></td><td><span class="cl">512×512</span></td></tr><tr><td><span class="cl">甜品成品</span></td><td><span class="cl">1024×1024</span></td><td><span class="cl">256×256</span></td><td><span class="cl">512×512</span></td></tr><tr><td><span class="cl">工作台</span></td><td><span class="cl">2048×2048</span></td><td><span class="cl">512×512</span></td><td><span class="cl">1024×1024</span></td></tr><tr><td><span class="cl">场景背景</span></td><td><span class="cl">2520×1080</span></td><td><span class="cl">1080×1920</span></td><td><span class="cl">2520×1080</span></td></tr></tbody></table>
+<p><strong>判定逻辑补充</strong>：现有「小图 2×、大图 1×」的入库口径不变，因为入库的 2× 正好等于 Steam 需要的 2×。P2 不缺图，缺的只是「母版有没有按 4× 存」。所以本期只加一条纪律：<strong>母版按 4× 存档保留，交付给程序的仍是 2×</strong>。</p>
+<p><strong>【背景构图】</strong>：定义：竖版是纵深构图（远墙 + 近台 + 顶部灯笼），横版是左右展开构图（两侧货架、窗棂、灯笼分列左右）。横版不允许把竖版旋转或裁切得到。横版背景属 <strong>P1 交付</strong>（h5 就要用），不是 P2 产物。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span><code>art_map.csv</code> 增加 <code>variant</code> 列，取值 <code>base</code> / <code>landscape</code> / <code>hd</code>，缺省 <code>base</code>。</div><div class="num"><span class="no">2.</span>路径规则 <code>art/{variant}/...</code>，同一 id 不新增 key，避免配置翻倍。</div><div class="num"><span class="no">3.</span>图集：小游戏单张 ≤2048 且总量受 20MB 限制；4096 与 mipmap 仅 P2 使用。</div><div class="num"><span class="no">4.</span>特效三档：高（P2：粒子、拖影、景深）、中（P1 横版：粒子简化）、低（P0 竖版：纯色反馈）。</div></div>
+<h3>5.6变现分支</h3>
+<p><strong>【道具来源】</strong>：定义：<code>powerUps</code> 与 <code>rewardWheel</code> 的触发参数 <code>source</code>，取值 <code>ad</code> / <code>coin</code> / <code>free</code>，由平台配置决定，规则层不写死「看广告」。</p>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:16.67%"><col style="width:16.67%"><col style="width:16.67%"><col style="width:16.67%"><col style="width:16.67%"><col style="width:16.67%"></colgroup><thead><tr><th><span class="cl">平台</span></th><th><span class="cl">复活</span></th><th><span class="cl">加时</span></th><th><span class="cl">加速</span></th><th><span class="cl">结算翻倍</span></th><th><span class="cl">付费点</span></th></tr></thead><tbody><tr><td><span class="cl">wxs / dys</span></td><td><span class="cl">广告 或 银两</span></td><td><span class="cl">广告</span></td><td><span class="cl">广告</span></td><td><span class="cl">广告</span></td><td><span class="cl">礼包、去广告</span></td></tr><tr><td><span class="cl">h5</span></td><td><span class="cl">平台广告 SDK</span></td><td><span class="cl">广告</span></td><td><span class="cl">广告</span></td><td><span class="cl">广告</span></td><td><span class="cl">多数平台禁内购</span></td></tr><tr><td><span class="cl">steam（P2）</span></td><td><span class="cl">银两，或每关 1 次免费</span></td><td><span class="cl">银两购买</span></td><td><span class="cl">银两购买</span></td><td><span class="cl">改为「零焦 + 零错过」加成</span></td><td><span class="cl">买断 + DLC</span></td></tr></tbody></table></div>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>任何「看广告」字样不得写进领域层，只走 i18n key。</div><div class="num"><span class="no">2.</span><code>source</code> 参数现在就要进函数签名（见 5.8），<code>coin</code> / <code>free</code> 两个取值 P0 允许为空实现。</div><div class="num"><span class="no">3.</span>Steam 上不存在广告入口，复活与道具只能用银两或免费次数；该分支 P2 才生效。</div><div class="num"><span class="no">4.</span>结算翻倍在 Steam 改为条件加成，倍率与广告版一致，保证两端数值不失衡（P2）。</div><div class="num"><span class="no">5.</span><code>ad</code> 来源在无广告平台被调用时，降级为一次免费，并打点 <code>ad_unavailable</code>。</div></div>
+<h3>5.7多语言与字体</h3>
+<p><strong>【语言集】</strong>：定义：<code>zh-CN</code>、<code>zh-TW</code>、<code>en</code>、<code>ja</code>、<code>ko</code>、<code>es</code>、<code>pt-BR</code>、<code>ru</code>。P0 只出 <code>zh-CN</code>；P1 的 h5 出全量 8 种；P2 直接复用，不新增语言工作。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>文本膨胀按 1.4× 预留；按钮最小宽度按 <code>en</code> 计算，订单卡菜名最多两行。</div><div class="num"><span class="no">2.</span>字体：拉丁用 Noto Sans，CJK 用子集；<strong>禁止把文字烘焙进图</strong>（与 09 一致）。</div><div class="num"><span class="no">3.</span>数字与货币：银两统一为 coin 图标 + 数字，数字用等宽字体并保留千分位。</div><div class="num"><span class="no">4.</span>缺 key 时回落顺序：当前语言 → <code>en</code> → <code>zh-CN</code>，回落要打点，不静默。</div></div>
+<h3>5.8平台分期与规范冻结</h3>
+<p><strong>【期次】</strong>：定义：<code>P0</code> 本期研发范围、<code>P1</code> 下一期、<code>P2</code> 仅规范不排期。期次决定「做不做、什么时候做」，不决定规则内容。</p>
+<table><thead><tr><th><span class="cl">期次</span></th><th><span class="cl">平台</span></th><th><span class="cl">本版本是否排期</span></th><th><span class="cl">本版本交付物</span></th></tr></thead><tbody><tr><td><span class="cl">P0</span></td><td><span class="cl"><code>wxs</code> <code>dys</code></span></td><td><span class="cl">是</span></td><td><span class="cl">竖屏 9:16 完整可上线版本</span></td></tr><tr><td><span class="cl">P1</span></td><td><span class="cl"><code>h5</code></span></td><td><span class="cl">否，下期立项</span></td><td><span class="cl">横版 16:9 布局 + 指针输入 + 8 语言</span></td></tr><tr><td><span class="cl">P2</span></td><td><span class="cl"><code>steam</code></span></td><td><span class="cl"><strong>否，仅冻结规范</strong></span></td><td><span class="cl">无代码、无美术产出</span></td></tr></tbody></table>
+<p><strong>【冻结边界】</strong>：定义：P2 虽然不排期，但有一批约束<strong>现在不遵守、以后就要重做</strong>，这批约束即刻生效、纳入 P0 验收。</p>
+<table><thead><tr><th><span class="cl">必须现在做到</span></th><th><span class="cl">具体要求</span></th><th><span class="cl">现在不做的代价</span></th></tr></thead><tbody><tr><td><span class="cl">平台配置表结构</span></td><td><span class="cl"><code>platforms.csv</code> 四行写满，<code>steam</code> 行 <code>enabled=false</code></span></td><td><span class="cl">以后改表结构，读表逻辑与全部存档字段跟着改</span></td></tr><tr><td><span class="cl">道具来源参数</span></td><td><span class="cl"><code>useTimerReset</code> / <code>useQuickBelt</code> / 复活 / 结算翻倍的签名即带 <code>source</code>，P0 只传 <code>ad</code></span></td><td><span class="cl">以后改签名，牵连 06 全部调用点与打点</span></td></tr><tr><td><span class="cl">美术母版 4×</span></td><td><span class="cl">每件按 4× 保存母版，交付程序仍为 2×，母版不进包</span></td><td><span class="cl">以后 56 张只能重画，找不回 4× 原稿</span></td></tr><tr><td><span class="cl">横版背景构图</span></td><td><span class="cl">出图按 2520×1080 左右展开，不用竖版旋转或裁切</span></td><td><span class="cl">以后重画背景，且旧图报废</span></td></tr><tr><td><span class="cl">UI 锚点</span></td><td><span class="cl">百分比锚点，禁止绝对屏幕坐标</span></td><td><span class="cl">横版上线时全部 UI 重排</span></td></tr><tr><td><span class="cl">文案 key 化</span></td><td><span class="cl">全部文案走 i18n key，代码里不出现中文字面量</span></td><td><span class="cl">以后全量替换 + 全流程回归</span></td></tr><tr><td><span class="cl">存档字段预留</span></td><td><span class="cl">存档结构预留 <code>version</code> 与 <code>cloud_sync</code> 字段</span></td><td><span class="cl">以后做云存档要迁移历史存档</span></td></tr></tbody></table>
+<table><thead><tr><th><span class="cl">P2 才做</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">2× 图集导出、4096 图集、mipmap</span></td><td><span class="cl">等 P2 启动再跑导出管线，现在只留 4× 源稿</span></td></tr><tr><td><span class="cl">云存档接入、离线合并</span></td><td><span class="cl">需要 Steamworks SDK，现在只留字段</span></td></tr><tr><td><span class="cl">手柄映射、悬停信息条、键位提示 UI</span></td><td><span class="cl">现在只在文档定义，不实现</span></td></tr><tr><td><span class="cl">买断、DLC、成就、创意工坊</span></td><td><span class="cl">商业模型未定，不进 P0/P1</span></td></tr><tr><td><span class="cl">Steam Deck 16:10 安全框</span></td><td><span class="cl">依赖 P2 实机验证</span></td></tr></tbody></table>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>P2 条目一律不计入 P0 工时、包体预算与验收清单。评审时看到 <code>P2</code> 标记即视为「本期不实现」。</div><div class="num"><span class="no">2.</span>上表「必须现在做到」的七项，纳入 P0 的代码评审与美术交付检查；任一项缺失，视为 P0 未完成。</div><div class="num"><span class="no">3.</span>语言集不属 P2 独有：8 种语言在 P1 就要全部可切，P2 只是复用同一套 key 与字体，不额外产出。</div></div>
+<p><strong>【P2 启动条件】</strong>：定义：由数据与商务触发，不由文档完成度触发。四条同时满足才立项。</p>
+<table><thead><tr><th><span class="cl">条件</span></th><th><span class="cl">阈值</span></th><th><span class="cl">判定方式</span></th></tr></thead><tbody><tr><td><span class="cl">P1 横版已上线观察</span></td><td><span class="cl">≥1 个月</span></td><td><span class="cl">上线日期</span></td></tr><tr><td><span class="cl">横版体验不劣于竖版</span></td><td><span class="cl">次留 ≥竖版 80%，单局时长 ≥竖版 90%</span></td><td><span class="cl">分端打点</span></td></tr><tr><td><span class="cl">商务侧确认</span></td><td><span class="cl">Steam 商店页已开或发行商签约</span></td><td><span class="cl">商务确认</span></td></tr><tr><td><span class="cl">美术完成度</span></td><td><span class="cl">正式资源 ≥70%，4× 源稿齐全</span></td><td><span class="cl">09 资源清单核对</span></td></tr></tbody></table>
+<p>立项后 P2 内部顺序固定为：手柄与悬停 → 云存档 → 买断与成就 → Steam Deck 适配。前一项不验收不进下一项。</p>
+<h2 id="sec6">6.交互与体验设计</h2>
+<p><strong>视觉改动</strong>：</p>
+<ul class="bul"><li>横版鼠标有指针，需补「原料/甜品名 + 工序」悬停条；触摸端不出现该元素。（悬停条 P2，P1 只做指针点击）</li><li>横版可点区域不小于 44×44；48×48 为 P2 建议值。</li><li>键位提示只在 P2 首次进入时显示一次，可在设置里永久关闭。</li><li>Steam Deck 1280×800（16:10）：按 16:10 安全框裁切，UI 用锚点自适应，不额外做一套布局。（P2）</li></ul>
+<p><strong>交互改动</strong>：</p>
+<ul class="bul"><li>触摸端的「拖到垃圾桶」在鼠标端保留拖拽，同时提供 Delete 快捷键。（P2 补快捷键，P1 仅拖拽）</li><li>横版把道具入口收进顶栏，竖版仍在底部台面右侧，不改变触发逻辑。</li></ul>
+<p><strong>反馈机制</strong>：</p>
+<p><span class="cb on">☑</span>动效：按平台分档，P2 高档、P1 中档、P0 低档</p>
+<p><span class="cb on">☑</span>音效：P2 用 ogg 全码率，P0 / P1 用压缩 mp3</p>
+<p><span class="cb">☐</span>震动：仅移动端保留，手柄震动属 P2</p>
+<p><span class="cb on">☑</span>高亮提示：两版一致，不因布局改变状态表达</p>
+<h2 id="sec7">7.异常与边界处理</h2>
+<p><strong>比例异常</strong>：4:3、5:4 等非主流比例走 letterbox 黑边，不拉伸画面；超宽屏把 L1 居中，两侧只延展背景。</p>
+<p><strong>窗口异常</strong>：用户把窗口拖到小于 1280×720 时锁定最小尺寸并提示，不允许出现 UI 重叠。</p>
+<p><strong>存档异常</strong>：P2 的 Steam 离线存档以本地为准，联网后按时间戳合并；同关卡冲突保留两份，不静默覆盖。P0 / P1 只需保证存档结构带 <code>version</code> 与 <code>cloud_sync</code> 字段（见 5.8）。</p>
+<p><strong>网络异常</strong>：海外首包控制在 15MB 内，其余资源按关按需下载；下载失败回退代码绘制，不阻断进关。</p>
+<p><strong>语言异常</strong>：缺 key 回落并打点；某语言文本溢出安全框时，该语言标记为待修，不阻塞其他语言上线。</p>
+<h2 id="sec8">8.关联系统</h2>
+<ul class="bul"><li>核心玩法循环与传送带（01）：布局不变量</li><li>四工作台与两圈火候（02）：台面尺寸随带子缩放</li><li>订单生成与顾客耐心（03）：订单卡两版尺寸</li><li>容器投递与订单绑定（04）：底部台面在横版落底栏</li><li>失败判定与复活（05）：按平台分支的复活来源</li><li>局内道具与结算流程（06）：<code>source</code> 参数（现在就要）与 P2 加成分支</li><li>新手教程与引导（07）：键鼠提示与文案</li><li>配置表设计与数据校验（08）：<code>platforms.csv</code> 四行与非 P0 行开关</li><li>国风甜品美术与音效资源需求（09）：横版背景（P1）与 2× 倍率（P2）</li></ul>
+<h2 id="sec9">9.配置</h2>
+<p>新增 <code>platforms.csv</code>，一行一个平台，<strong>四行现在就写满</strong>。</p>
+<table><thead><tr><th><span class="cl">列</span></th><th><span class="cl">类型</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl"><code>id</code></span></td><td><span class="cl">string</span></td><td><span class="cl"><code>wxs</code> / <code>dys</code> / <code>h5</code> / <code>steam</code></span></td></tr><tr><td><span class="cl"><code>phase</code></span></td><td><span class="cl">enum</span></td><td><span class="cl"><code>P0</code> / <code>P1</code> / <code>P2</code>，决定本构建是否加载该行</span></td></tr><tr><td><span class="cl"><code>orientation</code></span></td><td><span class="cl">enum</span></td><td><span class="cl"><code>portrait</code> / <code>landscape</code></span></td></tr><tr><td><span class="cl"><code>base_width</code> / <code>base_height</code></span></td><td><span class="cl">int</span></td><td><span class="cl">1080/1920 或 1920/1080</span></td></tr><tr><td><span class="cl"><code>safe_width</code> / <code>safe_height</code></span></td><td><span class="cl">int</span></td><td><span class="cl">L1 尺寸</span></td></tr><tr><td><span class="cl"><code>art_variant</code></span></td><td><span class="cl">string</span></td><td><span class="cl"><code>base</code> / <code>landscape</code> / <code>hd</code></span></td></tr><tr><td><span class="cl"><code>input_profile</code></span></td><td><span class="cl">string</span></td><td><span class="cl"><code>touch</code> / <code>pointer</code> / <code>kbm</code></span></td></tr><tr><td><span class="cl"><code>monetization</code></span></td><td><span class="cl">enum</span></td><td><span class="cl"><code>ads</code> / <code>premium</code> / <code>none</code></span></td></tr><tr><td><span class="cl"><code>lang_set</code></span></td><td><span class="cl">string</span></td><td><span class="cl"><code>zh_cn</code> / <code>full</code></span></td></tr></tbody></table>
+<p><code>enabled</code> 由 <code>phase</code> 派生，不单独存字段：构建时注入的目标平台必须 <code>phase</code> 与构建目标一致，其余行只读不加载。</p>
+<p><strong>校验规则</strong>（并入 <code>npm run validate:data</code>）：</p>
+<div class="nums"><div class="num"><span class="no">1.</span><code>orientation = landscape</code> 时 <code>base_width &gt; base_height</code>，反之亦然。</div><div class="num"><span class="no">2.</span><code>art_variant</code> 必须能在 <code>art_map.variant</code> 的取值集合里找到。</div><div class="num"><span class="no">3.</span><code>monetization = premium</code> 的平台不得引用任何 <code>powerup.ad.*</code> 文案 key。</div><div class="num"><span class="no">4.</span><code>safe_width / safe_height</code> 必须小于等于基准画布，且比例与基准一致。</div><div class="num"><span class="no">5.</span>四个平台的 <code>id</code> 唯一、<code>phase</code> 唯一且必须为 <code>P0</code> / <code>P1</code> / <code>P2</code> 各一行，缺 <code>wxs</code> 时警告。</div><div class="num"><span class="no">6.</span><strong>P2 行的字段必须填齐</strong>，允许不实现，但不允许留空——空字段是 P2 启动时返工的主因。</div></div>
+<h2 id="sec10">10.GM工具</h2>
+<ul class="bul"><li>平台切换：不改包，热切 <code>platforms.csv</code> 预览四端布局。</li><li>安全框叠加：一键显示 L1 / L2 / L3 边界。</li><li>分辨率模拟：1280×720 / 1920×1080 / 2560×1440 / 3440×1440 / 1280×800 五档。</li><li>语言溢出检查：按 1.4× 膨胀渲染最长文案，溢出项标红。</li><li>布局自检：列出所有越出 L1 的交互元素坐标。</li></ul>
+<h2 id="sec11">11.资源需求</h2>
+<p>资源按期次拆开，<strong>P2 行本期不产出</strong>。</p>
+<table><thead><tr><th><span class="cl">类别</span></th><th><span class="cl">需求量</span></th><th><span class="cl">期次</span></th><th><span class="cl">备注</span></th></tr></thead><tbody><tr><td><span class="cl">横版背景</span></td><td><span class="cl">3</span></td><td><span class="cl">P1</span></td><td><span class="cl">三关各一，2520×1080，左右展开构图</span></td></tr><tr><td><span class="cl">横版装饰件</span></td><td><span class="cl">8</span></td><td><span class="cl">P1</span></td><td><span class="cl">两侧货架、窗棂、灯笼、招牌</span></td></tr><tr><td><span class="cl">横版 UI 布局</span></td><td><span class="cl">1 套</span></td><td><span class="cl">P1</span></td><td><span class="cl">顶栏、订单栏（700×230 竖排）、底栏</span></td></tr><tr><td><span class="cl">多语言字体</span></td><td><span class="cl">8 套</span></td><td><span class="cl">P1 全量</span></td><td><span class="cl">h5 就要 8 语言，P2 直接复用，不额外产出</span></td></tr><tr><td><span class="cl">4× 源稿</span></td><td><span class="cl">43 套</span></td><td><span class="cl">P0 就要按 4× 出</span></td><td><span class="cl">与 09 同数量，只是倍率提高；构建期导出 1×</span></td></tr><tr><td><span class="cl">悬停信息条</span></td><td><span class="cl">1</span></td><td><span class="cl">P2</span></td><td><span class="cl">Steam 专用</span></td></tr><tr><td><span class="cl">2× 图集导出管线</span></td><td><span class="cl">1</span></td><td><span class="cl">P2</span></td><td><span class="cl">现在只留 4× 源稿，不建管线</span></td></tr><tr><td><span class="cl">平台图标</span></td><td><span class="cl">4</span></td><td><span class="cl">P0 出 2（微信 / 抖音），P1 出 h5，P2 出 Steam</span></td><td><span class="cl">启动页与设置页</span></td></tr></tbody></table>
+<h2 id="sec12">12.打点需求</h2>
+<p>通用参数新增：<code>platform</code>、<code>orientation</code>、<code>resolution</code>、<code>input_type</code>、<code>lang</code>。</p>
+<table><thead><tr><th><span class="cl">界面名称</span></th><th><span class="cl">界面</span></th><th><span class="cl">具体需求</span></th></tr></thead><tbody><tr><td><span class="cl">启动</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 平台启动。</span><span class="cl">a. 上报时机：配置装载完成时。</span><span class="cl">b. 事件名：<code>platform_start</code></span><span class="cl">附带：<code>platform</code>、<code>art_variant</code>、<code>resolution</code>。</span></td></tr><tr><td><span class="cl">布局</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 布局溢出。</span><span class="cl">a. 上报时机：进关自检发现交互元素越出 L1。</span><span class="cl">b. 事件名：<code>layout_overflow</code></span><span class="cl">附带：<code>element</code>、<code>x</code>、<code>y</code>、<code>orientation</code>。</span><span class="cl">2. 分辨率回落。</span><span class="cl">a. 上报时机：窗口比例不受支持走 letterbox 时。</span><span class="cl">b. 事件名：<code>resolution_fallback</code></span><span class="cl">附带：<code>window_ratio</code>。</span></td></tr><tr><td><span class="cl">局内</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 广告不可用。</span><span class="cl">a. 上报时机：<code>source=ad</code> 但平台无广告。</span><span class="cl">b. 事件名：<code>ad_unavailable</code></span><span class="cl">附带：<code>powerup</code>、<code>platform</code>。</span></td></tr></tbody></table>
+<div class="end">NO CONTENTS BELOW THIS AREA</div>
+</article>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  var heads=links.map(function(a){return document.getElementById(a.dataset.id);}).filter(Boolean);
+  if(!heads.length) return;
+  function onScroll(){
+    var y=window.scrollY+120, cur=heads[0];
+    heads.forEach(function(h){ if(h.offsetTop<=y) cur=h; });
+    links.forEach(function(a){ a.classList.toggle('active', a.dataset.id===cur.id); });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+})();
+</script>
+</body>
+</html>

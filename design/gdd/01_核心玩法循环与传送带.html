@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【TC】核心玩法循环与传送带</title>
+<style>
+:root{
+  --ink:#1f2329; --sub:#646a73; --hint:#8f959e;
+  --line:#dee0e3; --line-soft:#eff0f1; --head:#f2f3f5;
+  --blue:#3370ff; --red:#e33d3d; --bg:#f2f3f5;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.page{
+  max-width:940px; margin:28px auto 80px; background:#fff;
+  border-radius:8px; padding:56px 72px 72px;
+  box-shadow:0 1px 4px rgba(31,35,41,.08);
+}
+h1.title{font-size:28px; line-height:1.45; font-weight:700; margin:0 0 10px; letter-spacing:.2px}
+.meta{font-size:13px; color:var(--hint); margin:0 0 34px; padding-bottom:18px; border-bottom:1px solid var(--line-soft)}
+.meta span+span::before{content:" ｜ "; color:#c9cdd4}
+h2{font-size:22px; font-weight:700; line-height:1.5; margin:38px 0 14px; scroll-margin-top:24px}
+h3{font-size:17px; font-weight:700; line-height:1.6; margin:26px 0 10px; scroll-margin-top:24px}
+h4{font-size:15px; font-weight:700; line-height:1.6; margin:20px 0 8px}
+p{margin:10px 0}
+ul.bul{margin:8px 0; padding:0; list-style:none}
+ul.bul li{position:relative; padding-left:1.05em; margin:4px 0}
+ul.bul li::before{content:"·"; position:absolute; left:.25em; color:var(--ink); font-weight:700}
+ul.bul ul.bul li::before{content:"·"; color:var(--sub)}
+ul.bul ul.bul{margin:2px 0 2px 1.05em}
+.nums{margin:8px 0}
+.num{position:relative; padding-left:1.15em; margin:5px 0}
+.num>.no{position:absolute; left:0; color:var(--ink)}
+.num.sub{color:var(--ink)}
+.num.sub>.no{color:var(--sub)}
+.note{color:var(--hint); font-size:13.5px; margin:8px 0; padding-left:2px}
+hr{border:0; border-top:1px solid var(--line-soft); margin:22px 0}
+strong{font-weight:600}
+.hl{color:var(--red)!important; font-weight:600}
+mark.yhl{
+  background:#fff3a8; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+mark.rhl{
+  background:#ffd5d5; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+del{color:#8f959e; text-decoration:line-through; text-decoration-thickness:1px}
+code{
+  background:#f5f6f7; border-radius:3px; padding:1px 5px; font-size:13px;
+  overflow-wrap:anywhere; word-break:break-all;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+a{color:var(--blue); text-decoration:none}
+a:hover{text-decoration:underline}
+.cb{color:#8f959e; font-size:15px}
+.cb.on{color:var(--blue)}
+table{width:100%; border-collapse:collapse; margin:12px 0 22px; font-size:14px; table-layout:auto}
+th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; line-height:1.7; overflow-wrap:anywhere; word-break:break-word}
+th{background:var(--head); font-weight:600; color:var(--ink); white-space:nowrap}
+tbody tr:hover{background:#fafbfc}
+.table-wrap{overflow-x:auto; margin:12px 0 22px; padding-bottom:2px}
+.table-wrap table{margin:0}
+table.wide{font-size:13.5px}
+table.wide th{white-space:normal; line-height:1.5}
+table.wide th,table.wide td{padding:8px 10px}
+.cl{display:block}
+.ind1{display:block; padding-left:1.2em}
+.end{
+  margin-top:26px; padding-top:12px; border-top:2px solid var(--red);
+  color:var(--red); font-weight:700; letter-spacing:.4px;
+}
+.fig{margin:20px 0 6px; padding:4px 0; overflow-x:auto}
+.fig svg{width:100%; height:auto; display:block}
+.figcap{color:var(--hint); font-size:13px; margin:0 0 20px; text-align:center}
+pre.code{
+  background:#f5f6f7; border-radius:4px; padding:12px 14px; overflow-x:auto;
+  font-size:13px; line-height:1.6; margin:12px 0 18px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+.toc{
+  position:fixed; top:96px; right:max(20px, calc((100vw - 940px)/2 - 186px));
+  width:170px; font-size:13px; color:var(--hint);
+}
+.toc .t{font-weight:600; color:var(--sub); margin-bottom:8px}
+.toc a{display:block; color:var(--sub); padding:3px 0 3px 10px; border-left:2px solid var(--line); line-height:1.5}
+.toc a:hover{color:var(--blue); border-color:var(--blue); text-decoration:none}
+.toc a.active{color:var(--blue); border-color:var(--blue); font-weight:600}
+@media (max-width:1360px){.toc{display:none}}
+@media (max-width:720px){
+  .page{margin:0; border-radius:0; padding:28px 20px 56px}
+  h1.title{font-size:23px} h2{font-size:19px} h3{font-size:16px}
+  table{font-size:13px} th,td{padding:7px 8px}
+}
+@media print{
+  body{background:#fff}
+  .page{box-shadow:none; margin:0; max-width:none; padding:0}
+  .toc{display:none}
+  h2,h3{break-after:avoid}
+  table,tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<nav class="toc"><div class="t">目录</div><a href="#sec1" data-id="sec1">1.变更记录</a><a href="#sec2" data-id="sec2">2.项目背景</a><a href="#sec3" data-id="sec3">3.方案概述</a><a href="#sec4" data-id="sec4">4.功能流程设计</a><a href="#sec5" data-id="sec5">5.规则定义</a><a href="#sec6" data-id="sec6">6.交互与体验设计</a><a href="#sec7" data-id="sec7">7.异常与边界处理</a><a href="#sec8" data-id="sec8">8.关联系统</a><a href="#sec9" data-id="sec9">9.配置</a><a href="#sec10" data-id="sec10">10.GM工具</a><a href="#sec11" data-id="sec11">11.资源需求</a><a href="#sec12" data-id="sec12">12.打点需求</a><a href="#sec13" data-id="sec13">13.多端适配</a></nav>
+<article class="page">
+<h1 class="title">【TC】核心玩法循环与传送带</h1>
+<div class="meta"><span>嘻嘻</span><span>2026年12月02日 创建</span></div>
+<div class="note">本文依据当前工程实现（commit <code>c601b28</code>）重写，规则与数值以 <code>assets/scripts/domain</code> 为准。</div>
+<h2 id="sec1">1.变更记录</h2>
+<table><thead><tr><th><span class="cl">版本</span></th><th><span class="cl">作者</span></th><th><span class="cl">日期</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">V1.0</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">创建文档，按现有实现重写传送带与核心循环规范</span></td></tr><tr><td><span class="cl">V1.1</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">增加多端适配：平台矩阵、横版布局与按平台分支的规则（见 10）</span></td></tr><tr><td><span class="cl">V1.2</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">明确平台分期：本期仅竖屏两端，海外 H5 为下一期，Steam 规范冻结不排期</span></td></tr></tbody></table>
+<h2 id="sec2">2.项目背景</h2>
+<p><strong>模块/系统</strong>：主玩法_传送带与出餐循环。</p>
+<p><strong>当前现状</strong>：</p>
+<ul class="bul"><li>方形闭环带共 14 格，转速 0.07 圈/秒，一圈约 14.3 秒；只有投料口（相位 0）与出餐口（相位 0.5）两个端口。</li><li>带内侧四角各有一张工作台，相位分别为 0.125 / 0.375 / 0.625 / 0.875，每张台只处理带子挨着自己的 2 格（存取区，台相位 ±1 格）。</li><li>玩家可执行四类操作：投小料、投容器、点台上成品回带、点焦掉甜品清槽；带上的物品可拖到右下角垃圾桶丢弃。</li><li>出餐口只结算 <code>complete=true</code> 的成品；成品对应订单已错过时在该格作废，计入 <code>droppedFromBelt</code>。</li></ul>
+<p><strong>问题/机会点</strong>：</p>
+<ul class="bul"><li>存取区在画面上只靠一层暖色底区分，新玩家容易把料投在离台很远的位置，等一圈才发现没被收走（第 3 关机器人打空时间由 178 秒升至 228 秒，主因是「容器上台前不收料」后多看一圈）。</li><li>成品点回带子时若落点进入出餐口格，会表现为「点一下直接提交」；现用 <code>placeInZone</code> 限死 ±1 格规避，但落点仍缺可见提示。</li><li>带满后没有任何可被接收的物品、台上也无在制时，3 秒硬判负；玩家难以在 3 秒内理解「哪一件是垃圾」。</li></ul>
+<p><strong>目标</strong>：</p>
+<ul class="bul"><li>体验目标：让玩家在第一次投料前就能看懂「料要在哪一段才被吃」「成品要走一段才结算」。</li><li>数据目标：观察单局人均投料次数、单局丢弃次数、堵带判负率、第一关流失率。</li></ul>
+<h2 id="sec3">3.方案概述</h2>
+<h3>3.1核心思路</h3>
+<p>在开局与每次投料成功后，对存取区、两个端口与落点做可视强化；本次不做线上 AB，分组仅用于对照当前原型与定稿口径，传送带转速、格数、端口相位三组底层参数保持不变。</p>
+<table><thead><tr><th><span class="cl">什么功能</span></th><th><span class="cl">干了什么</span></th><th><span class="cl">具体内容</span></th></tr></thead><tbody><tr><td><span class="cl">主玩法_传送带</span></td><td><span class="cl">体验_路径可视化</span></td><td><span class="cl">14 格轨迹 + 投料口/出餐口标注 + 四段存取区暖色底</span></td></tr><tr><td><span class="cl">主玩法_投料</span></td><td><span class="cl">体验_接收反馈</span></td><td><span class="cl">料进入存取区被收走时给一次吸附与音效；未收走时给一次「继续转」提示</span></td></tr><tr><td><span class="cl">主玩法_成品回带</span></td><td><span class="cl">规则_落点约束</span></td><td><span class="cl">成品只落在本台存取区 ±1 格，区域占满时向外逐格放宽到 7 格</span></td></tr><tr><td><span class="cl">主玩法_堵带</span></td><td><span class="cl">规则_失败兜底</span></td><td><span class="cl">硬死锁 3 秒、软死锁 32 秒两级判定</span></td></tr></tbody></table>
+<h3>3.2基线版本</h3>
+<p>当前实现即底板：14 格、0.07 圈/秒、双端口、四台存取区 ±1 格、成品点回带、垃圾拖动丢弃，无额外路径引导。</p>
+<h3>3.3方案分组</h3>
+<table><thead><tr><th><span class="cl">分组</span></th><th><span class="cl">实验ID</span></th><th><span class="cl">方案</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">—</span></td><td><span class="cl">仅暖色底标出存取区，端口以文字标注</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td><td><span class="cl"><strong class="hl">存取区分段编号＋料被收走时的吸附反馈＋成品落点预览，底层数值不变</strong></span></td></tr></tbody></table>
+<h3>3.4应用范围</h3>
+<table><thead><tr><th colspan="2"><span class="cl">用户类型</span></th><th colspan="2"><span class="cl">平台</span></th></tr></thead><tbody><tr><td><span class="cl"><span class="cb on">☑</span> 新增用户</span></td><td><span class="cl"><span class="cb on">☑</span> 活跃用户</span></td><td><span class="cl"><span class="cb on">☑</span> 微信小游戏（P0）</span></td><td><span class="cl"><span class="cb on">☑</span> 抖音小游戏（P0）</span></td></tr><tr><td><span class="cl"><span class="cb on">☑</span> 回流用户</span></td><td>&nbsp;</td><td><span class="cl"><span class="cb on">☑</span> 海外 H5（P1）</span></td><td><span class="cl">◐ Steam（P2）</span></td></tr></tbody></table>
+<div class="note"><span class="cb on">☑</span> = 已排期（P0 本期 / P1 下一期）；◐ = 规范已定义、不排研发排期（P2）。期次定义见 10 号文档 5.8 节。</div>
+<h2 id="sec4">4.功能流程设计</h2>
+<h3>4.1流程描述</h3>
+<p><strong>入口条件</strong>：玩家进入任意关卡，<code>LevelSession</code> 处于 <code>playing</code>，且订单槽至少有一张订单。</p>
+<p><strong>核心流程</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>玩家点底部小料或容器，物品进入投料口格（相位 0）。</div><div class="num"><span class="no">2.</span>带子按 0.07 圈/秒推进；物品依次经过 0.125 / 0.375 / 0.625 / 0.875 四个存取区。</div><div class="num"><span class="no">3.</span>容器抵达「这道甜品所属台」的存取区且该台有空槽时被收上台；其他台放行。</div><div class="num"><span class="no">4.</span>台上已有容器时，小料抵达存取区才可能被收：正等这一味则直接下锅，否则进料槽备着。</div><div class="num"><span class="no">5.</span>料齐且火候回到 50，槽位转 <code>ready</code>，圆心显示 √；玩家点击成品，成品落回本台存取区。</div><div class="num"><span class="no">6.</span>成品转到出餐口（相位 0.5）自动结算，按当前耐心比例计价并加钱。</div></div>
+<p><strong>结束/结算流程</strong>：</p>
+<ul class="bul"><li>收入 ≥ 本关 <code>target_money</code> 时立即判胜，剩余在途物品不再结算。</li><li>菜单耗尽、无在场订单且未达标时判 <code>TargetMissed</code>。</li><li>带满且 3 秒无任何可推进项时判 <code>BeltDeadlock</code>；带满且 32 秒无进展同样判负。</li></ul>
+<p><strong>退出与中断</strong>：</p>
+<ul class="bul"><li>切后台或退出关卡时暂停时钟，带子与火候停止推进，恢复后从原相位继续。</li><li>单局结束时不补播任何在途反馈，成品与料随场景回收。</li><li>强退不保存局内进度，重进从本关开头开始。</li></ul>
+<h3>4.2流程图</h3>
+<div class="fig"><svg viewBox="0 0 880 360" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ah1" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#8f959e"/>
+    </marker>
+  </defs>
+  <rect x="24" y="40" width="150" height="52" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="99" y="63" text-anchor="middle" font-size="13" fill="#1f2329">投料口（相位 0）</text>
+  <text x="99" y="80" text-anchor="middle" font-size="12" fill="#646a73">小料 / 容器</text>
+  <line x1="174" y1="66" x2="232" y2="66" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah1)"/>
+  <rect x="232" y="40" width="150" height="52" rx="9" fill="#f2f7ff" stroke="#a9c4ff"/>
+  <text x="307" y="63" text-anchor="middle" font-size="13" fill="#1f2329">存取区（±1 格）</text>
+  <text x="307" y="80" text-anchor="middle" font-size="12" fill="#646a73">四角各一段</text>
+  <line x1="382" y1="66" x2="440" y2="66" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah1)"/>
+  <polygon points="515,32 590,66 515,100 440,66" fill="#fff" stroke="#3370ff"/>
+  <text x="515" y="62" text-anchor="middle" font-size="12" fill="#1f2329">该台有空槽</text>
+  <text x="515" y="78" text-anchor="middle" font-size="12" fill="#1f2329">且属本台</text>
+  <line x1="590" y1="66" x2="648" y2="66" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah1)"/>
+  <text x="619" y="58" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">是</text>
+  <rect x="648" y="40" width="200" height="52" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="748" y="63" text-anchor="middle" font-size="13" fill="#1f2329">上台 → 逐味加料 → 火候</text>
+  <text x="748" y="80" text-anchor="middle" font-size="12" fill="#646a73">料齐回 50 即 ready</text>
+  <path d="M748 92 L748 162 L518 162" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah1)"/>
+  <text x="640" y="155" text-anchor="middle" font-size="12" fill="#8f959e" style="paint-order:stroke;stroke:#fff;stroke-width:3">点击成品</text>
+  <rect x="318" y="136" width="200" height="52" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="418" y="159" text-anchor="middle" font-size="13" fill="#1f2329">落回本台存取区</text>
+  <text x="418" y="176" text-anchor="middle" font-size="12" fill="#646a73">±1 格内最近空格</text>
+  <path d="M318 162 L150 162 L150 208" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah1)"/>
+  <rect x="60" y="208" width="180" height="52" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="150" y="231" text-anchor="middle" font-size="13" fill="#1f2329">继续随带前进</text>
+  <text x="150" y="248" text-anchor="middle" font-size="12" fill="#646a73">约 3.6～9.2 秒</text>
+  <path d="M240 234 L330 234" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah1)"/>
+  <rect x="330" y="208" width="200" height="52" rx="9" fill="#f2f7ff" stroke="#a9c4ff"/>
+  <text x="430" y="231" text-anchor="middle" font-size="13" fill="#1f2329">出餐口（相位 0.5）</text>
+  <text x="430" y="248" text-anchor="middle" font-size="12" fill="#646a73">匹配订单则结算</text>
+  <path d="M530 234 L600 234" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah1)"/>
+  <rect x="600" y="208" width="240" height="52" rx="9" fill="#fff" stroke="#c9cdd4"/>
+  <text x="720" y="231" text-anchor="middle" font-size="13" fill="#1f2329">订单完成 → 按耐心计价</text>
+  <text x="720" y="248" text-anchor="middle" font-size="12" fill="#646a73">订单已错过则作废</text>
+  <rect x="440" y="106" width="130" height="20" rx="6" fill="#f5f6f7" stroke="#dee0e3"/>
+  <text x="505" y="120" text-anchor="middle" font-size="11" fill="#646a73">否：继续转一圈</text>
+  <line x1="515" y1="100" x2="515" y2="106" stroke="#8f959e" stroke-width="1.2" marker-end="url(#ah1)"/>
+  <path d="M440 116 L220 116 L220 208" fill="none" stroke="#8f959e" stroke-width="1.4" marker-end="url(#ah1)"/>
+</svg></div>
+<div class="figcap">图 4-1　传送带主循环与两个端口</div>
+<h2 id="sec5">5.规则定义</h2>
+<h3>5.1格位与相位</h3>
+<p><strong>【格位】</strong>：定义：带子均分为 14 格，第 i 格相位 = i / 14。投料口固定为相位 0，出餐口固定为相位 0.5；两者各占 1 格，不与其他格重叠。带子上的物品随 <code>phase</code> 单调递增，越过 1 后回到 0。</p>
+<p><strong>关键状态</strong>：<code>belt.phase</code>、14 个 <code>occupied</code> 标记、每格 <code>BeltItem</code>。状态随本局保存，结算或重开时清空。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>物品每帧按 <code>phase += 0.07 × dt</code> 推进，加速道具生效时系数为 2。</div><div class="num"><span class="no">2.</span>投料口有物品时拒绝再次投放，返回 <code>input_busy</code>，不消耗原料。</div><div class="num"><span class="no">3.</span>出餐口只处理 <code>complete=true</code> 的容器；未做好的成品经过时放行。</div></div>
+<h3>5.2存取区</h3>
+<p><strong>【存取区】</strong>：定义：以工作台相位为中心、前后各 1 格的范围，共 2 格。容器、小料被收上台与成品落回带子，三件事都只在该范围内成立；范围外的同类物品一律放行。</p>
+<ul class="bul"><li>算什么：容器与台相位一致且空槽可用；小料在范围内且台上已有容器；成品落点在该范围内。</li><li>不算什么：容器属于别的台、台上无空槽、台上无容器时的小料、范围外的成品落点。</li></ul>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>容器进入范围：<code>dish.station === station.role</code> 且 <code>canAcceptContainer</code> 为真时收上台，否则继续转。</div><div class="num"><span class="no">2.</span>小料进入范围：<code>hasWorkingContainer</code> 为假时一律不收；为真时按 5.3 的顺序判定下锅或进料槽。</div><div class="num"><span class="no">3.</span>成品落点：<code>placeInZone</code> 在 ±1 格内找最近空格；两格都占时 <code>halfSlots</code> 由 1 递增到 7；整条带满则返回 <code>no_room</code>，成品留在台上。</div></div>
+<h3>5.3投料与在途上限</h3>
+<p><strong>【本关用得到】</strong>：定义：某原料出现在本关 <code>menu</code> 任一甜品的 <code>sequence</code> 中，或为其切配前的原始原料。用于判断底部小料是否可点；不满足时按钮置灰，点击返回 <code>no_order</code>。</p>
+<p><strong>关键状态</strong>：同种小料在带数量、每道甜品在途份数、<code>inFlightDishCount</code>、<code>orderCountOf</code>。随本局保存。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>同种小料在带数量 ≥ 2 时拒绝投放（<code>enough_on_belt</code>）。</div><div class="num"><span class="no">2.</span>同一道甜品在途份数 ≥ 2，或 ≥ 当前该甜品在场订单数时，拒绝再投该甜品容器。</div><div class="num"><span class="no">3.</span>在场订单为 0 时，任何投料都返回 <code>no_order</code>。</div></div>
+<h3>5.4丢弃</h3>
+<p><strong>规则定义</strong>：</p>
+<p><strong>【拖动丢弃】</strong>：定义：按住带上任意一件物品拖到右下角垃圾桶并松手，按物品实例定位移除；拖动期间带子继续转，不按格子定位。</p>
+<ul class="bul"><li>算什么：拖动起点命中物品、松手点落在垃圾桶外扩一圈的命中区内。</li><li>不算什么：点击垃圾桶（走自动挑一件）、拖到其他区域、物品已被工作台收走。</li></ul>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>自动挑一件的优先级：订单已错过的成品 → 任意成品 → 最旧的小料 → 容器。</div><div class="num"><span class="no">2.</span>拖动丢弃成功计 1 次 <code>playerDiscards</code>；未命中不计。</div><div class="num"><span class="no">3.</span>丢弃不返还任何资源，不产生收入。</div></div>
+<h2 id="sec6">6.交互与体验设计</h2>
+<p><strong>视觉改动</strong>：</p>
+<ul class="bul"><li>带子轨迹按 14 格等分绘制，投料口与出餐口各有一个固定标签，标签不随带子转动。</li><li>四段存取区铺一层暖色底（<code>stationZonePoints</code>），透明度不高于 0.18，保证料块与容器仍清晰。</li><li>料进入存取区被收走时，给 120 毫秒吸附位移＋一次短音效；未被收走时不加任何否定提示，避免误判为失败。</li><li>成品点回带子时在落点画一次 200 毫秒的圆环预览，再淡出；不附加发光、光晕或扫光。</li><li>本关用不到的台在台面写「本关不用」，用不到的小料在底部置灰。</li></ul>
+<p><strong>交互改动</strong>：</p>
+<ul class="bul"><li>底部小料点击即投，不做拖拽；容器点击即投，不做长按选择。</li><li>垃圾桶支持点击与拖入两种入口，拖入命中区比图标外扩 1 圈，避免松手偏差。</li><li>投料失败时按钮给一次 100 毫秒回弹，不弹窗、不打断操作。</li></ul>
+<p><strong>反馈机制</strong>：</p>
+<p><span class="cb on">☑</span>动效：料块吸附、容器上台、成品落点圆环、飘字收入。</p>
+<p><span class="cb on">☑</span>音效：投料、吸附、出餐、丢弃、堵带警告，遵循项目音效开关。</p>
+<p><span class="cb">☐</span>震动</p>
+<p><span class="cb on">☑</span>高亮提示：可投小料描边、存取区暖色底、垃圾桶拖入高亮。</p>
+<h2 id="sec7">7.异常与边界处理</h2>
+<p><strong>网络异常</strong>：本玩法为纯本地结算，断网/弱网不影响投料、制作与交付；广告与内购相关入口按各自降级策略处理。</p>
+<p><strong>功能异常</strong>：美术资源缺失时全部回退到代码绘制（碗、碟、原料块），玩法不中断；音效缺失时静默，保留视觉反馈。</p>
+<p><strong>极端操作</strong>：连续快速点击同一小料时，按帧顺序逐个判定，超过在途上限的点击直接拒绝，不排队、不补投；成品点击与出餐结算同帧发生时，先结算再响应点击，多出的点击落在空槽上无效果。</p>
+<p><strong>降级策略</strong>：配置缺失或转速非法时按 0.07 圈/秒兜底；<code>art_map</code> 缺项时用占位图，不阻断关卡加载；任何表现异常都不阻断投料与通关流程。</p>
+<h2 id="sec8">8.关联系统</h2>
+<ul class="bul"><li>工作台与火候（02）</li><li>订单与耐心（03）</li><li>容器与订单绑定（04）</li><li>失败判定与复活（05）</li><li>配置表与校验（08）</li></ul>
+<h2 id="sec9">9.配置</h2>
+<table><thead><tr><th><span class="cl">实验序号</span></th><th><span class="cl">实验内容</span></th><th><span class="cl">配置项1：转速（圈/秒）</span></th><th><span class="cl">配置项2：格数</span></th><th><span class="cl">配置项3：存取区半宽（格）</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">现有传送带</span></td><td><span class="cl">0.07</span></td><td><span class="cl">14</span></td><td><span class="cl">1</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">仅表现强化</span></td><td><span class="cl">0.07</span></td><td><span class="cl">14</span></td><td><span class="cl">1</span></td></tr></tbody></table>
+<p>共用配置：投料口相位 0、出餐口相位 0.5、加速倍率 2、硬死锁 3 秒、软死锁 32 秒、同料在带上限 2、同甜品在途上限 2。</p>
+<h2 id="sec10">10.GM工具</h2>
+<ul class="bul"><li>传送带状态：暂停/继续带子，设置转速倍率（0.5×／1×／2×），查看每格物品与相位。</li><li>一键清带：清空全部格位，用于复现堵带后继续验证。</li><li>定点投料：在指定格位放入指定小料或容器，跳过投料口排队。</li><li>出餐测试：把指定成品直接置入出餐口前一格，验证结算与订单匹配。</li><li>死锁触发：填满带子并冻结工作台，验证 3 秒与 32 秒两级判负。</li></ul>
+<h2 id="sec11">11.资源需求</h2>
+<table><thead><tr><th><span class="cl">类别</span></th><th><span class="cl">需求量</span></th><th><span class="cl">备注</span></th></tr></thead><tbody><tr><td><span class="cl">多语言</span></td><td><span class="cl">6 条</span></td><td><span class="cl">投料口、出餐口、本关不用、垃圾桶、堵带提示、落点提示</span></td></tr><tr><td><span class="cl">原画</span></td><td><span class="cl">0</span></td><td><span class="cl">传送带为程序绘制，正式版另出轨道与槽位贴图（见 09）</span></td></tr><tr><td><span class="cl">3D</span></td><td><span class="cl">0</span></td><td><span class="cl">2D 项目</span></td></tr><tr><td><span class="cl">UI</span></td><td><span class="cl">3</span></td><td><span class="cl">端口标签底、存取区暖色遮罩、垃圾桶图标</span></td></tr><tr><td><span class="cl">特效</span></td><td><span class="cl">3</span></td><td><span class="cl">吸附、落点圆环、堵带警告</span></td></tr><tr><td><span class="cl">音效</span></td><td><span class="cl">5</span></td><td><span class="cl">投料、吸附、出餐、丢弃、警告</span></td></tr><tr><td><span class="cl">UE</span></td><td><span class="cl">1</span></td><td><span class="cl">存取区走查稿</span></td></tr></tbody></table>
+<h3>11.1动效需求</h3>
+<p><strong>通用要求</strong>：</p>
+<ul class="bul"><li>完整流程：入场（渐显）→一次性主体表现→退场（淡出）→资源回收，不循环播放。</li><li>入场时机：吸附在物品进入存取区当帧开始，延后不超过 2 帧。</li><li>时长与强度：吸附 120 毫秒、落点圆环 200 毫秒，三类反馈强度接近，不互相压盖。</li><li>展示与操作：全部位于带子区域内，不遮挡订单卡与底部台面，不阻断点击。</li><li>连续触发：同帧多件被收时只播一次吸附，不叠加、不排队、不补播。</li><li>中断兜底：结算或退出时立即淡出并回收，不硬切。</li><li>资源回收：退场完成或中断后统一回收。</li></ul>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:7.08%"><col style="width:11.50%"><col style="width:11.50%"><col style="width:14.16%"><col style="width:23.01%"><col style="width:7.08%"><col style="width:11.50%"><col style="width:7.08%"><col style="width:7.08%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">动效分类</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">动效需求具体数量</span></th><th><span class="cl">流程</span></th><th><span class="cl">适用实验组</span></th><th><span class="cl">完成录屏</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">吸附类</span></td><td><span class="cl">小料被收</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：料块向台心位移 8px。主体：缩放 1.0→1.12→1.0。退场：淡出。</span></td><td><span class="cl">×1</span></td><td><span class="cl">进入存取区且被收下时播放；未收不播</span></td><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">提示类</span></td><td><span class="cl">成品落点圆环</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：圆环由 0.8 放大到 1.0。主体：描边亮起。退场：200 毫秒淡出。</span></td><td><span class="cl">×1</span></td><td><span class="cl">点击成品成功回带时播放</span></td><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td></tr></tbody></table></div>
+<h3>11.2音效需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:8.70%"><col style="width:14.13%"><col style="width:17.39%"><col style="width:14.13%"><col style="width:28.26%"><col style="width:8.70%"><col style="width:8.70%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">音频命名</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">需求数量</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">投料</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_belt_launch</span></td><td><span class="cl">短促落格声；时长约 0.15 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">吸附收取</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_station_collect</span></td><td><span class="cl">轻吸附声；时长约 0.2 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">出餐结算</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_order_served</span></td><td><span class="cl">清脆入账声；时长约 0.3 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">丢弃</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_bin_drop</span></td><td><span class="cl">低频落桶声；时长约 0.2 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">5</span></td><td><span class="cl">堵带警告</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_belt_warning</span></td><td><span class="cl">两声短提示；时长约 0.6 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr></tbody></table></div>
+<h3>11.3美术需求</h3>
+<table><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示</span></th><th><span class="cl">说明</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">传送带轨道贴图</span></td><td><span class="cl">—</span></td><td><span class="cl">14 格闭环，格宽与程序路径点对齐</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">存取区遮罩</span></td><td><span class="cl">—</span></td><td><span class="cl">暖色半透明，可九宫格拉伸</span></td><td><span class="cl">全部</span></td></tr></tbody></table>
+<h3>11.4多语言需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:9.52%"><col style="width:15.48%"><col style="width:19.05%"><col style="width:30.95%"><col style="width:15.48%"><col style="width:9.52%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考视频</span></th><th><span class="cl">说明</span></th><th><span class="cl">多语言Key</span></th><th><span class="cl">涉及实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">投料口</span></td><td><span class="cl">—</span></td><td><span class="cl">端口标签</span></td><td><span class="cl">world_port_input</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">出餐口</span></td><td><span class="cl">—</span></td><td><span class="cl">端口标签</span></td><td><span class="cl">world_port_output</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">垃圾桶</span></td><td><span class="cl">—</span></td><td><span class="cl">拖入提示</span></td><td><span class="cl">world_bin</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">堵带提示</span></td><td><span class="cl">—</span></td><td><span class="cl">硬死锁时弹出</span></td><td><span class="cl">world_belt_jammed</span></td><td><span class="cl">全部</span></td></tr></tbody></table></div>
+<h3>11.5配置表需求</h3>
+<p>沿用 <code>levels.csv</code> 现有列，不新增字段：<code>number</code>、<code>target_money</code>、<code>menu</code>、<code>roster_size</code>、三段订单延迟。传送带参数为代码常量（<code>CONVEYOR_SLOT_COUNT</code>、<code>CONVEYOR_SPEED_LAPS_PER_SECOND</code>），本期不进配置表；若后续要做关卡级调速，再新增 <code>belt_speed</code> 列。</p>
+<h2 id="sec12">12.打点需求</h2>
+<p>通用参数：<code>level_number</code>、<code>exp_group</code>、<code>config_version</code>、<code>session_id</code>。结算类事件携带唯一 <code>result_id</code>，用于排重。</p>
+<table><thead><tr><th><span class="cl">界面名称</span></th><th><span class="cl">界面</span></th><th><span class="cl">具体需求</span></th></tr></thead><tbody><tr><td><span class="cl">局内主界面</span></td><td><span class="cl">截图（红框标出投料口与底部台面）</span></td><td><span class="cl">1. 小料投放次数。</span><span class="cl">a. 上报时机：投放成功时。</span><span class="cl">b. 事件名：<code>ingredient_launch</code></span><span class="cl">附带：<code>ingredient_id</code>、<code>belt_occupied_count</code>。</span><span class="cl">2. 容器投放次数。</span><span class="cl">a. 上报时机：投放成功时。</span><span class="cl">b. 事件名：<code>container_dispense</code></span><span class="cl">附带：<code>container_kind</code>、<code>dish_id</code>、<code>patience_ratio</code>。</span></td></tr><tr><td><span class="cl">出餐口（逻辑事件）</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 成品交付次数。</span><span class="cl">a. 上报时机：订单结算完成时。</span><span class="cl">b. 事件名：<code>dish_served</code></span><span class="cl">附带：<code>dish_id</code>、<code>reward</code>、<code>wait_seconds</code>。</span><span class="cl">2. 成品作废次数。</span><span class="cl">a. 上报时机：成品对应订单已错过时。</span><span class="cl">b. 事件名：<code>dish_dropped_on_belt</code></span><span class="cl">附带：<code>dish_id</code>、<code>phase</code>。</span></td></tr><tr><td><span class="cl">垃圾桶</span></td><td><span class="cl">截图（红框标出右下角）</span></td><td><span class="cl">1. 丢弃次数。</span><span class="cl">a. 上报时机：物品移除成功时。</span><span class="cl">b. 事件名：<code>item_discard</code></span><span class="cl">附带：<code>item_kind</code>、<code>auto</code>（点击/拖动）。</span></td></tr><tr><td><span class="cl">结算（逻辑事件）</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 堵带判负次数。</span><span class="cl">a. 上报时机：判负当帧，每局最多一次。</span><span class="cl">b. 事件名：<code>belt_deadlock</code></span><span class="cl">附带：<code>hard</code>（3 秒硬判/32 秒软判）、<code>occupied_count</code>。</span></td></tr></tbody></table>
+<h2 id="sec13">13.多端适配</h2>
+<div class="note">期次：横版规则自 P1 生效；文中标「P2」的条目仅冻结规范、本期不实现，细则见 10 号文档 5.8 节。</div>
+<p>横竖两版共用同一套传送带，改的只有画框尺寸。</p>
+<ul class="bul"><li><strong>布局不变量</strong>：14 格、投料口在正下方（相位 0）、出餐口在正上方（相位 0.5）、四角工作台贴近各自存取区。<code>conveyor.ts</code> 与 <code>belt.ts</code> 的常量不因平台改变，格子索引一律 0–13。</li><li><strong>尺寸</strong>：竖版带子 640，横版 720；四角工作台等比 160 / 180，不单独定位。</li><li><strong>安全框</strong>：带子 + 四台 + 两端口装饰必须整体落在 L1 内，超宽屏只延展背景。</li><li><strong>输入</strong>：触摸与鼠标共用 Pointer 逻辑；Steam 额外支持 Delete 丢垃圾桶（P2），不新增玩法操作。</li></ul>
+<p>细则见 10 第 5.3 节。</p>
+<div class="end">NO CONTENTS BELOW THIS AREA</div>
+</article>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  var heads=links.map(function(a){return document.getElementById(a.dataset.id);}).filter(Boolean);
+  if(!heads.length) return;
+  function onScroll(){
+    var y=window.scrollY+120, cur=heads[0];
+    heads.forEach(function(h){ if(h.offsetTop<=y) cur=h; });
+    links.forEach(function(a){ a.classList.toggle('active', a.dataset.id===cur.id); });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+})();
+</script>
+</body>
+</html>

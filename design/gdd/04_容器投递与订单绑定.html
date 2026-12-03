@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>【TC】容器投递与订单绑定</title>
+<style>
+:root{
+  --ink:#1f2329; --sub:#646a73; --hint:#8f959e;
+  --line:#dee0e3; --line-soft:#eff0f1; --head:#f2f3f5;
+  --blue:#3370ff; --red:#e33d3d; --bg:#f2f3f5;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.8 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.page{
+  max-width:940px; margin:28px auto 80px; background:#fff;
+  border-radius:8px; padding:56px 72px 72px;
+  box-shadow:0 1px 4px rgba(31,35,41,.08);
+}
+h1.title{font-size:28px; line-height:1.45; font-weight:700; margin:0 0 10px; letter-spacing:.2px}
+.meta{font-size:13px; color:var(--hint); margin:0 0 34px; padding-bottom:18px; border-bottom:1px solid var(--line-soft)}
+.meta span+span::before{content:" ｜ "; color:#c9cdd4}
+h2{font-size:22px; font-weight:700; line-height:1.5; margin:38px 0 14px; scroll-margin-top:24px}
+h3{font-size:17px; font-weight:700; line-height:1.6; margin:26px 0 10px; scroll-margin-top:24px}
+h4{font-size:15px; font-weight:700; line-height:1.6; margin:20px 0 8px}
+p{margin:10px 0}
+ul.bul{margin:8px 0; padding:0; list-style:none}
+ul.bul li{position:relative; padding-left:1.05em; margin:4px 0}
+ul.bul li::before{content:"·"; position:absolute; left:.25em; color:var(--ink); font-weight:700}
+ul.bul ul.bul li::before{content:"·"; color:var(--sub)}
+ul.bul ul.bul{margin:2px 0 2px 1.05em}
+.nums{margin:8px 0}
+.num{position:relative; padding-left:1.15em; margin:5px 0}
+.num>.no{position:absolute; left:0; color:var(--ink)}
+.num.sub{color:var(--ink)}
+.num.sub>.no{color:var(--sub)}
+.note{color:var(--hint); font-size:13.5px; margin:8px 0; padding-left:2px}
+hr{border:0; border-top:1px solid var(--line-soft); margin:22px 0}
+strong{font-weight:600}
+.hl{color:var(--red)!important; font-weight:600}
+mark.yhl{
+  background:#fff3a8; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+mark.rhl{
+  background:#ffd5d5; color:inherit; border-radius:2px; padding:0 2px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+del{color:#8f959e; text-decoration:line-through; text-decoration-thickness:1px}
+code{
+  background:#f5f6f7; border-radius:3px; padding:1px 5px; font-size:13px;
+  overflow-wrap:anywhere; word-break:break-all;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+a{color:var(--blue); text-decoration:none}
+a:hover{text-decoration:underline}
+.cb{color:#8f959e; font-size:15px}
+.cb.on{color:var(--blue)}
+table{width:100%; border-collapse:collapse; margin:12px 0 22px; font-size:14px; table-layout:auto}
+th,td{border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; line-height:1.7; overflow-wrap:anywhere; word-break:break-word}
+th{background:var(--head); font-weight:600; color:var(--ink); white-space:nowrap}
+tbody tr:hover{background:#fafbfc}
+.table-wrap{overflow-x:auto; margin:12px 0 22px; padding-bottom:2px}
+.table-wrap table{margin:0}
+table.wide{font-size:13.5px}
+table.wide th{white-space:normal; line-height:1.5}
+table.wide th,table.wide td{padding:8px 10px}
+.cl{display:block}
+.ind1{display:block; padding-left:1.2em}
+.end{
+  margin-top:26px; padding-top:12px; border-top:2px solid var(--red);
+  color:var(--red); font-weight:700; letter-spacing:.4px;
+}
+.fig{margin:20px 0 6px; padding:4px 0; overflow-x:auto}
+.fig svg{width:100%; height:auto; display:block}
+.figcap{color:var(--hint); font-size:13px; margin:0 0 20px; text-align:center}
+pre.code{
+  background:#f5f6f7; border-radius:4px; padding:12px 14px; overflow-x:auto;
+  font-size:13px; line-height:1.6; margin:12px 0 18px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+.toc{
+  position:fixed; top:96px; right:max(20px, calc((100vw - 940px)/2 - 186px));
+  width:170px; font-size:13px; color:var(--hint);
+}
+.toc .t{font-weight:600; color:var(--sub); margin-bottom:8px}
+.toc a{display:block; color:var(--sub); padding:3px 0 3px 10px; border-left:2px solid var(--line); line-height:1.5}
+.toc a:hover{color:var(--blue); border-color:var(--blue); text-decoration:none}
+.toc a.active{color:var(--blue); border-color:var(--blue); font-weight:600}
+@media (max-width:1360px){.toc{display:none}}
+@media (max-width:720px){
+  .page{margin:0; border-radius:0; padding:28px 20px 56px}
+  h1.title{font-size:23px} h2{font-size:19px} h3{font-size:16px}
+  table{font-size:13px} th,td{padding:7px 8px}
+}
+@media print{
+  body{background:#fff}
+  .page{box-shadow:none; margin:0; max-width:none; padding:0}
+  .toc{display:none}
+  h2,h3{break-after:avoid}
+  table,tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<nav class="toc"><div class="t">目录</div><a href="#sec1" data-id="sec1">1.变更记录</a><a href="#sec2" data-id="sec2">2.项目背景</a><a href="#sec3" data-id="sec3">3.方案概述</a><a href="#sec4" data-id="sec4">4.功能流程设计</a><a href="#sec5" data-id="sec5">5.规则定义</a><a href="#sec6" data-id="sec6">6.交互与体验设计</a><a href="#sec7" data-id="sec7">7.异常与边界处理</a><a href="#sec8" data-id="sec8">8.关联系统</a><a href="#sec9" data-id="sec9">9.配置</a><a href="#sec10" data-id="sec10">10.GM工具</a><a href="#sec11" data-id="sec11">11.资源需求</a><a href="#sec12" data-id="sec12">12.打点需求</a><a href="#sec13" data-id="sec13">13.多端适配</a></nav>
+<article class="page">
+<h1 class="title">【TC】容器投递与订单绑定</h1>
+<div class="meta"><span>嘻嘻</span><span>2026年12月02日 创建</span></div>
+<div class="note">本文依据当前工程实现（commit <code>c601b28</code>）重写，逻辑以 <code>domain/level/levelSession.ts</code> 的 <code>dispenseContainer</code> 为准。</div>
+<h2 id="sec1">1.变更记录</h2>
+<table><thead><tr><th><span class="cl">版本</span></th><th><span class="cl">作者</span></th><th><span class="cl">日期</span></th><th><span class="cl">说明</span></th></tr></thead><tbody><tr><td><span class="cl">V1.0</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">创建文档，规范容器类型、投出绑定与底部台面</span></td></tr><tr><td><span class="cl">V1.1</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">增加多端适配：平台矩阵、横版布局与按平台分支的规则（见 10）</span></td></tr><tr><td><span class="cl">V1.2</span></td><td><span class="cl">@嘻嘻</span></td><td><span class="cl">2026年12月02日</span></td><td><span class="cl">明确平台分期：本期仅竖屏两端，海外 H5 为下一期，Steam 规范冻结不排期</span></td></tr></tbody></table>
+<h2 id="sec2">2.项目背景</h2>
+<p><strong>模块/系统</strong>：主玩法_容器与投料台面。</p>
+<p><strong>当前现状</strong>：</p>
+<ul class="bul"><li>容器只有两种：<code>ctn_bowl</code>（甜品碗）与 <code>ctn_plate</code>（瓷碟），在 <code>ingredients.csv</code> 中以 <code>category=container</code> 各占一行。</li><li>容器数量不限，没有清洗与回收；只受「同一道甜品在途最多 2 份」与「该甜品在场订单数」两个上限约束。</li><li>投出容器时立即读取当前待提交订单：按剩余耐心比例升序挑第一张容器类型匹配、且没有人在做的订单，把 <code>dishId</code> 绑在这只容器上。</li><li>容器在带上只负责走到「做这道甜品的那张台」；台不对则一路放行到出餐口后作废。</li><li>底部台面左侧固定两个容器槽（碗 / 碟），右侧是当前分类页的小料；分类页签为底料 / 小料 / 果料 / 浇头，本关用不到的原料置灰。</li></ul>
+<p><strong>问题/机会点</strong>：</p>
+<ul class="bul"><li>玩家无法指定做哪张单，只能接受「最急的那张」；想做高价值订单时必须等它变成最急，操作空间小。</li><li>投出被拒绝时只返回 <code>no_order</code> 或 <code>enough_on_belt</code>，界面没有区分「没有匹配的单」与「这张单已经有人在做了」，玩家会连续点击。</li><li>容器绑定后卡片上不显示「在途」，玩家无法确认自己刚投的碗对应哪张单。</li></ul>
+<p><strong>目标</strong>：</p>
+<ul class="bul"><li>体验目标：让玩家一次点击就知道「这只碗会去做哪张单、为什么没投出去」。</li><li>数据目标：观察容器投放成功率、重复投放次数、按容器类型的投放分布、单局容器投放数。</li></ul>
+<h2 id="sec3">3.方案概述</h2>
+<h3>3.1核心思路</h3>
+<p>点容器即投，投出瞬间按「最急且无人接手」绑定一道甜品；容器类型必须与甜品一致。本次不改绑定优先级，只补齐拒绝原因提示与卡片在途联动。</p>
+<table><thead><tr><th><span class="cl">什么功能</span></th><th><span class="cl">干了什么</span></th><th><span class="cl">具体内容</span></th></tr></thead><tbody><tr><td><span class="cl">主玩法_容器</span></td><td><span class="cl">规则_类型与数量</span></td><td><span class="cl">碗 / 碟两种，数量不限，无清洗</span></td></tr><tr><td><span class="cl">主玩法_绑定</span></td><td><span class="cl">规则_最急优先</span></td><td><span class="cl">按剩余耐心升序，跳过已有在途的订单</span></td></tr><tr><td><span class="cl">底部台面</span></td><td><span class="cl">交互_双槽＋页签</span></td><td><span class="cl">左碗右碟，右侧四类小料页</span></td></tr><tr><td><span class="cl">订单卡</span></td><td><span class="cl">体验_在途联动</span></td><td><span class="cl">绑定成功时对应卡片亮在途角标</span></td></tr></tbody></table>
+<h3>3.2基线版本</h3>
+<p>当前实现即底板：点容器即投、按最急绑定、类型不匹配直接拒绝、无数量上限、无清洗。</p>
+<h3>3.3方案分组</h3>
+<table><thead><tr><th><span class="cl">分组</span></th><th><span class="cl">实验ID</span></th><th><span class="cl">方案</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">—</span></td><td><span class="cl">绑定最急订单，无指定入口，拒绝无细分提示</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">—</span></td><td><span class="cl"><strong class="hl">绑定后在卡片显示在途角标，拒绝时区分「无匹配单／已有人做」</strong></span></td></tr><tr><td><span class="cl">备选方案</span></td><td><span class="cl">—</span></td><td><span class="cl">长按容器展开可选订单列表（需改 <code>dispenseContainer</code> 入参）</span></td></tr></tbody></table>
+<h3>3.4应用范围</h3>
+<table><thead><tr><th colspan="2"><span class="cl">用户类型</span></th><th colspan="2"><span class="cl">平台</span></th></tr></thead><tbody><tr><td><span class="cl"><span class="cb on">☑</span> 新增用户</span></td><td><span class="cl"><span class="cb on">☑</span> 活跃用户</span></td><td><span class="cl"><span class="cb on">☑</span> 微信小游戏（P0）</span></td><td><span class="cl"><span class="cb on">☑</span> 抖音小游戏（P0）</span></td></tr><tr><td><span class="cl"><span class="cb on">☑</span> 回流用户</span></td><td>&nbsp;</td><td><span class="cl"><span class="cb on">☑</span> 海外 H5（P1）</span></td><td><span class="cl">◐ Steam（P2）</span></td></tr></tbody></table>
+<div class="note"><span class="cb on">☑</span> = 已排期（P0 本期 / P1 下一期）；◐ = 规范已定义、不排研发排期（P2）。期次定义见 10 号文档 5.8 节。</div>
+<h2 id="sec4">4.功能流程设计</h2>
+<h3>4.1流程描述</h3>
+<p><strong>入口条件</strong>：在场至少 1 张订单，投料口格为空，本关菜单包含该容器类型的甜品。</p>
+<p><strong>核心流程</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>玩家点底部容器槽（碗或碟）。</div><div class="num"><span class="no">2.</span>系统筛出 <code>container</code> 与所点类型一致的在场订单，按剩余耐心比例升序排列。</div><div class="num"><span class="no">3.</span>逐张检查在途数：<code>inFlightDishCount(dish) ≥ min(orderCountOf(dish), 2)</code> 时跳过并标记 <code>blocked</code>。</div><div class="num"><span class="no">4.</span>找到第一张可用订单 → 在投料口放入容器，绑定 <code>dishId</code>，在途数 +1。</div><div class="num"><span class="no">5.</span>容器随带子走到对应工作台的存取区，被收上台开工。</div><div class="num"><span class="no">6.</span>若一路走到出餐口仍未被收，容器作废，不返还、不提示。</div></div>
+<p><strong>结束/结算流程</strong>：</p>
+<ul class="bul"><li>订单结算时对应容器已在出餐口被消耗，在途数 -1。</li><li>订单超时后，其在途容器继续随带子转，到出餐口作废（计入 <code>droppedFromBelt</code>）。</li><li>关卡结束时带上的容器全部丢弃。</li></ul>
+<p><strong>退出与中断</strong>：</p>
+<ul class="bul"><li>切后台时容器停在原格位，恢复后继续。</li><li>退出关卡时不保留在途容器。</li><li>强退重进从本关开头重来。</li></ul>
+<h2 id="sec5">5.规则定义</h2>
+<h3>5.1容器类型与匹配</h3>
+<p><strong>【容器类型】</strong>：定义：<code>bowl</code> 与 <code>plate</code> 两种，由 <code>dishes.csv</code> 的 <code>container</code> 列决定每道甜品用哪种；投错类型不建立任何绑定。</p>
+<ul class="bul"><li>算什么：所点容器类型与订单甜品 <code>container</code> 一致。</li><li>不算什么：类型不一致、订单已超时、订单已完成、投料口已有物品。</li></ul>
+<p><strong>关键状态</strong>：容器实例 <code>containerId</code>、<code>containerKind</code>、<code>dishId</code>、<code>complete</code>。随本局保存。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>类型不一致的订单不进入候选列表，直接忽略。</div><div class="num"><span class="no">2.</span>候选为空 → 返回 <code>no_order</code>，界面提示「暂无需要这只容器的订单」。</div><div class="num"><span class="no">3.</span>全部候选都已有在途 → 返回 <code>enough_on_belt</code>，界面提示「这张单已经有人在做了」。</div></div>
+<h3>5.2绑定优先级</h3>
+<p><strong>【最急优先】</strong>：定义：候选订单按剩余耐心比例升序排序，比例相同按生成顺序先后；只跳过已有在途的订单，不做价值比较。</p>
+<p>例：在场三单剩余比例 0.62（荔枝蜜盏）、0.35（西瓜冰盏）、0.18（雪梨冻），点碟依次绑定 0.18、0.35，第三只碟绑定 0.62。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>每投一只容器只绑定一张订单，不批量占用。</div><div class="num"><span class="no">2.</span>同一订单的在途数不得超过 <code>min(该订单数量, 2)</code>。</div><div class="num"><span class="no">3.</span>绑定后立即写入卡片在途角标；结算或作废时清除。</div></div>
+<h3>5.3在途与数量</h3>
+<p><strong>关键状态</strong>：每道甜品的 <code>inFlightDishCount</code>、带上同料计数、<code>nextContainerId</code>。</p>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>容器数量本身无上限，仅受在途上限约束。</div><div class="num"><span class="no">2.</span>同一道甜品在途 2 份时，第三只容器不会绑定该甜品，转而尝试下一张候选。</div><div class="num"><span class="no">3.</span>所有候选都满时拒绝，不排队、不暂存。</div></div>
+<h3>5.4投料台面</h3>
+<p><strong>规则定义</strong>：</p>
+<p><strong>【可用原料】</strong>：定义：出现在本关 <code>menu</code> 任一甜品 <code>sequence</code> 中的原料，或其切配前的原始原料（例：菜单要芒果粒，则整颗芒果可点）。</p>
+<ul class="bul"><li>算什么：属于当前分类页、且在本关菜单用得到。</li><li>不算什么：本关菜单用不到的原料、容器行、切配产物之外的中间态。</li></ul>
+<p><strong>判定逻辑</strong>：</p>
+<div class="nums"><div class="num"><span class="no">1.</span>不可用原料置灰且不可点，点击无响应。</div><div class="num"><span class="no">2.</span>分类页签切换只改变右侧列表，不改变左侧两个容器槽。</div><div class="num"><span class="no">3.</span>页签本身不记忆上次位置，每局从「底料」开始。</div></div>
+<h2 id="sec6">6.交互与体验设计</h2>
+<p><strong>视觉改动</strong>：</p>
+<ul class="bul"><li>底部台面一整行：左侧两个固定容器槽（碗 / 碟），右侧为当前分类的小料；上方四个页签。</li><li>容器槽显示容器图标与「不限」字样，不显示数量角标。</li><li>投出成功时容器槽给一次 120 毫秒按压回弹，同时对应订单卡亮起在途角标。</li><li>投出失败时容器槽左右轻抖 100 毫秒，并在槽上方飘一行原因文案，1 秒淡出；不弹窗。</li><li>本关菜单完全用不到某类容器时，该槽置灰并写「本关不用」。</li></ul>
+<p><strong>交互改动</strong>：</p>
+<ul class="bul"><li>单击即投，不做长按选择、不做拖拽；备选方案的长按选单需产品另行确认。</li><li>页签点击切换，命中区为整块页签，不穿透到底部小料。</li><li>容器槽与小料块之间保留 12px 间距，避免误触。</li></ul>
+<p><strong>反馈机制</strong>：</p>
+<p><span class="cb on">☑</span>动效：容器槽回弹、失败抖动、在途角标亮起。</p>
+<p><span class="cb on">☑</span>音效：投出成功、投出失败，遵循项目音效开关。</p>
+<p><span class="cb">☐</span>震动</p>
+<p><span class="cb on">☑</span>高亮提示：在途角标、置灰容器槽、原因飘字。</p>
+<h2 id="sec7">7.异常与边界处理</h2>
+<p><strong>网络异常</strong>：容器绑定为本地即时判定，断网不影响；不依赖服务端下发订单。</p>
+<p><strong>功能异常</strong>：容器图标缺失时回退为代码绘制的碗 / 碟色块；绑定目标甜品配置缺失时跳过该订单并记一次配置错误，不阻断其他订单。</p>
+<p><strong>极端操作</strong>：连续快速点击容器时按帧逐个判定，超过在途上限的点击直接拒绝，不排队、不补投、不叠加；同一帧容器与成品同时到达出餐口时先结算成品再处理容器。</p>
+<p><strong>降级策略</strong>：<code>dishes.container</code> 非法时校验层阻断导出；运行期遇到未知容器类型按 <code>bowl</code> 兜底并记录错误；任何异常不阻断投料与出餐。</p>
+<h2 id="sec8">8.关联系统</h2>
+<ul class="bul"><li>传送带与存取区（01）</li><li>工作台与火候（02）</li><li>订单与耐心（03）</li><li>配置表与校验（08）</li></ul>
+<h2 id="sec9">9.配置</h2>
+<table><thead><tr><th><span class="cl">实验序号</span></th><th><span class="cl">实验内容</span></th><th><span class="cl">配置项1：容器种类</span></th><th><span class="cl">配置项2：在途上限</span></th><th><span class="cl">配置项3：清洗环节</span></th></tr></thead><tbody><tr><td><span class="cl">底板（当前实现）</span></td><td><span class="cl">碗 / 碟</span></td><td><span class="cl">2</span></td><td><span class="cl">2</span></td><td><span class="cl">关闭</span></td></tr><tr><td><span class="cl">目标版本</span></td><td><span class="cl">同上</span></td><td><span class="cl">2</span></td><td><span class="cl">2</span></td><td><span class="cl">关闭</span></td></tr><tr><td><span class="cl">备选方案</span></td><td><span class="cl">同上＋手动选单</span></td><td><span class="cl">2</span></td><td><span class="cl">2</span></td><td><span class="cl">关闭</span></td></tr></tbody></table>
+<p>共用配置：容器数量不限；绑定按剩余耐心升序；投错类型直接拒绝；底部页签固定四类。</p>
+<h2 id="sec10">10.GM工具</h2>
+<ul class="bul"><li>容器投放：指定类型投放并强制绑定指定 <code>dishId</code>，验证绑定优先级。</li><li>在途查询：显示每道甜品在途数、绑定订单与所在格位。</li><li>拒绝原因：强制构造「无匹配单」「已有人做」「投料口占用」三种返回，核对提示文案。</li><li>清空在途：移除带上全部容器，用于重复验证。</li><li>台面开关：隐藏指定分类页或置灰指定原料，验证可用性判定。</li></ul>
+<h2 id="sec11">11.资源需求</h2>
+<table><thead><tr><th><span class="cl">类别</span></th><th><span class="cl">需求量</span></th><th><span class="cl">备注</span></th></tr></thead><tbody><tr><td><span class="cl">多语言</span></td><td><span class="cl">6 条</span></td><td><span class="cl">容器不限、本关不用、两种拒绝原因、页签名</span></td></tr><tr><td><span class="cl">原画</span></td><td><span class="cl">2</span></td><td><span class="cl">甜品碗、瓷碟各 1 套（含空/满两态）</span></td></tr><tr><td><span class="cl">3D</span></td><td><span class="cl">0</span></td><td><span class="cl">2D 项目</span></td></tr><tr><td><span class="cl">UI</span></td><td><span class="cl">4</span></td><td><span class="cl">容器槽、页签、置灰遮罩、原因飘字底</span></td></tr><tr><td><span class="cl">特效</span></td><td><span class="cl">2</span></td><td><span class="cl">投出回弹、失败抖动</span></td></tr><tr><td><span class="cl">音效</span></td><td><span class="cl">2</span></td><td><span class="cl">投出成功、失败</span></td></tr><tr><td><span class="cl">UE</span></td><td><span class="cl">1</span></td><td><span class="cl">底部台面走查稿</span></td></tr></tbody></table>
+<h3>11.1动效需求</h3>
+<p><strong>通用要求</strong>：</p>
+<ul class="bul"><li>完整流程：入场（渐显）→一次性主体表现→退场（淡出）→资源回收，不循环播放。</li><li>入场时机：点击当帧开始，延后不超过 1 帧。</li><li>时长与强度：成功回弹 120 毫秒、失败抖动 100 毫秒，强度接近，不叠加。</li><li>展示与操作：只在底部台面内，不遮挡订单卡与带子。</li><li>连续触发：连续点击时只播最近一次反馈，不排队、不叠加。</li><li>中断兜底：离开关卡时立即停止并回收。</li><li>资源回收：退场完成或中断后统一回收。</li></ul>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:7.08%"><col style="width:11.50%"><col style="width:11.50%"><col style="width:14.16%"><col style="width:23.01%"><col style="width:7.08%"><col style="width:11.50%"><col style="width:7.08%"><col style="width:7.08%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">动效分类</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">动效需求具体数量</span></th><th><span class="cl">流程</span></th><th><span class="cl">适用实验组</span></th><th><span class="cl">完成录屏</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">交互类</span></td><td><span class="cl">容器投出回弹</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：槽位下压 2px。主体：回弹到原位。退场：无。</span></td><td><span class="cl">×1</span></td><td><span class="cl">投放成功时播放</span></td><td><span class="cl">全部</span></td><td><span class="cl">—</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">提示类</span></td><td><span class="cl">投放失败抖动</span></td><td><span class="cl">—</span></td><td><span class="cl">入场：左右各 3px。主体：回原位。退场：无。</span></td><td><span class="cl">×1</span></td><td><span class="cl">投放失败时播放</span></td><td><span class="cl">全部</span></td><td><span class="cl">—</span></td></tr></tbody></table></div>
+<h3>11.2音效需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:8.70%"><col style="width:14.13%"><col style="width:17.39%"><col style="width:14.13%"><col style="width:28.26%"><col style="width:8.70%"><col style="width:8.70%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考素材</span></th><th><span class="cl">音频命名</span></th><th><span class="cl">需求说明</span></th><th><span class="cl">需求数量</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">投出成功</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_container_out</span></td><td><span class="cl">短促落格声；约 0.15 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">投出失败</span></td><td><span class="cl">—</span></td><td><span class="cl">TC_sfx_container_reject</span></td><td><span class="cl">轻闷响；约 0.12 s</span></td><td><span class="cl">×1</span></td><td><span class="cl">全部</span></td></tr></tbody></table></div>
+<h3>11.3美术需求</h3>
+<table><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示</span></th><th><span class="cl">说明</span></th><th><span class="cl">适用实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">甜品碗</span></td><td><span class="cl">—</span></td><td><span class="cl">空碗 / 带料两态，256px</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">瓷碟</span></td><td><span class="cl">—</span></td><td><span class="cl">空碟 / 带料两态，256px</span></td><td><span class="cl">全部</span></td></tr></tbody></table>
+<h3>11.4多语言需求</h3>
+<div class="table-wrap"><table class="wide" style="table-layout:fixed;width:100%"><colgroup><col style="width:9.52%"><col style="width:15.48%"><col style="width:19.05%"><col style="width:30.95%"><col style="width:15.48%"><col style="width:9.52%"></colgroup><thead><tr><th><span class="cl">序号</span></th><th><span class="cl">需求名称</span></th><th><span class="cl">图示/参考视频</span></th><th><span class="cl">说明</span></th><th><span class="cl">多语言Key</span></th><th><span class="cl">涉及实验组</span></th></tr></thead><tbody><tr><td><span class="cl">1</span></td><td><span class="cl">容器不限</span></td><td><span class="cl">—</span></td><td><span class="cl">槽位副标</span></td><td><span class="cl">hud.containers</span></td><td><span class="cl">全部</span></td></tr><tr><td><span class="cl">2</span></td><td><span class="cl">无匹配订单</span></td><td><span class="cl">—</span></td><td><span class="cl">拒绝提示</span></td><td><span class="cl">container.no_match</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">3</span></td><td><span class="cl">已有人做</span></td><td><span class="cl">—</span></td><td><span class="cl">拒绝提示</span></td><td><span class="cl">container.in_flight</span></td><td><span class="cl">目标版本</span></td></tr><tr><td><span class="cl">4</span></td><td><span class="cl">底料页签</span></td><td><span class="cl">—</span></td><td><span class="cl">页签名</span></td><td><span class="cl">pantry.tab_base</span></td><td><span class="cl">全部</span></td></tr></tbody></table></div>
+<h3>11.5配置表需求</h3>
+<p>沿用 <code>ingredients.csv</code> 中两行容器（<code>category=container</code>）与 <code>dishes.csv</code> 的 <code>container</code> 列。本期不新增字段；若要做「容器限量＋清洗」，需新增 <code>ctn_*</code> 的库存与回洗时长字段。</p>
+<h2 id="sec12">12.打点需求</h2>
+<p>通用参数：<code>level_number</code>、<code>exp_group</code>、<code>config_version</code>、<code>session_id</code>。</p>
+<table><thead><tr><th><span class="cl">界面名称</span></th><th><span class="cl">界面</span></th><th><span class="cl">具体需求</span></th></tr></thead><tbody><tr><td><span class="cl">底部台面</span></td><td><span class="cl">截图（红框标出两个容器槽）</span></td><td><span class="cl">1. 容器点击次数。</span><span class="cl">a. 上报时机：点击容器槽时。</span><span class="cl">b. 事件名：<code>container_click</code></span><span class="cl">附带：<code>container_kind</code>。</span><span class="cl">2. 容器投放成功次数。</span><span class="cl">a. 上报时机：绑定成功并放入投料口时。</span><span class="cl">b. 事件名：<code>container_dispense</code></span><span class="cl">附带：<code>container_kind</code>、<code>dish_id</code>、<code>patience_ratio</code>、<code>in_flight</code>。</span></td></tr><tr><td><span class="cl">底部台面（失败）</span></td><td><span class="cl">—</span></td><td><span class="cl">1. 投放失败次数。</span><span class="cl">a. 上报时机：返回失败时。</span><span class="cl">b. 事件名：<code>container_dispense_fail</code></span><span class="cl">附带：<code>container_kind</code>、<code>reason</code>（<code>no_order</code> / <code>enough_on_belt</code> / <code>input_busy</code>）。</span></td></tr><tr><td><span class="cl">分类页签</span></td><td><span class="cl">截图（红框标出四个页签）</span></td><td><span class="cl">1. 页签切换次数。</span><span class="cl">a. 上报时机：切换成功时。</span><span class="cl">b. 事件名：<code>pantry_tab_switch</code></span><span class="cl">附带：<code>from_tab</code>、<code>to_tab</code>。</span></td></tr></tbody></table>
+<h2 id="sec13">13.多端适配</h2>
+<div class="note">期次：横版规则自 P1 生效；文中标「P2」的条目仅冻结规范、本期不实现，细则见 10 号文档 5.8 节。</div>
+<p>容器的绑定规则、在途上限、类型校验全端一致，只有底部台面的位置与按钮尺寸变化。</p>
+<ul class="bul"><li><strong>位置</strong>：竖版底部台面 260 高；横版落底栏 y 840–1080，通栏摆放。</li><li><strong>按钮</strong>：碗 / 碟按钮竖版 96×96，横版 120×120；命中区不小于 96×96。</li><li><strong>垃圾桶</strong>：竖版右下角，横版底栏最右；拖拽判定按物品实例，不按格子，两版一致。</li><li><strong>快捷键</strong>：Tab 切换碗 / 碟，空格投出，与点击等价（P2）。</li></ul>
+<p>细则见 10 第 5.3、5.4 节。</p>
+<div class="end">NO CONTENTS BELOW THIS AREA</div>
+</article>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('.toc a'));
+  var heads=links.map(function(a){return document.getElementById(a.dataset.id);}).filter(Boolean);
+  if(!heads.length) return;
+  function onScroll(){
+    var y=window.scrollY+120, cur=heads[0];
+    heads.forEach(function(h){ if(h.offsetTop<=y) cur=h; });
+    links.forEach(function(a){ a.classList.toggle('active', a.dataset.id===cur.id); });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+})();
+</script>
+</body>
+</html>
