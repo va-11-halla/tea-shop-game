@@ -2,7 +2,7 @@
   "ver": "1.0.27",
   "importer": "image",
   "imported": true,
-  "uuid": "b018776c-cee3-47f8-ad11-b33dc14f1cd1",
+  "uuid": "143e6841-b1a2-4fb7-9718-b3db55be8341",
   "files": [
     ".json",
     ".png"
@@ -10,14 +10,14 @@
   "subMetas": {
     "6c48a": {
       "importer": "texture",
-      "uuid": "b018776c-cee3-47f8-ad11-b33dc14f1cd1@6c48a",
-      "displayName": "rabbit_face_right_ear_l",
+      "uuid": "143e6841-b1a2-4fb7-9718-b3db55be8341@6c48a",
+      "displayName": "body",
       "id": "6c48a",
       "name": "texture",
       "userData": {
         "wrapModeS": "clamp-to-edge",
         "wrapModeT": "clamp-to-edge",
-        "imageUuidOrDatabaseUri": "b018776c-cee3-47f8-ad11-b33dc14f1cd1",
+        "imageUuidOrDatabaseUri": "143e6841-b1a2-4fb7-9718-b3db55be8341",
         "isUuid": true,
         "visible": false,
         "minfilter": "linear",
@@ -34,20 +34,20 @@
     },
     "f9941": {
       "importer": "sprite-frame",
-      "uuid": "b018776c-cee3-47f8-ad11-b33dc14f1cd1@f9941",
-      "displayName": "rabbit_face_right_ear_l",
+      "uuid": "143e6841-b1a2-4fb7-9718-b3db55be8341@f9941",
+      "displayName": "body",
       "id": "f9941",
       "name": "spriteFrame",
       "userData": {
         "trimThreshold": 1,
         "rotated": false,
-        "offsetX": -40,
-        "offsetY": 115,
-        "trimX": 182,
-        "trimY": 91,
-        "width": 68,
-        "height": 100,
-        "rawWidth": 512,
+        "offsetX": 20,
+        "offsetY": -126,
+        "trimX": 40,
+        "trimY": 252,
+        "width": 229,
+        "height": 260,
+        "rawWidth": 269,
         "rawHeight": 512,
         "borderTop": 0,
         "borderBottom": 0,
@@ -60,17 +60,17 @@
         "meshType": 0,
         "vertices": {
           "rawPosition": [
-            -34,
-            -50,
+            -114.5,
+            -130,
             0,
-            34,
-            -50,
+            114.5,
+            -130,
             0,
-            -34,
-            50,
+            -114.5,
+            130,
             0,
-            34,
-            50,
+            114.5,
+            130,
             0
           ],
           "indexes": [
@@ -82,38 +82,38 @@
             3
           ],
           "uv": [
-            182,
-            421,
-            250,
-            421,
-            182,
-            321,
-            250,
-            321
+            40,
+            260,
+            269,
+            260,
+            40,
+            0,
+            269,
+            0
           ],
           "nuv": [
-            0.35546875,
-            0.626953125,
-            0.48828125,
-            0.626953125,
-            0.35546875,
-            0.822265625,
-            0.48828125,
-            0.822265625
+            0.14869888475836432,
+            0,
+            1,
+            0,
+            0.14869888475836432,
+            0.5078125,
+            1,
+            0.5078125
           ],
           "minPos": [
-            -34,
-            -50,
+            -114.5,
+            -130,
             0
           ],
           "maxPos": [
-            34,
-            50,
+            114.5,
+            130,
             0
           ]
         },
         "isUuid": true,
-        "imageUuidOrDatabaseUri": "b018776c-cee3-47f8-ad11-b33dc14f1cd1@6c48a",
+        "imageUuidOrDatabaseUri": "143e6841-b1a2-4fb7-9718-b3db55be8341@6c48a",
         "atlasUuid": "",
         "trimType": "auto"
       },
@@ -129,6 +129,6 @@
     "type": "sprite-frame",
     "fixAlphaTransparencyArtifacts": false,
     "hasAlpha": true,
-    "redirect": "b018776c-cee3-47f8-ad11-b33dc14f1cd1@6c48a"
+    "redirect": "143e6841-b1a2-4fb7-9718-b3db55be8341@6c48a"
   }
 }

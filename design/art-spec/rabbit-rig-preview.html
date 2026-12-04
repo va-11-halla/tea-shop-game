@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>兔子分层动画预览</title>
+<style>
+    html, body { margin: 0; padding: 0; background: #2b2118; }
+    #stage {
+        position: relative; width: 1080px; height: 1920px;
+        overflow: hidden; transform-origin: 0 0;
+        font-family: "Microsoft YaHei", sans-serif;
+    }
+    #bg { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+    .rabbit { position: absolute; }
+    .part {
+        position: absolute; background-repeat: no-repeat; background-size: 100% 100%;
+        will-change: transform;
+    }
+    #hud {
+        position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 24px 26px;
+        background: linear-gradient(to top, rgba(20,14,10,.92), rgba(20,14,10,0));
+        color: #f6ece0; display: flex; flex-direction: column; gap: 12px;
+    }
+    #hud .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    #hud button {
+        font: inherit; font-size: 22px; padding: 10px 20px; border-radius: 12px;
+        border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.1);
+        color: #f6ece0; cursor: pointer;
+    }
+    #hud button.on { background: #c96a3d; border-color: #e08a5c; }
+    #hud label { font-size: 21px; opacity: .8; min-width: 64px; }
+    #hud input[type=range] { flex: 1; min-width: 200px; }
+    .badge { font-size: 20px; opacity: .65; }
+    body.zoom #stage { transform: scale(2.0); }
+</style>
+</head>
+<body>
+<div id="stage">
+    <img id="bg" src="../art-spec/scene-iso-scene-preview.png" alt="">
+    <div id="hud">
+        <div class="row">
+            <label>姿势</label>
+            <button data-pose="idle">空手待机</button>
+            <button data-pose="hold">手持布夹</button>
+            <span class="badge" id="poseInfo"></span>
+        </div>
+        <div class="row">
+            <label>情绪</label>
+            <button data-mood="idle">待机</button>
+            <button data-mood="busy">干活</button>
+            <button data-mood="cheer">完成</button>
+            <button data-mood="sour">糊了</button>
+        </div>
+        <div class="row">
+            <label>火候</label>
+            <input id="heat" type="range" min="0" max="100" value="0">
+            <span class="badge" id="speedInfo">1.00×</span>
+        </div>
+    </div>
+</div>
+<script>
+const RIG = {"work": {"size": [267, 512], "layers": [{"part": "ear_l", "file": "pose_hold/ear_l.png", "posX": -32.19, "posY": 145.17, "anchorX": 0.3794, "anchorY": 0.7835}, {"part": "ear_r", "file": "pose_hold/ear_r.png", "posX": 42.61, "posY": 147.89, "anchorX": 0.6596, "anchorY": 0.7888}, {"part": "body", "file": "pose_hold/body.png", "posX": 15.41, "posY": -249.2, "anchorX": 0.5577, "anchorY": 0.0133}, {"part": "head", "file": "pose_hold/head.png", "posX": -11.79, "posY": 9.18, "anchorX": 0.4558, "anchorY": 0.5179}, {"part": "arm_l", "file": "pose_hold/arm_l.png", "posX": -2.27, "posY": 30.94, "anchorX": 0.4915, "anchorY": 0.5604}, {"part": "cloth", "file": "pose_hold/cloth.png", "posX": -89.3, "posY": -22.1, "anchorX": 0.1655, "anchorY": 0.4568}, {"part": "arm_r", "file": "pose_hold/arm_r.png", "posX": 71.16, "posY": -4.42, "anchorX": 0.7665, "anchorY": 0.4914}, {"part": "tongs", "file": "pose_hold/tongs.png", "posX": 76.6, "posY": -73.77, "anchorX": 0.7869, "anchorY": 0.3559}]}, "idle": {"size": [234, 512], "layers": [{"part": "ear_r", "file": "pose_idle/ear_r.png", "posX": 31.26, "posY": 129.29, "anchorX": 0.6336, "anchorY": 0.7525}, {"part": "ear_l", "file": "pose_idle/ear_l.png", "posX": -42.87, "posY": 117.23, "anchorX": 0.3168, "anchorY": 0.729}, {"part": "body", "file": "pose_idle/body.png", "posX": 1.09, "posY": -253.41, "anchorX": 0.5046, "anchorY": 0.0051}, {"part": "head", "file": "pose_idle/head.png", "posX": -13.57, "posY": -17.24, "anchorX": 0.442, "anchorY": 0.4663}, {"part": "arm_r", "file": "pose_idle/arm_r.png", "posX": 75.22, "posY": -25.86, "anchorX": 0.8214, "anchorY": 0.4495}, {"part": "arm_l", "file": "pose_idle/arm_l.png", "posX": -54.08, "posY": -25.86, "anchorX": 0.2689, "anchorY": 0.4495}]}};
+
+// 四只兔子站在四台旁（底图像素坐标，脚底点）
+const SPOTS = [
+    { x: 338, y: 1036, face: 1 },   // 灶台
+    { x: 604, y: 982,  face: -1 },  // 蒸笼台
+    { x: 430, y: 1200, face: 1 },   // 备料台
+    { x: 540, y: 1146, face: -1 },  // 炸物台
+];
+
+const HOLD_ON = { cloth: 'arm_l', tongs: 'arm_r' };
+const BASE_DIR = '../../assets/resources/art/sprites/characters/rabbit/';
+
+// 和 RabbitActor.ts 的 MOTION 表一一对应
+const MOTION = {
+    idle:  { breathAmp: 0.012, breathFreq: 0.42, headAmp: 1.1, headFreq: 0.22,
+             earAmp: 3.0, earFreq: 0.35, armAmpL: 1.6, armAmpFreqL: 0.30,
+             armAmpR: 1.2, armAmpFreqR: 0.26, lean: 0, bob: 0, bobFreq: 0.42 },
+    busy:  { breathAmp: 0.020, breathFreq: 1.10, headAmp: 3.4, headFreq: 1.10,
+             earAmp: 9.0, earFreq: 1.50, armAmpL: 7.0, armAmpFreqL: 1.35,
+             armAmpR: 6.0, armAmpFreqR: 1.20, lean: 5, bob: 7, bobFreq: 1.10 },
+    cheer: { breathAmp: 0.030, breathFreq: 1.60, headAmp: 6.0, headFreq: 1.50,
+             earAmp: 14.0, earFreq: 1.60, armAmpL: 5.0, armAmpFreqL: 1.40,
+             armAmpR: 5.0, armAmpFreqR: 1.40, lean: -4, bob: 5, bobFreq: 1.50 },
+    sour:  { breathAmp: 0.010, breathFreq: 0.24, headAmp: 2.2, headFreq: 0.30,
+             earAmp: -16.0, earFreq: 0.25, armAmpL: 1.2, armAmpFreqL: 0.20,
+             armAmpR: 1.2, armAmpFreqR: 0.20, lean: -7, bob: -2, bobFreq: 0.24 },
+};
+
+const params = new URLSearchParams(location.search);
+const state = {
+    pose: params.get('pose') || 'hold',
+    mood: params.get('mood') || 'idle',
+    heat: +(params.get('heat') || 0),
+    clock: 0,
+};
+
+/** 把一套姿势的分层图搭成 DOM；工具挂到手上（和 Cocos 端同一个结构）。 */
+function buildPose(poseKey) {
+    const doc = RIG[poseKey];
+    const [W, H] = doc.size;
+    const root = document.createElement('div');
+    root.style.position = 'relative';
+    root.style.width = W + 'px';
+    root.style.height = H + 'px';
+
+    const made = {};
+    for (const l of doc.layers) {
+        const el = document.createElement('div');
+        el.className = 'part';
+        el.style.width = W + 'px';
+        el.style.height = H + 'px';
+        el.style.backgroundImage = `url(${BASE_DIR}${l.file})`;
+        // anchorY 是 Cocos 约定（原点在左下），CSS 从顶部算，所以要翻一次
+        el.style.transformOrigin = `${l.anchorX * 100}% ${(1 - l.anchorY) * 100}%`;
+        made[l.part] = { el, l };
+    }
+    const leftOf = (n) => n.l.posX + W / 2 - n.l.anchorX * W;
+    const topOf = (n) => H / 2 - n.l.posY - (1 - n.l.anchorY) * H;
+
+    for (const l of doc.layers) {
+        const n = made[l.part];
+        const host = made[HOLD_ON[l.part]];
+        if (host) {
+            host.el.appendChild(n.el);
+            n.el.style.left = (leftOf(n) - leftOf(host)) + 'px';
+            n.el.style.top = (topOf(n) - topOf(host)) + 'px';
+        } else {
+            root.appendChild(n.el);
+            n.el.style.left = leftOf(n) + 'px';
+            n.el.style.top = topOf(n) + 'px';
+        }
+    }
+    // 脚底参考点：身体层的枢轴
+    const body = made.body;
+    return { root, nodes: made, W, H, footX: body.l.posX + W / 2, footY: H / 2 - body.l.posY };
+}
+
+/** 一只兔子：容器按「脚底落在站位点」摆放，内部再整体缩放。 */
+function makeRabbit(host, spot, scale) {
+    const poses = {};
+    for (const key of Object.keys(RIG)) {
+        const built = buildPose(key);
+        built.root.style.position = 'absolute';
+        // 朝右的兔子整体水平镜像：scaleX 取负，left 要补偿回 2×footX×scale，
+        // 否则脚底会甩到站位点左边去
+        const flip = spot.face < 0;
+        built.root.style.left = ((flip ? 1 : -1) * built.footX * scale) + 'px';
+        built.root.style.top = (-built.footY * scale) + 'px';
+        // 缩放原点必须是 root 自己的左上角：root 内部坐标是「未缩放画布」，
+        // 写 footX*scale 会让缩放中心落在错误的位置，零件就散开了
+        built.root.style.transformOrigin = '0 0';
+        built.root.style.transform = `scale(${flip ? -scale : scale}, ${scale})`;
+        built.root.style.display = 'none';
+        host.appendChild(built.root);
+        poses[key] = built;
+    }
+    host.style.left = (spot.x - 0) + 'px';
+    host.style.top = (spot.y - 0) + 'px';
+    host.style.width = '0px';
+    host.style.height = '0px';
+    return { host, poses, spot, scale };
+}
+
+const rabbits = [];
+{
+    const stage = document.getElementById('stage');
+    const scale = 176 / 512;   // RABBIT_HEIGHT=176，画布 512 高
+    for (const spot of SPOTS) {
+        const host = document.createElement('div');
+        host.className = 'rabbit';
+        stage.insertBefore(host, document.getElementById('hud'));
+        rabbits.push(makeRabbit(host, spot, scale));
+    }
+}
+
+function poseKeyOf(pose) { return pose === 'hold' ? 'work' : 'idle'; }
+
+function applyPose() {
+    for (const r of rabbits) {
+        const want = poseKeyOf(state.pose);
+        for (const [key, built] of Object.entries(r.poses)) {
+            built.root.style.display = key === want ? 'block' : 'none';
+        }
+    }
+    document.getElementById('poseInfo').textContent =
+        state.pose === 'hold' ? '举着白布 / 夹子（跟随手部）' : '双手垂在身前';
+}
+
+let current = { ...MOTION.idle };
+
+function frame(now) {
+    const dt = Math.min(0.05, (now - (frame.last || now)) / 1000);
+    frame.last = now;
+    state.clock += dt * (1 + state.heat / 100 * 0.45);
+
+    const target = MOTION[state.mood];
+    for (const k of Object.keys(target)) current[k] += (target[k] - current[k]) * Math.min(1, dt * 6);
+
+    const m = current;
+    const t = state.clock;
+    const breath = Math.sin(t * m.breathFreq * Math.PI * 2) * 0.5 + 0.5;
+    const bob = Math.sin(t * m.bobFreq * Math.PI * 2) * m.bob;
+    const headAngle = Math.sin(t * m.headFreq * Math.PI * 2) * m.headAmp;
+    const earL = -Math.sin(t * m.earFreq * Math.PI * 2) * m.earAmp;
+    const earR = -Math.sin(t * m.earFreq * Math.PI * 2 + 1.15) * m.earAmp;
+    const armL = Math.sin(t * m.armAmpFreqL * Math.PI * 2) * m.armAmpL;
+    const armR = Math.sin(t * m.armAmpFreqR * Math.PI * 2 + 0.8) * m.armAmpR;
+
+    for (const r of rabbits) {
+        const built = r.poses[poseKeyOf(state.pose)];
+        const n = built.nodes;
+        const set = (name, tf) => { if (n[name]) n[name].el.style.transform = tf; };
+        set('body', `translateY(${bob}px) scale(${1 + breath * m.breathAmp * 2}, ${1 + breath * m.breathAmp})`);
+        set('head', `rotate(${headAngle}deg)`);
+        set('ear_l', `rotate(${earL}deg)`);
+        set('ear_r', `rotate(${earR}deg)`);
+        set('arm_l', `rotate(${armL}deg)`);
+        set('arm_r', `rotate(${armR}deg)`);
+        const sgn = r.spot.face < 0 ? -1 : 1;
+        built.root.style.transform =
+            `scale(${sgn * 176 / 512}, ${176 / 512}) rotate(${sgn * m.lean * 0.35}deg)`;
+    }
+    document.getElementById('speedInfo').textContent =
+        (1 + state.heat / 100 * 0.45).toFixed(2) + '×';
+    requestAnimationFrame(frame);
+}
+
+document.querySelectorAll('[data-pose]').forEach((btn) => {
+    btn.onclick = () => {
+        state.pose = btn.dataset.pose;
+        document.querySelectorAll('[data-pose]').forEach((b) => b.classList.toggle('on', b === btn));
+        applyPose();
+    };
+});
+document.querySelectorAll('[data-mood]').forEach((btn) => {
+    btn.onclick = () => {
+        state.mood = btn.dataset.mood;
+        document.querySelectorAll('[data-mood]').forEach((b) => b.classList.toggle('on', b === btn));
+    };
+});
+document.getElementById('heat').oninput = (e) => { state.heat = +e.target.value; };
+
+// 按钮态跟随 URL 参数，截图脚本靠 `?pose=idle&mood=busy` 指定要拍哪一态
+document.querySelector(`[data-pose="${state.pose}"]`)?.classList.add('on');
+document.querySelector(`[data-mood="${state.mood}"]`)?.classList.add('on');
+document.getElementById('heat').value = state.heat;
+applyPose();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
