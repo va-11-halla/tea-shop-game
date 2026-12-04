@@ -232,7 +232,28 @@ export class WorldView extends Component {
     private transitionPlayed = false;
     private tutorialStep = 0;
 
+    /**
+     * 把自己排到 Hud 之前。
+     *
+     * Canvas 的兄弟顺序是 `World → Hud → Popups → WorldView`，WorldView 排在最后，
+     * 名单下所有节点都画在 Hud 之上。原型场景只画带子和工位，看不出问题；
+     * 正式场景往里加了一整套铺满 1080×2400 的背景图，直接把 Hud 的四行数字
+     * （收入 / 目标 / 容器 / 剩余时间）整个盖住，屏幕上只剩右下角那个暂停按钮。
+     *
+     * 挪到 Hud 那一格之后顺序变成 `World → WorldView → Hud → Popups`，
+     * HUD 压在背景之上，弹窗仍在最上层。
+     */
+    private ensureBehindHud(): void {
+        const parent = this.node.parent;
+        const hud = parent ? parent.getChildByName('Hud') : null;
+        if (!hud || hud === this.node) return;
+        const mine = this.node.getSiblingIndex();
+        const theirs = hud.getSiblingIndex();
+        if (theirs < mine) this.node.setSiblingIndex(theirs);
+    }
+
     override onLoad(): void {
+        this.ensureBehindHud();
         this.ensureSelfLayout();
         if (!this.mainScene) {
             const scene = this.node.scene;
