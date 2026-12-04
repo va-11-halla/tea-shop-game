@@ -31,7 +31,9 @@ from collections import deque
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SRC = os.path.join(ROOT, "design", "art-spec", "generated-concepts", "chinese_boba_line")
+# 拆件图放在 source/ 下而不是 generated-concepts/：后者被 .gitignore 排除（86MB 概念稿），
+# 换台机器就装配不出来了。source/ 里的版本做过 256 色量化，平涂图肉眼无差。
+SRC = os.path.join(ROOT, "design", "art-spec", "source", "character_rabbit")
 OUT = os.path.join(ROOT, "assets", "resources", "art", "sprites", "characters", "rabbit")
 TMP = os.path.join(ROOT, "temp", "parts")
 
