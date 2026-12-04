@@ -8,7 +8,6 @@ import {
     Label,
     Layers,
     Node,
-    Rect,
     resources,
     Sprite,
     SpriteFrame,
@@ -26,7 +25,17 @@ import { ui } from '../i18n/ui';
 import { ModalPanel } from '../popups/ModalPanel';
 import { ResultOverlay, type ResultReason } from '../hud/ResultOverlay';
 import { Sfx } from '../audio/Sfx';
-import { beltPartArtRect } from './beltArt';
+import {
+    PORT_POINTS,
+    SCENE_BG,
+    SEAM_COUNT,
+    SEAM_PHASES,
+    beltPoint,
+    seamSegment,
+    stationSlotAt,
+    stationZonePoints,
+} from './isoScene';
+import { BELT_SEAM_STYLE } from './beltStyle';
 import { Workstations } from './Workstations';
 import { OrderCards, type DishCardInfo } from './OrderCards';
 import { PantryBar, type PantrySlot, type PantryTab } from './PantryBar';
@@ -37,9 +46,6 @@ import {
     BIN,
     CARD,
     setWorldScale,
-    isoBeltPartLayout,
-    PORT_POINTS,
-    beltPoint,
     containerIndexAt,
     isBinDropHit,
     isBinHit,
@@ -47,17 +53,11 @@ import {
     layoutMode,
     pantryIndexAt,
     powerUpIndexAt,
-    seamSegment,
     setLayoutMode,
     setViewport,
-    stationSlotAt,
-    stationZonePoints,
     tabIndexAt,
     worldScaleValue,
 } from './layout';
-import { BELT_SEAM_STYLE } from './beltStyle';
-import { STATION_ART_PATH } from './stationArt';
-import type { StationRole } from '../../domain/station/workstation';
 import { createLabel, createUiNode, labelAt, showSprite, spriteAt } from './widgets';
 
 const { ccclass, property } = _decorator;
@@ -65,8 +65,6 @@ const { ccclass, property } = _decorator;
 /** 正式美术资源（不走 art_map.csv，它们是场景底图而不是内容图）。 */
 const SCENE_ART = {
     bgWall: 'art/scene/bg_wall/spriteFrame',
-    bgFloor: 'art/scene/bg_floor/spriteFrame',
-    belt: 'art/scene/belt_iso/spriteFrame',
 } as const;
 
 /**
@@ -80,14 +78,6 @@ export enum ArtMode {
     proto = 0,
     formal = 1,
 }
-
-/** 正式美术图在屏幕上的摆放（背景两片各 1080×1200，上下拼满 1080×2400）。 */
-const SCENE_ART_LAYOUT = {
-    bgWidth: 1080,
-    bgHeight: 1200,
-    bgWallY: 600,
-    bgFloorY: -600,
-};
 
 /** 短提示停留时间与飘字时长。 */
 const TOAST_SECONDS = 1.6;
@@ -185,11 +175,6 @@ export class WorldView extends Component {
     formalArt = false;
 
     private bgWallSprite: Sprite | null = null;
-    private bgFloorSprite: Sprite | null = null;
-    /** 传送带贴图拆成前后两片：远台画在后片之前，环内台夹在两片之间。 */
-    private beltBackSprite: Sprite | null = null;
-    private beltFrontSprite: Sprite | null = null;
-    private sceneArtHost: Node | null = null;
 
     private beltGraphics: Graphics | null = null;
     private flashGraphics: Graphics | null = null;
@@ -304,15 +289,7 @@ export class WorldView extends Component {
 
         this.workstations = this.node.getComponent(Workstations) ?? this.node.addComponent(Workstations);
         this.workstations.init();
-        // 远台要塞进场景底图里、传送带后片之前；近台夹在带子前后两片之间。
-        if (this.sceneArtHost) {
-            this.workstations.mountHosts(
-                this.sceneArtHost,
-                this.beltBackSprite?.node ?? null,
-                this.beltFrontSprite?.node ?? null,
-            );
-        }
-        this.loadStationArt();
+        // 场景底图已经包含传送带和四台设备，运行时只叠玩法层。
 
         this.resultOverlay = this.node.getComponent(ResultOverlay) ?? this.node.addComponent(ResultOverlay);
         this.resultOverlay.init();
@@ -379,14 +356,9 @@ export class WorldView extends Component {
         const width = view.getVisibleSize().width;
         if (Math.abs(width - this.lastViewWidth) < 0.5) return;
         this.lastViewWidth = width;
-        const before = worldScaleValue();
-        // proto 场景固定 k = 1：那是原型，一个像素都不该动。
-        if (layoutMode() === 'iso') setViewport(width);
-        else setWorldScale(1);
-        if (worldScaleValue() === before) return;
-        // 只创建一次的节点不会自己跟着缩放重摆，必须显式再来一遍。
-        this.layoutBeltArt();
-        this.layoutPortLabels();
+        // 场景底图按 1080×1920 铺满，不随可视宽度缩放；setViewport 只更新标注避让用的半宽。
+        setViewport(width);
+        setWorldScale(1);
     }
 
     /**
@@ -399,57 +371,16 @@ export class WorldView extends Component {
      */
     private createSceneArt(): void {
         const host = createUiNode(this.node, 'SceneArt');
-        this.sceneArtHost = host;
 
-        const make = (name: string, x: number, y: number, w: number, h: number): Sprite => {
-            const node = createUiNode(host, name, x, y);
-            const sprite = node.addComponent(Sprite);
-            sprite.sizeMode = Sprite.SizeMode.CUSTOM;
-            const transform = node.getComponent(UITransform);
-            if (transform) transform.setContentSize(w, h);
-            return sprite;
-        };
-
-        const L = SCENE_ART_LAYOUT;
-        this.bgWallSprite = make('BgWall', 0, L.bgWallY, L.bgWidth, L.bgHeight);
-        this.bgFloorSprite = make('BgFloor', 0, L.bgFloorY, L.bgWidth, L.bgHeight);
-
-        // 传送带图带一圈投影留白，位置要按「带体中心」倒算，不能直接摆在带心。
-        // 拆成前后两片：后片先画（远台也在它之前），前片后画（盖住环内台的台脚）。
-        const back = isoBeltPartLayout('back');
-        const front = isoBeltPartLayout('front');
-        this.beltBackSprite = make('BeltArtBack', 0, 0, back.size.width, back.size.height);
-        this.beltFrontSprite = make('BeltArtFront', 0, 0, front.size.width, front.size.height);
-        this.layoutBeltArt();
+        // 图 1 已按 1080×1920 做成整张场景图（房间 + 传送带 + 四台设备），直接铺满画布。
+        const node = createUiNode(host, 'SceneBg', 0, 0);
+        const sprite = node.addComponent(Sprite);
+        sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+        const transform = node.getComponent(UITransform);
+        if (transform) transform.setContentSize(SCENE_BG.width, SCENE_BG.height);
+        this.bgWallSprite = sprite;
 
         this.loadSceneArt();
-    }
-
-    /**
-     * 摆传送带贴图：让图内的走道中心线落在环心上，并按当前整体缩放改尺寸。
-     *
-     * 这个节点只创建一次，之后就不再经过 layout 里的坐标函数了 —— 所以窄屏缩放时
-     * 必须显式重摆。漏了它的表现是「带子还是原来大小、台子和物品缩了」，
-     * 看起来像台子陷进带子里，其实只是两套坐标没同步。
-     */
-    private layoutBeltArt(): void {
-        const place = (sprite: Sprite | null, part: 'back' | 'front') => {
-            if (!sprite) return;
-            // 位置和尺寸都已经是缩放后的值（`layout.isoBeltPartLayout` 里套过了），这里不要再乘。
-            const { pos, size } = isoBeltPartLayout(part);
-            sprite.node.setPosition(pos.x, pos.y, 0);
-            const transform = sprite.node.getComponent(UITransform);
-            if (transform) transform.setContentSize(size.width, size.height);
-        };
-        place(this.beltBackSprite, 'back');
-        place(this.beltFrontSprite, 'front');
-    }
-
-    /** 端口标注同理：位置由 `portLabelPos` 算，缩放变了要重摆。 */
-    private layoutPortLabels(): void {
-        const pos = portLabelPos();
-        this.portLabels[0]?.node.setPosition(pos.input.x, pos.input.y, 0);
-        this.portLabels[1]?.node.setPosition(pos.output.x, pos.output.y, 0);
     }
 
     private loadSceneArt(): void {
@@ -464,52 +395,6 @@ export class WorldView extends Component {
             });
         };
         apply(SCENE_ART.bgWall, this.bgWallSprite);
-        apply(SCENE_ART.bgFloor, this.bgFloorSprite);
-
-        // 传送带一张图拆成前后两片：两片共用同一张纹理，只是 rect 不同。
-        // Cocos 的 SpriteFrame.rect 以纹理**左下角**为原点（见 `beltPartArtRect` 的注释）。
-        resources.load(SCENE_ART.belt, SpriteFrame, (err, frame) => {
-            if (err || !frame) {
-                console.warn(`[WorldView] 场景图加载失败：${SCENE_ART.belt}`, err);
-                return;
-            }
-            const part = (side: 'back' | 'front'): SpriteFrame => {
-                const cut = beltPartArtRect('back').height;
-                const base = frame.rect;
-                // 以加载到的帧 rect 为基准（这张图 trimType=none，正好是整图），
-                // 上方片在纹理坐标里从 frame.y + h - cut 起。
-                const rect =
-                    side === 'back'
-                        ? new Rect(base.x, base.y + base.height - cut, base.width, cut)
-                        : new Rect(base.x, base.y, base.width, base.height - cut);
-                const sliced = new SpriteFrame();
-                sliced.texture = frame.texture;
-                sliced.rect = rect;
-                sliced.packable = false;
-                return sliced;
-            };
-            if (this.beltBackSprite) this.beltBackSprite.spriteFrame = part('back');
-            if (this.beltFrontSprite) this.beltFrontSprite.spriteFrame = part('front');
-        });
-    }
-
-    /**
-     * 四张料理台美术。和场景底图一样直接走 `resources.load`：
-     * 它们是场景道具、不是 `art_map.csv` 里的内容图。
-     *
-     * 每张图到了就立刻推给 Workstations，不用等四张齐 —— 否则某一张 404 会让
-     * 四个台子一起变回旧面板，很难看出是哪张图的问题。
-     */
-    private loadStationArt(): void {
-        const roles: StationRole[] = ['prepare', 'stove', 'fryer', 'boiler'];
-        const frames: Partial<Record<StationRole, SpriteFrame | null>> = {};
-        for (const role of roles) {
-            resources.load(`${STATION_ART_PATH[role]}/spriteFrame`, SpriteFrame, (err, frame) => {
-                if (err || !frame) console.warn(`[WorldView] 料理台美术加载失败：${role}`, err);
-                frames[role] = err || !frame ? null : frame;
-                this.workstations?.setStationArt({ ...frames });
-            });
-        }
     }
 
     override onDestroy(): void {
@@ -1054,7 +939,7 @@ export class WorldView extends Component {
         this.drawPortMarker(g, PORT_POINTS.input, new Color(120, 200, 140, 255));
         this.drawPortMarker(g, PORT_POINTS.output, new Color(232, 176, 92, 255));
 
-        // 分格线最后画：它是带面上的一刀刻痕，不能被任何带面装饰盖住。
+        // 图 1 的 28 条分隔线跟着皮带时钟移动，让玩家看清每格在走。
         if (session && formal) this.drawBeltSeams(g, session);
 
         let spriteIndex = 0;
@@ -1096,46 +981,27 @@ export class WorldView extends Component {
     }
 
     /**
-     * 带面上的分格线（履带节）。
+     * 传送带分隔线：图 1 的 28 条格线，按皮带时钟整体移动。
      *
-     * 为什么不用「把分格线拆成一张图、整层平移」：带子是个闭合的菱形环，贴图只能
-     * 沿直线平移，转过转角就会跑出带面、并在四个角上错开；而要沿环平移就得做
-     * UV 滚动，Cocos 的 Sprite 做不到（要自己写 assembler / 材质）。
-     *
-     * 所以改成**按相位重画**：每格一条线，相位取「两格之间」（+半格），
-     * 线的位置来自带子自己的时钟（phaseOf），和物品用的是同一个相位，
-     * 因此永远是严格同步的 —— 物品走一格，线也走一格，落地时正好卡在格子中央。
-     *
-     * 线的两端点在 `layout.seamSegment` 里由美术图的分格线表算出，和传送带贴图
-     * 共用 `beltArt` 的同一套 pivot / scale 换算，所以线一定落在带面上，
-     * 换分辨率时贴图和线一起等比缩放，不会出现「线比带子偏一截」。
+     * 线的两个端点来自 `isoScene.seamSegment`（格线表的内/外端点插值），
+     * 所以线一定横跨带面、和底图严格贴合；数量与图 1 的格子一致（28 条）。
+     * 深色缝芯 + 一侧沟沿高光，和预览工具读同一份 `beltStyle`。
      */
     private drawBeltSeams(g: Graphics, session: LevelSession): void {
-        const count = session.belt.slotCount;
-        const halfCell = 0.5 / count;
-        // 线宽和法线偏移都是「设计像素」，整块世界缩小时要一起缩，
-        // 否则窄屏上会看到一条比带子还宽的粗缝。
+        const offset = session.belt.phaseOf(0);
         const k = worldScaleValue();
-        for (let slot = 0; slot < count; slot++) {
-            const seg = seamSegment(session.belt.phaseOf(slot) + halfCell);
-            if (!seg) continue;
-
-            // 分两段画：深色缝芯 + 一侧的沟沿高光。样式集中在 `beltStyle.ts`，
-            // 预览工具读的是同一份数字。
-            const style = BELT_SEAM_STYLE;
-            const drawLine = (dx: number, width: number, color: readonly [number, number, number, number]) => {
+        const style = BELT_SEAM_STYLE;
+        for (let i = 0; i < SEAM_COUNT; i++) {
+            const seg = seamSegment(SEAM_PHASES[i] + offset);
+            const line = (dx: number, width: number, color: readonly [number, number, number, number]) => {
                 g.lineWidth = width * k;
                 g.strokeColor = new Color(color[0], color[1], color[2], color[3]);
                 g.moveTo(seg.inner.x + seg.normal.x * dx * k, seg.inner.y + seg.normal.y * dx * k);
                 g.lineTo(seg.outer.x + seg.normal.x * dx * k, seg.outer.y + seg.normal.y * dx * k);
                 g.stroke();
             };
-
-            drawLine(0, style.coreWidth, style.coreColor);
-
-            // 沟沿高光必须沿**法线**偏移，不能直接给端点减一个固定的 y ——
-            // 那样高光和缝不平行，看上去就是两条错开的线，反而更像「线画歪了」。
-            drawLine(style.rimOffset, style.rimWidth, style.rimColor);
+            line(0, style.coreWidth, style.coreColor);
+            line(style.rimOffset, style.rimWidth, style.rimColor);
         }
     }
 

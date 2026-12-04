@@ -23,8 +23,9 @@ CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 # preview-iso.ts 的文件名带可视宽度；成品图固定按 16:9（1080 宽）出。
 HTML = os.path.join(ROOT, "temp", "preview-iso-1080.html")
 SPEC = os.path.join(ROOT, "design", "art-spec")
-# Windows 上 npx 是 npx.cmd，subprocess 直接调会 FileNotFoundError。
-NPX = shutil.which("npx") or shutil.which("npx.cmd") or "npx"
+# Windows 上同时存在 npx（Git Bash 脚本）和 npx.cmd，which("npx") 会先拿到前者，
+# cmd.exe 执行不了。优先取 .cmd。
+NPX = (shutil.which("npx.cmd") if sys.platform == "win32" else None) or shutil.which("npx") or "npx"
 
 # 带子在图上的区域（1080×1920 画布坐标），做成 GIF 时裁到这里，不然文件太大。
 CROP = (250, 820, 1010, 1400)

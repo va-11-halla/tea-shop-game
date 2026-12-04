@@ -44,6 +44,10 @@ Thumbs.db
 /design/art-spec/style-reference-jp-kr/edge-verification.jpg
 !/design/art-spec/style-reference-jp-kr/README.md
 
+# AI 概念稿：约 86MB，仅作风格评审参考，非运行时资源（游戏不引用）
+# 需要同步到其他机器时单独拷贝，不要进 git 历史
+/design/art-spec/generated-concepts/
+
 # 注意：以下内容必须提交
 #   assets/**/*.meta           Cocos 资源 UUID，丢失会导致引用断裂
 #   assets/resources/configs/generated/  运行时读取的 JSON（由 export:data 生成）

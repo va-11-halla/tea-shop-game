@@ -111,8 +111,8 @@ test('等距模式：四台设备按示意图摆在大玻璃环的四个位置',
 
     const placements = stationPlacements();
     const count = (role: string) => placements.filter((p) => p.role === role).length;
-    assert.equal(count('stove'), 2, '示意图里灶台是两个炉口并排');
-    assert.equal(count('prepare'), 2, '示意图里备料台是两块案板并排');
+    assert.equal(count('stove'), 1, '四个工序各一台，视觉尺寸一致');
+    assert.equal(count('prepare'), 1);
     assert.equal(count('fryer'), 1);
     assert.equal(count('boiler'), 1);
 

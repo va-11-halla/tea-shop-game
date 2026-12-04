@@ -1,277 +1,342 @@
 import {
     _decorator,
     Component,
+    JsonAsset,
     Layers,
     Node,
     resources,
     Sprite,
     SpriteFrame,
-    tween,
-    Tween,
     UITransform,
-    Vec3,
 } from 'cc';
 
 const { ccclass } = _decorator;
 
-/** 兔子朝向：脸朝画面左 / 右。四台料理台按方位各用一侧。 */
-export type RabbitFace = 'left' | 'right';
+/** 姿势：空手待机 / 手持布与夹子。 */
+export type RabbitPose = 'idle' | 'hold';
 
 /** 情绪/行为：待机、干活、完成（抬手）、糊了。 */
 export type RabbitMood = 'idle' | 'busy' | 'cheer' | 'sour';
 
-/**
- * 耳根在 512 画布里的位置，由 `tools/dev/cut-rabbit-art.py` 打印。
- * 改切件脚本后要把这里同步过来，否则耳朵会绕着错误的位置转。
- */
-const EAR_PIVOT: Readonly<Record<RabbitFace, { left: { x: number; y: number }; right: { x: number; y: number } }>> = {
-    left: {
-        left: { x: 213.8, y: 176.1 },
-        right: { x: 270.2, y: 160.7 },
-    },
-    right: {
-        left: { x: 213.5, y: 174.1 },
-        right: { x: 268.6, y: 159.0 },
-    },
-};
-
-/** 切件脚本统一用的画布规格：512 见方，脚底中心在 (256, 460)，角色高 380。 */
-const CANVAS = 512;
-const CANVAS_CENTER = 256;
-const FEET_Y = 460;
-const BODY_HEIGHT = 380;
+/** 资源根目录；分层图与枢轴表都在这里，由 `tools/dev/assemble-rabbit.py` 生成。 */
+const RIG_DIR = 'art/sprites/characters/rabbit';
+const POSE_KEY: Readonly<Record<RabbitPose, string>> = { idle: 'idle', hold: 'work' };
 
 /** 显示高度（设计像素）。台子宽 200，兔子站台后时头刚好露出台面。 */
 export const RABBIT_HEIGHT = 176;
 
+interface RigLayer {
+    part: string;
+    file: string;
+    /** 节点位置与锚点都相对「画布中心、y 向上」 */
+    posX: number;
+    posY: number;
+    anchorX: number;
+    anchorY: number;
+}
+
+interface RigPose {
+    size: [number, number];
+    layers: RigLayer[];
+}
+
+type RigDoc = Record<string, RigPose>;
+
+/** 工具挂在对应的手上：手一转，工具跟着走，不用另外算。 */
+const HOLD_ON: Readonly<Record<string, string>> = { cloth: 'arm_l', tongs: 'arm_r' };
+
+/** 每套姿势里「算动画通道」的部件名 */
+const CHANNELS = ['body', 'head', 'ear_l', 'ear_r', 'arm_l', 'arm_r'] as const;
+
 /**
- * 兔子店员的程序动画。
+ * 一个情绪对应一组动作参数。
  *
- * 手上的动作暂时做不了：立绘里袖子、头部与躯干是同一个连通域（描边没闭合），
- * 硬切会把衣服带进零件、一转就穿帮（结论与实测过程见 `tools/dev/cut-rabbit-art.py`）。
- * 所以这里只用「整体 + 耳朵」两个通道：
+ * 之前的问题：单层立绘切不出手臂，只能整体摆动，做出来的「干活」读不出来。
+ * 现在手上能动了，所以把「在做 / 没在做」交给手和头，「什么情绪」交给耳朵。
+ */
+interface Motion {
+    /** 呼吸幅度（缩放）与频率 */
+    breathAmp: number;
+    breathFreq: number;
+    /** 头点头幅度（度）与频率 */
+    headAmp: number;
+    headFreq: number;
+    /** 耳朵摆动幅度（度）与频率 */
+    earAmp: number;
+    earFreq: number;
+    /** 前臂摆动幅度（度）；左臂托布、右臂持夹 */
+    armAmpL: number;
+    armAmpFreqL: number;
+    armAmpR: number;
+    armAmpFreqR: number;
+    /** 整体前倾（度）——往台面方向的恒定倾角 */
+    lean: number;
+    /** 整体起伏（像素@512 画布） */
+    bob: number;
+    bobFreq: number;
+}
+
+const MOTION: Readonly<Record<RabbitMood, Motion>> = {
+    idle: {
+        breathAmp: 0.012,
+        breathFreq: 0.42,
+        headAmp: 1.1,
+        headFreq: 0.22,
+        earAmp: 3.0,
+        earFreq: 0.35,
+        armAmpL: 1.6,
+        armAmpFreqL: 0.3,
+        armAmpR: 1.2,
+        armAmpFreqR: 0.26,
+        lean: 0,
+        bob: 0,
+        bobFreq: 0.42,
+    },
+    busy: {
+        // 干活：身体下沉、前倾，两臂按操作节奏快摆，耳朵跟着打
+        breathAmp: 0.02,
+        breathFreq: 1.1,
+        headAmp: 3.4,
+        headFreq: 1.1,
+        earAmp: 9,
+        earFreq: 1.5,
+        armAmpL: 7,
+        armAmpFreqL: 1.35,
+        armAmpR: 6,
+        armAmpFreqR: 1.2,
+        lean: 5,
+        bob: 7,
+        bobFreq: 1.1,
+    },
+    cheer: {
+        breathAmp: 0.03,
+        breathFreq: 1.6,
+        headAmp: 6,
+        headFreq: 1.5,
+        earAmp: 14,
+        earFreq: 1.6,
+        armAmpL: 5,
+        armAmpFreqL: 1.4,
+        armAmpR: 5,
+        armAmpFreqR: 1.4,
+        lean: -4,
+        bob: 5,
+        bobFreq: 1.5,
+    },
+    sour: {
+        breathAmp: 0.01,
+        breathFreq: 0.24,
+        headAmp: 2.2,
+        headFreq: 0.3,
+        earAmp: -16,
+        earFreq: 0.25,
+        armAmpL: 1.2,
+        armAmpFreqL: 0.2,
+        armAmpR: 1.2,
+        armAmpFreqR: 0.2,
+        lean: -7,
+        bob: -2,
+        bobFreq: 0.24,
+    },
+};
+
+/**
+ * 兔子店员的分层程序动画。
  *
- * - 整体：呼吸缩放、前倾、上下起伏、左右摇摆 —— 负责「在做/没在做」；
- * - 耳朵：绕耳根前后摆 —— 负责情绪，是这只兔子最读得出来的部位。
+ * 资源由 `tools/dev/assemble-rabbit.py` 从拆件图拼出（`pose_idle` / `pose_hold`），
+ * 每件都是「整只兔子的全幅画布 + 自己的锚点」，所以：
  *
- * 等补了「切配 / 搅锅 / 提篮 / 开盖」四个姿势图之后，在 `setMood` 里按姿势切图，
- * 这套整体动作可以继续叠在上面，不用推翻。
+ * - 所有节点 position 相同、anchor 不同 → 每件绕自己的关节转（耳朵绕耳根、袖子绕肩）；
+ * - 工具挂到手节点下 → 手一动，布和夹子自动跟着，不用单独算轨迹。
+ *
+ * 动画不是逐帧、也不是 tween 堆出来的，而是 update 里按几条正弦叠加。
+ * 好处只有一个：改 `speed` 就能整体调速，火候越高动作越急这件事才做得出来。
  */
 @ccclass('RabbitActor')
 export class RabbitActor extends Component {
-    private body: Node | null = null;
-    private earL: Node | null = null;
-    private earR: Node | null = null;
+    private poseRoots: Partial<Record<RabbitPose, Node>> = {};
+    private rig: RigDoc | null = null;
 
-    private face: RabbitFace = 'right';
+    private pose: RabbitPose = 'idle';
     private mood: RabbitMood = 'idle';
-    private height = RABBIT_HEIGHT;
-    private bodyRest = new Vec3();
+    private scale = RABBIT_HEIGHT / 512;
+    private clock = 0;
 
-    /** 在父节点下搭好三层零件。贴图是异步加载的，加载完才真正可见。 */
-    mount(parent: Node, face: RabbitFace = 'right', height = RABBIT_HEIGHT): void {
+    /** 动画整体速度倍率：1 = 正常，火候高时调到 1.4 左右 */
+    private speed = 1;
+    private targetSpeed = 1;
+
+    /** 当前各通道的平滑值，避免 mood 切换时动作一下子跳过去 */
+    private current: Motion = { ...MOTION.idle };
+    private target: Motion = { ...MOTION.idle };
+
+    private restY = new Map<string, number>();
+
+    /** 在父节点下装配两套姿势（默认显示待机）。贴图异步加载，加载完才可见。 */
+    mount(parent: Node, pose: RabbitPose = 'idle', height = RABBIT_HEIGHT): void {
         this.node.layer = Layers.Enum.UI_2D;
         this.node.removeFromParent();
         parent.addChild(this.node);
-        this.face = face;
-        this.height = height;
+        this.pose = pose;
+        this.scale = height / 512;
 
-        const scale = height / BODY_HEIGHT;
-        const pivot = EAR_PIVOT[face];
+        resources.load(`${RIG_DIR}/rabbit_rig`, JsonAsset, (err, asset) => {
+            if (err || !asset) {
+                console.warn('[RabbitActor] 枢轴表加载失败', err);
+                return;
+            }
+            this.rig = asset.json as RigDoc;
+            for (const key of Object.keys(this.rig) as (keyof RigDoc)[]) {
+                this.buildPose(key, this.rig[key]);
+            }
+            this.applyPose();
+        });
+    }
 
-        this.body = this.makePart('RabbitBody', scale);
-        this.node.addChild(this.body);
-        this.body.setPosition(0, (FEET_Y - CANVAS_CENTER) * scale, 0);
-        this.bodyRest = this.body.position.clone();
-
-        this.earL = this.makeEar('RabbitEarL', pivot.left, scale);
-        this.earR = this.makeEar('RabbitEarR', pivot.right, scale);
-
-        this.load('body', this.body);
-        this.load('ear_l', this.earL.getChildByName('art')!);
-        this.load('ear_r', this.earR.getChildByName('art')!);
-        this.play();
+    /** 切姿势：空手 / 手持布与夹子。 */
+    setPose(pose: RabbitPose): void {
+        if (pose === this.pose) return;
+        this.pose = pose;
+        this.applyPose();
     }
 
     setMood(mood: RabbitMood): void {
         if (mood === this.mood) return;
         this.mood = mood;
-        this.play();
+        this.target = { ...MOTION[mood] };
     }
 
-    /** 换朝向（同一只兔子朝左/朝右），重新加载三张贴图并重播当前动作。 */
-    setFace(face: RabbitFace): void {
-        if (face === this.face) return;
-        this.face = face;
-        const pivot = EAR_PIVOT[face];
-        const scale = this.height / BODY_HEIGHT;
-        if (this.earL) this.placePivot(this.earL, pivot.left, scale);
-        if (this.earR) this.placePivot(this.earR, pivot.right, scale);
-        if (this.body) this.load('body', this.body);
-        if (this.earL) this.load('ear_l', this.earL.getChildByName('art')!);
-        if (this.earR) this.load('ear_r', this.earR.getChildByName('art')!);
-        this.play();
+    /** 火候越高动作越急：0 = 正常，1 = 最急（约 1.45 倍速）。 */
+    setUrgency(urgency: number): void {
+        this.targetSpeed = 1 + Math.max(0, Math.min(1, urgency)) * 0.45;
     }
 
-    // ------------------------------------------------------------------ 内部
-
-    private makePart(name: string, scale: number): Node {
-        const node = new Node(name);
-        node.layer = Layers.Enum.UI_2D;
-        const transform = node.addComponent(UITransform);
-        transform.setContentSize(CANVAS * scale, CANVAS * scale);
-        node.addComponent(Sprite);
-        return node;
+    /** 朝右站（原画朝左，整只水平翻转）。 */
+    setFaceRight(faceRight: boolean): void {
+        this.node.setScale(faceRight ? -1 : 1, 1, 1);
     }
 
-    /**
-     * 耳朵节点 = 枢轴（父，负责转），里面再挂一张完整画布尺寸的图（子，偏移回去）。
-     * 这样不用给 SpriteFrame 改锚点，旋转天然绕耳根。
-     */
-    private makeEar(name: string, pivot: { x: number; y: number }, scale: number): Node {
-        const node = this.makePart(name, scale);
-        this.node.addChild(node);
-        this.placePivot(node, pivot, scale);
+    // ------------------------------------------------------------------ 装配
 
-        const art = new Node('art');
-        art.layer = Layers.Enum.UI_2D;
-        const transform = art.addComponent(UITransform);
-        transform.setContentSize(CANVAS * scale, CANVAS * scale);
-        art.addComponent(Sprite);
-        art.setPosition(-(pivot.x - CANVAS_CENTER) * scale, -(FEET_Y - pivot.y) * scale, 0);
-        node.addChild(art);
-        return node;
+    private buildPose(key: string, doc: RigPose): void {
+        const root = new Node(`pose_${key}`);
+        root.layer = Layers.Enum.UI_2D;
+        root.addComponent(UITransform);
+        this.node.addChild(root);
+        this.poseRoots[key === POSE_KEY.hold ? 'hold' : 'idle'] = root;
+
+        const nodes = new Map<string, Node>();
+        for (const layer of doc.layers) {
+            const node = new Node(layer.part);
+            node.layer = Layers.Enum.UI_2D;
+            const transform = node.addComponent(UITransform);
+            transform.setAnchorPoint(layer.anchorX, layer.anchorY);
+            transform.setContentSize(doc.size[0] * this.scale, doc.size[1] * this.scale);
+            const sprite = node.addComponent(Sprite);
+            sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+            nodes.set(layer.part, node);
+            this.loadSprite(layer.file, sprite);
+        }
+
+        // 工具挂到手上：手转多少度，工具就跟多少度
+        for (const layer of doc.layers) {
+            const node = nodes.get(layer.part)!;
+            const host = HOLD_ON[layer.part];
+            const hostNode = host ? nodes.get(host) : undefined;
+            const hostLayer = host ? doc.layers.find((l) => l.part === host) : undefined;
+            if (hostNode && hostLayer) {
+                hostNode.addChild(node);
+                node.setPosition(
+                    (layer.posX - hostLayer.posX) * this.scale,
+                    (layer.posY - hostLayer.posY) * this.scale,
+                    0,
+                );
+            } else {
+                root.addChild(node);
+                node.setPosition(layer.posX * this.scale, layer.posY * this.scale, 0);
+            }
+            this.restY.set(`${key}/${layer.part}`, node.position.y);
+        }
     }
 
-    private placePivot(node: Node, pivot: { x: number; y: number }, scale: number): void {
-        node.setPosition((pivot.x - CANVAS_CENTER) * scale, (FEET_Y - pivot.y) * scale, 0);
-    }
-
-    private load(part: 'body' | 'ear_l' | 'ear_r', target: Node): void {
-        const path = `art/sprites/characters/rabbit/rabbit_face_${this.face}_${part}/spriteFrame`;
-        resources.load(path, SpriteFrame, (err, frame) => {
+    private loadSprite(file: string, sprite: Sprite): void {
+        resources.load(`${RIG_DIR}/${file}/spriteFrame`, SpriteFrame, (err, frame) => {
             if (err || !frame) {
-                console.warn(`[RabbitActor] 贴图加载失败：${path}`, err);
+                console.warn(`[RabbitActor] 贴图加载失败：${file}`, err);
                 return;
             }
-            const sprite = target.getComponent(Sprite);
-            if (sprite) sprite.spriteFrame = frame;
+            sprite.spriteFrame = frame;
         });
     }
 
-    private clearTweens(): void {
-        for (const node of [this.node, this.body, this.earL, this.earR]) {
-            if (node) Tween.stopAllByTarget(node);
+    /** 只让当前姿势的节点可见。 */
+    private applyPose(): void {
+        for (const [key, root] of Object.entries(this.poseRoots)) {
+            if (root) root.active = key === this.pose;
         }
-        this.node.angle = 0;
-        if (this.body) {
-            this.body.setPosition(this.bodyRest);
-            this.body.setScale(1, 1, 1);
-        }
-        if (this.earL) this.earL.angle = 0;
-        if (this.earR) this.earR.angle = 0;
+        this.clock = 0;
     }
 
-    /** 按当前 mood 重建循环动作。tween 是覆盖式的，切换前必须停掉旧的。 */
-    private play(): void {
-        if (!this.body || !this.earL || !this.earR) return;
-        this.clearTweens();
-        const scale = this.height / BODY_HEIGHT;
-
-        switch (this.mood) {
-            case 'busy': {
-                // 朝台面倾身，再按操作节奏上下起伏、耳朵前后打 —— 手不动也要让人看出「这台在忙」。
-                const lean = this.face === 'left' ? -5 : 5;
-                const rest = this.bodyRest;
-                tween(this.node)
-                    .repeatForever(
-                        tween()
-                            .to(0.32, { angle: lean * 0.45 }, { easing: 'sineInOut' })
-                            .to(0.32, { angle: lean }, { easing: 'sineInOut' }),
-                    )
-                    .start();
-                tween(this.body)
-                    .repeatForever(
-                        tween()
-                            .to(
-                                0.16,
-                                { position: new Vec3(rest.x, rest.y - 9 * scale, 0), scale: new Vec3(1, 0.984, 1) },
-                                { easing: 'sineInOut' },
-                            )
-                            .to(
-                                0.16,
-                                { position: rest, scale: new Vec3(1, 1, 1) },
-                                { easing: 'sineInOut' },
-                            ),
-                    )
-                    .start();
-                this.pumpEars(0.16, 3, 11);
-                break;
-            }
-            case 'cheer': {
-                // 完成：整体上跳一下，耳朵竖起来，然后回到待机。
-                tween(this.body)
-                    .to(0.16, { position: new Vec3(0, this.bodyRest.y + 22 * scale, 0), scale: new Vec3(1.03, 1.04, 1) })
-                    .to(0.26, { position: this.bodyRest, scale: new Vec3(1, 1, 1) }, { easing: 'bounceOut' })
-                    .call(() => this.setMood('idle'))
-                    .start();
-                this.swingEars(0.3, -11, -6);
-                break;
-            }
-            case 'sour': {
-                // 糊了：往后缩、耳朵啪地压下去，再慢慢回位。
-                this.node.angle = this.face === 'left' ? 9 : -9;
-                tween(this.earL).to(0.16, { angle: -18 }).to(0.5, { angle: -14 }).start();
-                tween(this.earR).to(0.16, { angle: -22 }).to(0.5, { angle: -16 }).start();
-                tween(this.body)
-                    .to(0.16, { position: new Vec3(0, this.bodyRest.y - 5 * scale, 0) })
-                    .delay(0.5)
-                    .call(() => this.setMood('idle'))
-                    .start();
-                break;
-            }
-            default: {
-                // 待机：4 秒一轮呼吸，耳朵各自按不同节奏轻晃，避免整齐摆动像机器人。
-                const rest = this.bodyRest;
-                tween(this.body)
-                    .repeatForever(
-                        tween()
-                            .to(1.2, { position: new Vec3(rest.x, rest.y + 2 * scale, 0), scale: new Vec3(1, 1.015, 1) })
-                            .to(1.2, { position: rest, scale: new Vec3(1, 1, 1) }),
-                    )
-                    .start();
-                tween(this.node)
-                    .repeatForever(tween().to(1.7, { angle: 0.7 }).to(1.7, { angle: -0.7 }))
-                    .start();
-                this.swingEars(1.5, 2.4, 3);
-                break;
-            }
+    private part(name: string): Node | null {
+        const root = this.poseRoots[this.pose];
+        if (!root) return null;
+        const direct = root.getChildByName(name);
+        if (direct) return direct;
+        // 工具挂在手上，不在 root 下
+        for (const channel of CHANNELS) {
+            const host = root.getChildByName(channel);
+            const child = host?.getChildByName(name);
+            if (child) return child;
         }
+        return null;
     }
 
-    /** 两只耳朵在 from/to 之间来回打，两个耳朵错开一点相位，避免整齐得像机械。 */
-    private pumpEars(period: number, from: number, to: number): void {
-        const run = (node: Node, delay: number) =>
-            tween(node)
-                .delay(delay)
-                .repeatForever(tween().to(period, { angle: to }).to(period, { angle: from }))
-                .start();
-        if (this.earL) run(this.earL, 0);
-        if (this.earR) run(this.earR, 0.06);
+    // ------------------------------------------------------------------ 动画
+
+    protected override update(dt: number): void {
+        if (!this.poseRoots[this.pose]) return;
+
+        // 参数与速度都做指数平滑：切情绪/变火候时不跳帧
+        const k = Math.min(1, dt * 6);
+        for (const key of Object.keys(this.target) as (keyof Motion)[]) {
+            this.current[key] += (this.target[key] - this.current[key]) * k;
+        }
+        this.speed += (this.targetSpeed - this.speed) * k;
+
+        const m = this.current;
+        this.clock += dt * this.speed;
+
+        const t = this.clock;
+        const breath = Math.sin(t * m.breathFreq * Math.PI * 2) * 0.5 + 0.5;
+        const bob = Math.sin(t * m.bobFreq * Math.PI * 2) * m.bob * this.scale;
+
+        const body = this.part('body');
+        if (body) {
+            const base = this.restY.get(`${this.poseKey()}/body`) ?? 0;
+            body.setPosition(body.position.x, base + bob, 0);
+            body.setScale(1 + breath * m.breathAmp * 2, 1 + breath * m.breathAmp, 1);
+        }
+
+        const head = this.part('head');
+        if (head) {
+            head.angle = Math.sin(t * m.headFreq * Math.PI * 2) * m.headAmp;
+        }
+
+        const earL = this.part('ear_l');
+        const earR = this.part('ear_r');
+        if (earL) earL.angle = -Math.sin(t * m.earFreq * Math.PI * 2) * m.earAmp;
+        if (earR) earR.angle = -Math.sin(t * m.earFreq * Math.PI * 2 + 1.15) * m.earAmp;
+
+        const armL = this.part('arm_l');
+        if (armL) armL.angle = Math.sin(t * m.armAmpFreqL * Math.PI * 2) * m.armAmpL;
+        const armR = this.part('arm_r');
+        if (armR) armR.angle = Math.sin(t * m.armAmpFreqR * Math.PI * 2 + 0.8) * m.armAmpR;
+
+        // 前倾：整体绕脚底转，所以幅度要小，否则脚会离地
+        this.node.angle = m.lean * 0.35;
     }
 
-    private swingEars(period: number, amount: number, offset: number): void {
-        if (!this.earL || !this.earR) return;
-        const swing = (node: Node, sign: number, delay: number) =>
-            tween(node)
-                .delay(delay)
-                .repeatForever(
-                    tween()
-                        .to(period, { angle: amount * sign })
-                        .to(period, { angle: -amount * 0.6 * sign }),
-                )
-                .start();
-        swing(this.earL, 1, 0);
-        swing(this.earR, -1, offset / 10);
+    private poseKey(): string {
+        return this.pose === 'hold' ? POSE_KEY.hold : POSE_KEY.idle;
     }
 }

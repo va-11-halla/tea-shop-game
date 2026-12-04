@@ -77,41 +77,33 @@ const ISO_STATION_GAP = 16;
 /**
  * 等距模式下料理台的显示缩放（相对 201px 宽的美术原图）。
  *
- * 每个工序单独量自示意图：灶台与蒸笼约 0.85；炸炉几乎占满原尺寸（柜体宽 162 / 191）；
- * 备料台是两块案板并排，单块约 0.65，两台拼起来才是示意图里那张长桌。
- * 之前一律按 1.0 摆，四张台子把带面压得只剩一条缝。
+ * 四台**统一 0.75**：示意图里逐台量出来的值（0.65~0.97）会让炸炉显得大、备料台显得小，
+ * 玩家一眼就能看出参差。统一比例后四台是同一档体积，符合「四个料理台大小一致」的要求。
  */
 const STATION_ART_SCALE: Readonly<Record<StationRole, number>> = {
-    prepare: 0.65,
-    stove: 0.85,
-    fryer: 0.97,
-    boiler: 0.85,
+    prepare: 0.75,
+    stove: 0.75,
+    fryer: 0.75,
+    boiler: 0.75,
 };
 
 /**
  * 等距模式下料理台的**绝对摆位**（设计坐标，未套机型整体缩放）。
  *
- * 数值来自示意图（941×1672）的实测：先量出每台设备顶面中心，再按
- * `顶面中心 - bodyHeight × stationArtScale(role)` 反推底面菱形中心。
- * 示意图里 2 个炉口的灶台、2 块案板的备料台都是两台并排，所以这两项各有 2 个位置。
- *
- * 顺序即副本 index；2 槽 + 2 台的工序会把火候环分别画在两台上（见 `stationSlotCenter`）。
+ * 由 `示意图顶面中心 - bodyHeight × 0.75` 反推底面中心：
+ * - 环外的灶台 / 蒸笼按示意图的顶面中心摆，下半截压在带子后面；
+ * - 环内的备料台 / 炸炉把主体收进传送带洞里，只让最下沿落进前片栏杆后面 ——
+ *   台子既完整可见，也不会盖住任何带面（用户反馈的「台子遮挡传送带」）。
  */
 export const ISO_STATION_TARGETS: Readonly<Partial<Record<StationRole, readonly Point[]>>> = {
-    // 灶台：左上，两台一前一后，后一台 y 更高（设计坐标 y 向上）。
-    stove: [
-        { x: -255.4, y: -89.1 },
-        { x: -163.0, y: -40.3 },
-    ],
-    // 蒸笼：右上，贴着带子远端，下半截被栏杆挡住。
-    boiler: [{ x: 102.7, y: -55.6 }],
-    // 炸炉：洞内右侧，台脚被前栏挡住。
-    fryer: [{ x: 262.3, y: -320.8 }],
-    // 备料台：洞内左侧，两块案板 = 两台，一前一后。
-    prepare: [
-        { x: -270.0, y: -300.2 },
-        { x: -165.0, y: -350.2 },
-    ],
+    // 灶台：左上，顶面中心取自示意图前一台。
+    stove: [{ x: -255.4, y: -80.1 }],
+    // 蒸笼：右上。
+    boiler: [{ x: 102.7, y: -43.5 }],
+    // 炸炉：洞内右侧，主体收进洞口，最下沿被前片栏杆挡住。
+    fryer: [{ x: 180.0, y: -303.0 }],
+    // 备料台：洞内左侧，主体收进洞口，最下沿被前片栏杆挡住。
+    prepare: [{ x: -180.0, y: -299.0 }],
 };
 
 /**
@@ -280,16 +272,14 @@ export function scaleWorldPoint(p: Point): Point {
 /**
  * 每个工序在局内摆几个料理台。
  *
- * 示意图里灶台（两个炉口）和备料台（两块案板）都是两台并排，所以这两项是 2；
- * 炸炉、蒸笼各一台。等距模式的位置来自 `ISO_STATION_TARGETS` 的绝对摆位，
- * 原型模式仍沿带边并排（见 `stationCenterAt`）。
+ * 四个工序各一台（用户要求四个料理台视觉上一致，不再给 2 槽台画第二台副本身）。
+ * 等距模式的位置来自 `ISO_STATION_TARGETS` 的绝对摆位。
  *
- * 注意：玩法侧仍然是「每个 role 一个 Workstation」（`createWorkstations`），
- * 所以多出来的副本只有美术，不带槽位。
+ * 注意：玩法侧每个 role 本来就只有一个 Workstation，这里只是美术副本数。
  */
 export const STATION_COUNTS: Readonly<Record<StationRole, number>> = {
-    prepare: 2,
-    stove: 2,
+    prepare: 1,
+    stove: 1,
     fryer: 1,
     boiler: 1,
 };
@@ -745,8 +735,18 @@ export function stationTopCenterAt(role: StationRole, index: number): Point {
     return { x: base.x, y: base.y + lift * worldScale };
 }
 
+/** 环内两台的台名位置：往洞里收，避免名牌压在栏杆上。 */
+const ISO_INSIDE_TITLE: Readonly<Partial<Record<StationRole, Point>>> = {
+    prepare: { x: -120, y: -162 },
+    fryer: { x: 120, y: -162 },
+};
+
 /** 台名位置：等距下吊在立方体最高点上方，原型仍按台面内偏移。 */
 export function stationTitlePoint(role: StationRole): Point {
+    if (mode === 'iso') {
+        const inside = ISO_INSIDE_TITLE[role];
+        if (inside) return scalePoint(inside);
+    }
     const base = stationCenter(role);
     if (mode !== 'iso') return { x: base.x, y: base.y + STATION_SLOT.titleY * worldScale };
     const art = STATION_ART[role];
@@ -816,8 +816,9 @@ export function stationSlotCenter(role: StationRole, index: number, capacity?: n
     if (mode === 'iso' && count > 1 && copies === count) return stationTopCenterAt(role, index);
 
     const base = stationTopCenter(role);
-    const dx =
-        count <= 1 ? 0 : (index - (count - 1) / 2) * STATION_SLOT.offset * 2 * stationArtScale(role) * worldScale;
+    // 槽位间距按**原始**台面设计：0.75 倍后顶面仍有 150px 宽，两个环放得下；
+    // 再乘一次 0.75 会让两个火候环叠在一起。
+    const dx = count <= 1 ? 0 : (index - (count - 1) / 2) * STATION_SLOT.offset * 2 * worldScale;
     return { x: base.x + dx, y: base.y };
 }
 

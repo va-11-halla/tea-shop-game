@@ -25,7 +25,6 @@ import {
     setLayoutMode,
     setViewport,
     setWorldScale,
-    stationCenterAt,
     stationPlacements,
     stationTitlePoint,
     stationSpritePos,
@@ -179,7 +178,7 @@ test('缩放不动「台子相对带子的位置关系」', () => {
     resetScale();
 });
 
-test('四张台子的美术宽度一致，并排时才能真的拼在一起', () => {
+test('四张台子的美术尺寸同源，统一缩放后宽度才能一致', () => {
     const widths = Object.values(STATION_ART).map((art) => art.cubeW);
     assert.equal(new Set(widths).size, 1, `四张台的 cubeW 不一致：${widths.join(' / ')}`);
     assert.ok(Math.abs(ISO_BELT_ART.scale - 0.96) < 1e-9, '带子图的缩放变了，分格线表要重新生成');
@@ -214,22 +213,17 @@ test('最外侧的台名会被收进屏内，不会切掉半个字', () => {
     resetScale();
 });
 
-test('双灶台按示意图一前一后并排，间距和单台尺寸成比例', () => {
+test('四台料理台统一缩放，视觉宽度一致', () => {
     setViewport(DESIGN_HEIGHT * (9 / 16));
-    const left = stationCenterAt('stove', 0, 2);
-    const right = stationCenterAt('stove', 1, 2);
-
-    // 示意图里两台灶台的炉口中心相距约 105 设计像素（0.85 缩放下约 0.6 个台宽，前后叠一点）。
-    const pitch = Math.hypot(right.x - left.x, right.y - left.y);
-    assert.ok(pitch > 85 && pitch < 130, `两台间距 ${pitch.toFixed(1)} 与示意图不符`);
-
-    // 两台都在带子的左上段：不能有一个被投到环的对面去。
-    for (const [name, p] of [['前', left], ['后', right]] as const) {
-        assert.ok(p.x < 0 && p.y > -150, `${name}台不在左上：(${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
+    const placements = stationPlacements();
+    assert.equal(placements.length, 4, '四个工序各一台');
+    const widths = placements.map((p) => stationSpriteSize(p.role).width);
+    const first = widths[0];
+    for (const width of widths) {
+        assert.ok(Math.abs(width - first) < 1e-9, `四个台子宽度不一致：${widths.map((w) => w.toFixed(1)).join(' / ')}`);
     }
-    // 前排（y 更低）要压住后排：`stationPlacements()` 按 y 从高到低排。
-    const placements = stationPlacements().filter((p) => p.role === 'stove');
-    assert.ok(placements[0].center.y > placements[1].center.y, '前排应当排在绘制顺序的最后');
+    // 0.75 × 201 = 150.75 设计像素。
+    assert.ok(Math.abs(first - 201 * 0.75) < 1e-9, `统一宽度应为 150.75，实际 ${first.toFixed(2)}`);
     resetScale();
 });
 
