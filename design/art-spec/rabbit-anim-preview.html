@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>兔子动作预览</title>
+<style>
+    :root {
+        --k: 0.4632;
+        --ink: #6b4a33;
+        --paper: #f7efe2;
+    }
+    html, body { margin: 0; height: 100%; background: #1d1a17; font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    #viewport { position: absolute; inset: 0; overflow: hidden; }
+    #stage { position: absolute; width: 1080px; height: 1920px; transform-origin: 50% 50%; }
+    #stage > .bg { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+
+    .rabbit { position: absolute; width: 512px; height: 512px; transform-origin: 0 0; }
+    .rig { position: absolute; inset: 0; transform-origin: 256px 460px; }
+    .part { position: absolute; width: 512px; height: 512px; transform-origin: 50% 50%; }
+    .body { left: 0; top: 0; }
+    .pivot { position: absolute; }
+    .pivot > img { position: absolute; width: 512px; height: 512px; }
+
+    .rabbit { transform: scale(var(--k)); }
+
+    .rabbit[data-mood="idle"] .body {
+        animation: breathe 2.4s ease-in-out infinite;
+    }
+    .rabbit[data-mood="idle"] .rig {
+        animation: sway 3.4s ease-in-out infinite;
+    }
+    .rabbit[data-mood="idle"] .ear-l { animation: ear-idle 3s ease-in-out infinite; }
+    .rabbit[data-mood="idle"] .ear-r { animation: ear-idle 3s ease-in-out infinite -1.1s; }
+
+    .rabbit[data-mood="busy"] .body {
+        animation: chop 0.32s ease-in-out infinite alternate;
+    }
+    .rabbit[data-mood="busy"] .rig { animation: lean 0.64s ease-in-out infinite alternate; }
+    .rabbit[data-mood="busy"] .ear-l { animation: ear-busy 0.32s ease-in-out infinite alternate; }
+    .rabbit[data-mood="busy"] .ear-r { animation: ear-busy 0.32s ease-in-out infinite alternate -0.09s; }
+
+    .rabbit[data-mood="cheer"] .body { animation: hop 0.42s ease-out 1; }
+    .rabbit[data-mood="cheer"] .ear-l { animation: ear-up 0.42s ease-out 1; }
+    .rabbit[data-mood="cheer"] .ear-r { animation: ear-up 0.42s ease-out 1; }
+
+    .rabbit[data-mood="sour"] .body { animation: shrink 0.72s ease-out 1 forwards; }
+    .rabbit[data-mood="sour"] .ear-l { animation: ear-down 0.72s ease-out 1 forwards; }
+    .rabbit[data-mood="sour"] .ear-r { animation: ear-down 0.72s ease-out 1 forwards; }
+    .rabbit[data-mood="sour"] .rig { animation: recoil 0.72s ease-out 1 forwards; }
+
+    @keyframes breathe {
+        0%, 100% { transform: translateY(0) scaleY(1); }
+        50% { transform: translateY(-4px) scaleY(1.015); }
+    }
+    @keyframes sway {
+        0%, 100% { transform: rotate(-0.7deg); }
+        50% { transform: rotate(0.7deg); }
+    }
+    @keyframes ear-idle {
+        0%, 100% { transform: rotate(0deg); }
+        35% { transform: rotate(3deg); }
+        70% { transform: rotate(-1.5deg); }
+    }
+    @keyframes chop {
+        from { transform: translateY(0) scaleY(1); }
+        to { transform: translateY(9px) scaleY(0.984); }
+    }
+    @keyframes lean {
+        from { transform: rotate(calc(var(--lean) * 0.45)); }
+        to { transform: rotate(var(--lean)); }
+    }
+    @keyframes ear-busy {
+        from { transform: rotate(3deg); }
+        to { transform: rotate(11deg); }
+    }
+    @keyframes hop {
+        0% { transform: translateY(0) scaleY(1); }
+        35% { transform: translateY(-22px) scaleY(1.04); }
+        100% { transform: translateY(0) scaleY(1); }
+    }
+    @keyframes ear-up {
+        0% { transform: rotate(0deg); }
+        40% { transform: rotate(-11deg); }
+        100% { transform: rotate(0deg); }
+    }
+    @keyframes shrink {
+        to { transform: translateY(12px) scaleY(0.98); }
+    }
+    @keyframes ear-down {
+        to { transform: rotate(-20deg); }
+    }
+    @keyframes recoil {
+        to { transform: rotate(calc(var(--lean) * -1.8)); }
+    }
+
+    #hud {
+        position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 18px;
+        display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+        background: linear-gradient(transparent, rgba(0,0,0,.62));
+        color: var(--paper); font-size: 13px;
+    }
+    #hud button {
+        font: inherit; color: var(--paper); background: rgba(255,255,255,.12);
+        border: 1px solid rgba(255,255,255,.28); border-radius: 8px; padding: 6px 12px; cursor: pointer;
+    }
+    #hud button.on { background: #c9773f; border-color: #e0a06a; }
+    #hud .hint { opacity: .68; }
+</style>
+<div id="viewport">
+    <div id="stage">
+        <img class="bg" src="scene-iso-scene-preview.png" alt="">
+    </div>
+</div>
+<div id="hud">
+    <button data-mood="idle" class="on">待机</button>
+    <button data-mood="busy">干活</button>
+    <button data-mood="cheer">完成</button>
+    <button data-mood="sour">糊了</button>
+    <span class="hint">点按钮切换；「完成 / 糊了」只播一次</span>
+</div>
+<script>
+    const SCALE = 176 / 380;                       // 设计像素高度 / 画布内角色高度
+    const EAR_PIVOT = {
+        left: { l: [213.5, 174.1], r: [268.6, 159.0] },
+        right: { l: [213.8, 176.1], r: [270.2, 160.7] },
+    };
+    // 脚底在 1080×1920 底图里的像素坐标（直接对着底图摆，方便肉眼调）
+    const RABBITS = [
+        { role: 'stove',   face: 'left',  x: 338, y: 1036 },
+        { role: 'boiler',  face: 'right', x: 604, y: 982 },
+        { role: 'prepare', face: 'left',  x: 430, y: 1200 },
+        { role: 'fryer',   face: 'right', x: 540, y: 1146 },
+    ];
+
+    const stage = document.getElementById('stage');
+    const viewport = document.getElementById('viewport');
+    const artPath = (face, part) => `../../assets/resources/art/sprites/characters/rabbit/rabbit_face_${face}_${part}.png`;
+
+    function makeEar(face, side, className) {
+        const [px, py] = EAR_PIVOT[face][side];
+        const pivot = document.createElement('div');
+        pivot.className = `pivot ${className}`;
+        pivot.style.left = px + 'px';
+        pivot.style.top = py + 'px';
+        const img = document.createElement('img');
+        img.src = artPath(face, side === 'l' ? 'ear_l' : 'ear_r');
+        img.style.left = -px + 'px';
+        img.style.top = -py + 'px';
+        pivot.appendChild(img);
+        return pivot;
+    }
+
+    const initialMood = new URLSearchParams(location.search).get('mood') || 'idle';
+    for (const spec of RABBITS) {
+        const rabbit = document.createElement('div');
+        rabbit.className = 'rabbit';
+        rabbit.dataset.role = spec.role;
+        rabbit.dataset.mood = initialMood;
+        // 兔子容器左上角 = 脚底屏幕坐标 - 画布内脚底偏移（未缩放前的 512 画布坐标）
+        rabbit.style.left = spec.x - 256 * SCALE + 'px';
+        rabbit.style.top = spec.y - 460 * SCALE + 'px';
+
+        const rig = document.createElement('div');
+        rig.className = 'rig';
+        rig.style.setProperty('--lean', (spec.face === 'left' ? -1 : 1) * 5 + 'deg');
+
+        const body = document.createElement('img');
+        body.className = 'part body';
+        body.src = artPath(spec.face, 'body');
+
+        rig.append(body, makeEar(spec.face, 'l', 'ear-l'), makeEar(spec.face, 'r', 'ear-r'));
+        rabbit.appendChild(rig);
+        stage.appendChild(rabbit);
+    }
+
+    const fit = () => {
+        const scale = Math.min(viewport.clientWidth / 1080, viewport.clientHeight / 1920);
+        stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        stage.style.left = '50%';
+        stage.style.top = '50%';
+    };
+    addEventListener('resize', fit);
+    fit();
+
+    const buttons = [...document.querySelectorAll('#hud button')];
+    const rabbits = [...document.querySelectorAll('.rabbit')];
+    buttons.forEach((button) => {
+        button.addEventListener('click', () => {
+            buttons.forEach((b) => b.classList.toggle('on', b === button));
+            const mood = button.dataset.mood;
+            for (const rabbit of rabbits) {
+                rabbit.dataset.mood = mood;
+                if (mood === 'cheer' || mood === 'sour') {
+                    // 重新触发一次动画，再自动回到待机
+                    rabbit.dataset.mood = 'idle';
+                    void rabbit.offsetWidth;
+                    rabbit.dataset.mood = mood;
+                    setTimeout(() => { rabbit.dataset.mood = 'idle'; }, 760);
+                }
+            }
+        });
+    });
+</script>
