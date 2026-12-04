@@ -123,15 +123,55 @@ npm run check          # 数据校验 + 类型检查 + 测试，全绿才算环�
 ```powershell
 # Git Bash
 env -u ELECTRON_RUN_AS_NODE -u NODE_OPTIONS "D:/ai project/Engines/CocosCreator/3.8.8/CocosCreator.exe" --project "D:\games\teacooking_project"
-
-# 命令行构建（后台跑，日志会很长）
-env -u ELECTRON_RUN_AS_NODE -u NODE_OPTIONS "CocosCreator.exe" `
-  --project "D:\games\teacooking_project" --build "platform=web-mobile;debug=true"
 ```
+
+#### GPU 崩溃时加软件渲染参数
+
+远程桌面、显示器热插拔、或核显驱动异常时，编辑器启动会刷屏
+`GPU process exited unexpectedly: exit_code=5` 然后 `FATAL: GPU process isn't usable. Goodbye.`。
+
+两步处理：
+
+```powershell
+# 1. 清 GPU 缓存（重命名而非删除，可回滚）
+#    C:\Users\<你>\AppData\Roaming\CocosCreator 下：
+#    GPUCache / Cache / Code Cache / DawnGraphiteCache / DawnWebGPUCache → 各加 .bak 后缀
+
+# 2. 带软件渲染参数启动
+env -u ELECTRON_RUN_AS_NODE "CocosCreator.exe" --project "D:\games\teacooking_project" `
+  --use-angle=swiftshader --enable-unsafe-swiftshader --disable-gpu-sandbox
+```
+
+软渲染下编辑器可用，只是慢、FPS 低。GPU 环境恢复后去掉这三个参数即可。
+
+#### 命令行构建
+
+```powershell
+# 必须先关掉已开的编辑器！两个实例同时跑会 GPU 冲突 + 抢 temp/logs/project.log（EPERM）
+taskkill /F /IM CocosCreator.exe
+
+env -u ELECTRON_RUN_AS_NODE -u NODE_OPTIONS "CocosCreator.exe" `
+  --project "D:\games\teacooking_project" `
+  --build "platform=web-mobile;debug=true;startScene=0f620895-3935-4638-97b2-1c827d1eb447" `
+  --use-angle=swiftshader --enable-unsafe-swiftshader --disable-gpu-sandbox
+```
+
+- `startScene` 填场景 uuid（`MainFormal.scene` = `0f620895-3935-4638-97b2-1c827d1eb447`）。
+  不填则用构建配置里的默认值。
+- 日志出现 `build Task (web-mobile) Finished in (26 s)` 即成功，
+  即使进程退出码非 0（Electron 收尾时常见）。
+- `debug=true` 会被校验成字符串告警、回退默认值，无害。
+- 产物校验：`build/web-mobile/src/settings.json` 的 `launch.launchScene` 应等于目标场景。
 
 > **MCP 的 `project_project_manage` 不能真正构建**：`action:"run"` 和 `action:"build"`
 > 都只是把编辑器里的面板打开，不会执行。真正的构建只能走上面这条命令行，
-> 或者在编辑器 UI 里手动点。构建期间不要再开第二个实例，会抢 `temp/logs` 和 3000 端口。
+> 或者在编辑器 UI 里手动点。
+
+#### 场景打不开？先等资源库导入
+
+刚启动的编辑器 asset-db 还在扫描，此时调
+`scene_scene_management {action:"open"}` 会返回 `{"success":false,"error":"Scene not found"}`。
+等 10–30 秒重试即可，文件本身没问题（`git status` 能看到场景在）。
 
 ---
 
@@ -407,9 +447,11 @@ D:\gamedev\启动ComfyUI.bat
 
 | 症状 | 原因 | 处理 |
 |---|---|---|
+| 启动刷屏 `GPU process exited unexpectedly` + `GPU process isn't usable` | GPU 缓存损坏 / 远程桌面 / 核显驱动异常 | 清 `AppData\Roaming\CocosCreator` 下各 `*Cache`，加 `--use-angle=swiftshader --enable-unsafe-swiftshader --disable-gpu-sandbox` |
 | `CocosCreator.exe` 报 `bad option: --project` | `ELECTRON_RUN_AS_NODE=1` 被注入（WorkBuddy 子进程常见） | `env -u ELECTRON_RUN_AS_NODE ...` 启动；`--version` 若返回 `v20.x` 就是这个原因 |
 | MCP 报 `EADDRINUSE 3000` | 已有一个编辑器实例在跑 | 关掉多余实例，或改扩展设置里的端口 |
 | `temp/logs/project.log` EPERM | 两个实例抢同一项目的日志 | 同上，确保只有一个实例打开本项目 |
+| 打开场景返回 `Scene not found` | asset-db 还在首次导入 | 等 10–30 秒重试，不是文件丢了 |
 | MCP 的 build/run 没反应 | 该工具只打开面板，不执行 | 用命令行 `--build`，或手动点 UI |
 | `npm run check` 报 tsx 找不到 | 没装依赖或 node_modules 是旧主机的 | `npm ci` |
 | `typecheck:view` 报找不到 `cc` 模块 | `types/cc.d.ts` 垫片丢失 | `git status` 确认该文件在，`git checkout -- types/` |
