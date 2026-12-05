@@ -329,11 +329,14 @@ const skillSrcCount = dirCount(path.join(SKILL_SRC, 'skills'), (d) => d.isDirect
     }
   } catch {}
   const ok = junctions >= 80;
+  // 技能库挂载靠 scripts/link-skills.ps1（PowerShell），macOS 上跑不了；
+  // 这套 79 技能是 Windows 工具链的附加项，Mac 只做 Cocos 开发时缺它不算问题。
+  const win = process.platform === 'win32';
   add(
     '技能已挂载到 .workbuddy/skills',
-    ok ? 'ok' : junctions > 0 ? 'warn' : 'fail',
+    ok ? 'ok' : junctions > 0 || !win ? 'warn' : 'fail',
     `链接 ${junctions} 个 / 普通目录 ${plain} 个`,
-    ok ? '' : 'powershell -ExecutionPolicy Bypass -File scripts/link-skills.ps1',
+    ok ? '' : win ? 'powershell -ExecutionPolicy Bypass -File scripts/link-skills.ps1' : 'Windows 专用（PowerShell 链接脚本），macOS 上可忽略；只做 Cocos 开发不受影响',
   );
 }
 
